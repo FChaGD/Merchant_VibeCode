@@ -39,7 +39,7 @@ namespace Game.Core
     /// <summary>
     /// 역할군마다 허용되는 축별 후보(값만). 화면 표시용 한국어 라벨은 RoleGroupTacticsStringsTableAsset
     /// 조회로 분리됐다(Docs/설계/18번 §5/§6). 서포터/암살자는 대응 직업이 없어 항목을 비워둔다
-    /// (Docs/기획/12번 §0) - TacticsCatalogValidator가 "직업은 매핑됐는데 후보가 빈 역할군"만 별도로
+    /// (Docs/기획/시스템/12번 §0) - TacticsCatalogValidator가 "직업은 매핑됐는데 후보가 빈 역할군"만 별도로
     /// 경고한다.
     /// </summary>
     [CreateAssetMenu(fileName = "RoleGroupTacticsCatalog", menuName = "Game/Tactics/Role Group Tactics Catalog")]

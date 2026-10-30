@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Game.Core
 {
     /// <summary>
-    /// 무역품 구매 화면(Docs/기획/48번, 설계 50번 §6.5). 시설 화면 채널에 등록된다 - 모달 팝업이 열리면 재화 패널 외 Hub UI가
+    /// 무역품 구매 화면(Docs/기획/시스템/48번, 설계 50번 §6.5). 시설 화면 채널에 등록된다 - 모달 팝업이 열리면 재화 패널 외 Hub UI가
     /// 숨고, 닫으면 카테고리 depth가 그대로 남아 있어 "재화 패널만 남김"과 "나가면 시장 지구로 복귀"가 새 코드 없이 성립한다
     /// (설계 50번 §2.3). MonoBehaviour가 아닌 plain C#이며 HubUIWiring이 Hub 로드마다 새로 만든다 - 골드 보유·저장소(Bootstrap
     /// 상주) 이벤트를 구독하므로 교체 시 반드시 Dispose한다.
@@ -90,7 +90,7 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// 임시 보관 아이템을 빈 자리에 자동 배치하고, 전부 넣지 못하면 나가기를 막는다(Docs/기획/48번 §4.5).
+        /// 임시 보관 아이템을 빈 자리에 자동 배치하고, 전부 넣지 못하면 나가기를 막는다(Docs/기획/시스템/48번 §4.5).
         /// </summary>
         public bool TryPrepareClose()
         {

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Game.Core
 {
     /// <summary>
-    /// 상점 판매 목록 한 줄(색 사각형 | 이름 | 가로×세로 | 가격, Docs/기획/48번 §4.2). 순수 표시 담당 - 클릭 판정은 주입된
+    /// 상점 판매 목록 한 줄(색 사각형 | 이름 | 가로×세로 | 가격, Docs/기획/시스템/48번 §4.2). 순수 표시 담당 - 클릭 판정은 주입된
     /// 델리게이트에 위임한다(InventoryItemView와 같은 방식). 색은 그리드와 같은 품목별 색(InventoryItemColorPalette)을 받아
     /// 구매 후 그리드에서 같은 품목을 알아볼 수 있게 한다.
     /// </summary>

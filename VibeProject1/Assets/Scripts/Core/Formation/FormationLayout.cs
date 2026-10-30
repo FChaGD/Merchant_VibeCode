@@ -5,11 +5,11 @@ namespace Game.Core
     /// 판 모양을 데이터에 포함시킨 이유: 배치 UI 화면 요소는 콘텐츠 씬(Hub/Field 등)마다 별도
     /// 인스턴스라 각자 다른 열/행 수를 가질 수 있었다 - 한쪽에서 바꾼 크기가 다른 쪽에 반영되지 않아
     /// 배치가 잘려 보이는 문제가 있었다. 이제 저장된 FormationLayout이 판 모양의 기준이다.
-    /// 판 전체가 대열인 것은 아니다 - 대열(배치 가능한 칸)은 마차·시설 위치로 FormationArea가 계산한다(Docs/기획/59번).
+    /// 판 전체가 대열인 것은 아니다 - 대열(배치 가능한 칸)은 마차·시설 위치로 FormationArea가 계산한다(Docs/기획/시스템/59번).
     /// </summary>
     public class FormationLayout
     {
-        // 외곽 판 크기(Docs/기획/59번 §4.3 - 고정 50 × 50)의 단일 출처 - 배치 UI, LiveBattleSimulationRule,
+        // 외곽 판 크기(Docs/기획/시스템/59번 §4.3 - 고정 50 × 50)의 단일 출처 - 배치 UI, LiveBattleSimulationRule,
         // InMemoryFieldFormationActivityRepository의 배치 없음 폴백이 이 값을 공유한다. 따로 들고 있으면 하나만 바뀌었을 때
         // 조용히 어긋난다(BattleFieldGeometry와 같은 이유).
         public const int DefaultColumnCount = 50;

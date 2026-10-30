@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Game.Core
 {
     /// <summary>
-    /// 마을 규모로 시설 제공 여부를 정하는 제공자(Docs/기획/57번, 설계 58번 §5.4). 기존 계약(ITownFacilityAvailabilityReader)을 그대로
+    /// 마을 규모로 시설 제공 여부를 정하는 제공자(Docs/기획/시스템/57번, 설계 58번 §5.4). 기존 계약(ITownFacilityAvailabilityReader)을 그대로
     /// 구현해 마을 화면 코드는 바뀌지 않는다 - 구현만 임시 제공자(모든 마을 공통 체크 목록)에서 교체했다.
     /// 규모 목록과 시설별 최소 규모는 테이블이 아니라 이 컴포넌트의 인스펙터 값이다(기획 57번 §3 사용자 결정). 인스톨러가
     /// TownScaleDefaults로 빈 항목만 채우고, 사용자가 바꾼 값은 유지한다. 마을별 규모는 도시 테이블(City.xlsx CityData의 Scale 열)에서 온다.

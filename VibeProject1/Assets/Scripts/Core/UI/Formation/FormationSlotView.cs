@@ -9,7 +9,7 @@ namespace Game.Core
     /// <summary>
     /// 그리드 타일 1칸. 점유 유닛 아이콘을 담는 컨테이너이자 드롭 대상이다.
     /// 실제 배치 규칙 판단은 편집 정책(IFormationEditingHandler)이 담당하며, 이 클래스는 드롭 이벤트를 그대로 중계한다.
-    /// 대열 칸이면 주황 타일, 대열 밖이면 민트색 판 칸으로 칠한다(Docs/기획/59번 §4.4). 격자 바탕은 판 밖 색이라 칸이 직접 칠해야 한다.
+    /// 대열 칸이면 주황 타일, 대열 밖이면 민트색 판 칸으로 칠한다(Docs/기획/시스템/59번 §4.4). 격자 바탕은 판 밖 색이라 칸이 직접 칠해야 한다.
     /// </summary>
     public class FormationSlotView : MonoBehaviour, IDropHandler
     {

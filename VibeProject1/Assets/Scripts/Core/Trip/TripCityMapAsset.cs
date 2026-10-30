@@ -8,7 +8,7 @@ namespace Game.Core
     public struct TripCityMapRegionEntry
     {
         public int RegionId;
-        public Vector2 Size; // 지역 지도 크기(Docs/기획/68번 §4-2 — 전 지역 2400 × 2400으로 시작)
+        public Vector2 Size; // 지역 지도 크기(Docs/기획/시스템/68번 §4-2 — 전 지역 2400 × 2400으로 시작)
     }
 
     [Serializable]
@@ -17,7 +17,7 @@ namespace Game.Core
         public int CityId;
         public int RegionId;
         public Vector2 MapPosition; // 그 지역 지도 콘텐츠 좌표(중심 기준)
-        public string Scale; // 마을 규모 Id(Docs/기획/57번). 빈 값 = 미지정 - 판정은 TownScaleFacilityRule이 가장 작은 규모로 처리한다
+        public string Scale; // 마을 규모 Id(Docs/기획/시스템/57번). 빈 값 = 미지정 - 판정은 TownScaleFacilityRule이 가장 작은 규모로 처리한다
     }
 
     [Serializable]
@@ -26,7 +26,7 @@ namespace Game.Core
         public int GateId;
         public int RegionId;
         public Vector2 MapPosition;
-        public int PairGateId; // 다른 지역에 있는 짝 관문 - 둘이 서로를 가리킨다(Docs/기획/68번 §3.5)
+        public int PairGateId; // 다른 지역에 있는 짝 관문 - 둘이 서로를 가리킨다(Docs/기획/시스템/68번 §3.5)
     }
 
     [Serializable]
@@ -34,7 +34,7 @@ namespace Game.Core
     {
         public MapNodeId A;
         public MapNodeId B;
-        public int Difficulty; // 도로 난이도 기본값 1~100(Docs/기획/75번 §4.2). 0 = 예전 자산(열 없음) - 기본값 50으로 읽는다
+        public int Difficulty; // 도로 난이도 기본값 1~100(Docs/기획/시스템/75번 §4.2). 0 = 예전 자산(열 없음) - 기본값 50으로 읽는다
     }
 
     /// <summary>

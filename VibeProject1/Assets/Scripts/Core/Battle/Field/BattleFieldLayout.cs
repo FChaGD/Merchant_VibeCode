@@ -5,7 +5,7 @@ namespace Game.Core
     /// <summary>
     /// 정비창(Formation) 슬롯 좌표를 전장 좌표로 바꾼다 - 열이 상행 진행 방향(전방/후방)을
     /// 나타내는 세로축, 행이 대형 폭을 나타내는 가로축이 되도록 배치 UI를 반시계 90도 회전시킨
-    /// 규칙이다(Docs/기획/08-2026-09-01-전투_해석로직_기획.md §2). 간격은 Field 전투 뷰 실제 크기가 정해지기 전
+    /// 규칙이다(Docs/기획/시스템/08-2026-09-01-전투_해석로직_기획.md §2). 간격은 Field 전투 뷰 실제 크기가 정해지기 전
     /// 임시값이라 상수로 뒀다 - 이 클래스는 MonoBehaviour가 아닌 순수 C# 객체라 SerializeField를
     /// 붙여도 인스펙터에 노출되지 않는다(Docs/설계/06-2026-08-31-전투_핵심루프_아키텍처.md §4).
     /// 스폰 반지름은 더 이상 고정값이 아니다 - 대형(아군 배치) 크기가 커지면 적도 그만큼 더 바깥에서
@@ -34,7 +34,7 @@ namespace Game.Core
 
         public float ComputeFieldRadius(FormationExtent extent) => BattleFieldRadiusFormulas.ComputeFieldRadius(ComputeSpawnRadius(extent));
 
-        // 대형 중심 기준 "활동 반경 - 표준" 프리셋(Docs/기획/12번 §2.2) - 스폰/전장 반지름과 같은
+        // 대형 중심 기준 "활동 반경 - 표준" 프리셋(Docs/기획/시스템/12번 §2.2) - 스폰/전장 반지름과 같은
         // 대열 반지름 파생 패밀리지만 마진 값(TacticsTuning)이 다르다.
         public float ComputeStandardActivityRadius(FormationExtent extent) => BattleFieldRadiusFormulas.ComputeStandardActivityRadius(FormationExtentRadius(extent));
 

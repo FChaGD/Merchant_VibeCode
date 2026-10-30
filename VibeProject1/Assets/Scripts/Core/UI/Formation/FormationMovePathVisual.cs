@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Game.Core
 {
     /// <summary>
-    /// 정비창 그리드에서 진행 중인 이동 활동 하나를 그리는 데 필요한 표시 정보(Docs/기획/20번 §3.3,
+    /// 정비창 그리드에서 진행 중인 이동 활동 하나를 그리는 데 필요한 표시 정보(Docs/기획/시스템/20번 §3.3,
     /// 설계 25번 §5.2) - FormationGridView.SetMovePaths가 이 목록을 받아 경로선(FormationPathLineView)과
     /// 이동 중 유닛 아이콘(별도 풀, 렌더 순서상 항상 그 위)을 함께 그린다.
     /// </summary>

@@ -17,7 +17,7 @@ namespace Game.Core
         public ISelfPreservationModifier SelfPreservationModifier { get; }
         public IPursuitPolicy PursuitPolicy { get; }
         public Vector2 HomePosition { get; }
-        // 추적 프리셋(PursuitPolicy)과 무관하게 항상 적용되는 이동 하드 캡(Docs/기획/12번 §2.2-1) -
+        // 추적 프리셋(PursuitPolicy)과 무관하게 항상 적용되는 이동 하드 캡(Docs/기획/시스템/12번 §2.2-1) -
         // RadiusZone(활동 반경 프리셋별)과 별개로, 전장 경계 자체를 나타낸다.
         public IActivityRadiusZone FieldBoundaryZone { get; }
         // 방진 형성 로직(Docs/설계/12번 §12.3)이 보호대상 후보군(RangedDealer/Supporter)을 식별해야

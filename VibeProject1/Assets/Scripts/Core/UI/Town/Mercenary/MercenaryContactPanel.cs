@@ -5,7 +5,7 @@ using System.Text;
 namespace Game.Core
 {
     /// <summary>
-    /// 용병단 접촉(캐릭터 고용) 화면(Docs/기획/53번, 설계 54번 §8). 무역품 구매 화면과 같이 시설 화면 채널에 등록된다 - 재화 패널 외
+    /// 용병단 접촉(캐릭터 고용) 화면(Docs/기획/시스템/53번, 설계 54번 §8). 무역품 구매 화면과 같이 시설 화면 채널에 등록된다 - 재화 패널 외
     /// Hub UI 숨김과 "나가면 주점 지구로 복귀"를 기존 채널이 처리한다. MonoBehaviour가 아닌 plain C#이며 HubUIWiring이 Hub 로드마다
     /// 새로 만든다 - 골드 보유·로스터(Bootstrap 상주) 이벤트를 구독하므로 교체 시 반드시 Dispose한다.
     /// 화면 요소와 후보 목록 처리는 마구간과 공유한다(RosterShopElements/RosterShopCandidateList, 설계 56번 §7.1). 좌측 보유 목록은

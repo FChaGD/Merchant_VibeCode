@@ -2,7 +2,7 @@ namespace Game.Core
 {
     /// <summary>
     /// Field 정비창 배치/이동 소요시간 테스트 수치를 한 곳에 모은다(TacticsTuning/MoraleTuning과 같은
-    /// 자리, Docs/기획/20번 §3.2/§3.3, 설계 25번 §9-12). 전부 플레이테스트 후 조정 대상.
+    /// 자리, Docs/기획/시스템/20번 §3.2/§3.3, 설계 25번 §9-12). 전부 플레이테스트 후 조정 대상.
     /// </summary>
     public static class FormationTiming
     {

@@ -7,7 +7,7 @@ namespace Game.Core
     [Serializable]
     public struct CharacterStatsEntry
     {
-        public string Id; // 캐릭터 Id(예: Warrior01) - 행 단위가 직업에서 캐릭터로 바뀌었다(Docs/기획/53번 §3.1)
+        public string Id; // 캐릭터 Id(예: Warrior01) - 행 단위가 직업에서 캐릭터로 바뀌었다(Docs/기획/시스템/53번 §3.1)
         public string MercenaryClass; // 직업 Id - 역할군·방향성 지시 분류용
         public float MaxHp;
         public float Attack;

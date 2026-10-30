@@ -9,7 +9,7 @@ namespace Game.Core
     /// PlaceholderBattleResultRule을 대체하는 실제 전투 시뮬레이션. BattleManager가
     /// GetComponent&lt;IBattleResultRule&gt;()로 조회하므로 이 컴포넌트를 붙이는 것만으로 교체된다
     /// (BattleManager 무변경). 승패 조건: 적 전멸(사망+도주)=Victory, 모든 마차 파괴 또는 전투 가능 아군
-    /// (캐릭터+시설) 없음=Defeat(Docs/기획/73번).
+    /// (캐릭터+시설) 없음=Defeat(Docs/기획/시스템/73번).
     /// </summary>
     public class LiveBattleSimulationRule : MonoBehaviour, IBattleResultRule, IRequiresFormationReader, IRequiresCaravanRoster, IRequiresTacticsReader, IRequiresUnitConditionRepository, IRequiresFieldFormationActivityRepository, IRequiresTradeGoodsReader, IRequiresCaravanAssetDurability, IBattleSimulationEvents, IPausableBattleSimulation, IObstacleFieldDebugSource
     {

@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Game.Core
 {
     /// <summary>
-    /// 정비창 슬롯 위에 표시하는 배치/이동 진행 표시(Docs/기획/20번 §3.2/§3.3, 설계 25번 §5.1) -
+    /// 정비창 슬롯 위에 표시하는 배치/이동 진행 표시(Docs/기획/시스템/20번 §3.2/§3.3, 설계 25번 §5.1) -
     /// 반투명 유닛 아이콘 + 잔여 초 텍스트. Field 배치 UI에서만 쓰인다(Hub는 진행 활동이 없어 항상
     /// 비활성). FormationSlotView의 자식이 아니라 FormationGridView가 오버레이 컨테이너 아래 별도
     /// 풀(get-or-create)로 관리한다 - 렌더 순서(슬롯 배경 < 경로선 < 이 마크 < 이동 아이콘, 실전

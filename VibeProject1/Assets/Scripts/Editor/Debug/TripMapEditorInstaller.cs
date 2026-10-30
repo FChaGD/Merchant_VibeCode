@@ -109,7 +109,7 @@ namespace Game.Core.Editor.DebugTools
             EditorUIBuilder.EnsureMarker(roadDeleteGo, TripUIElementIds.DebugRoadBulkDeleteButton);
 
             // 닫기 버튼과 구간을 양분해 왼쪽 절반에 둔다(TripTopShared* 상수 참고). 저장=긍정 동작이라
-            // 기존 빨강(삭제)/황토(토글)와 구분되는 녹색 계열(Docs/기획/15번 §3.1, 설계 19번 §8).
+            // 기존 빨강(삭제)/황토(토글)와 구분되는 녹색 계열(Docs/기획/시스템/15번 §3.1, 설계 19번 §8).
             var saveGo = EditorUIBuilder.GetOrCreateUIObject(parent, "DebugMapSaveButton");
             EditorUIBuilder.SetAnchors(saveGo.GetComponent<RectTransform>(), new Vector2(TripUILayout.TripTopSharedMinX, top), new Vector2(TripUILayout.TripTopSharedMinX + TripUILayout.TripTopSharedButtonWidth, bottom));
             EditorUIBuilder.EnsureImage(saveGo, new Color(0.6f, 0.85f, 0.6f, 1f));

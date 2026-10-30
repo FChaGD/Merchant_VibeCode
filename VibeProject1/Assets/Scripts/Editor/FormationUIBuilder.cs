@@ -396,7 +396,7 @@ namespace Game.Core.Editor
             }
             else
             {
-                // Field는 즉시 반영이라 적용 버튼이 없다(Docs/기획/20번 §3.1) - 이전에 Hub와 같은
+                // Field는 즉시 반영이라 적용 버튼이 없다(Docs/기획/시스템/20번 §3.1) - 이전에 Hub와 같은
                 // 프리팹 구성을 썼을 때 남아있을 수 있는 버튼을 정리한다(재실행 안전성).
                 EditorUIBuilder.DestroyChildIfExists(parent, "ApplyButton");
             }
@@ -490,7 +490,7 @@ namespace Game.Core.Editor
         }
 
         /// <summary>
-        /// 정비창 디버그 핀 패널(Docs/기획/59번 §4.5, 설계 60번 §8): 모양 마스크 입력(기획 65번) + 형식 오류 안내 + 끌어서 격자에 놓는 핀 아이콘. 격자 위 핀 표시를 누르면 제거를
+        /// 정비창 디버그 핀 패널(Docs/기획/시스템/59번 §4.5, 설계 60번 §8): 모양 마스크 입력(기획 65번) + 형식 오류 안내 + 끌어서 격자에 놓는 핀 아이콘. 격자 위 핀 표시를 누르면 제거를
         /// 시도한다. 상단 여백(팔레트/버튼 행 위쪽, 목업에는 없는 영역)에 배치한다. 핀 저장소는 디버그 설치기(FormationDebugPinInstaller)가
         /// Bootstrap에 붙인다 - 저장소가 없으면 이 패널은 보이지만 핀이 저장되지 않는다.
         /// </summary>

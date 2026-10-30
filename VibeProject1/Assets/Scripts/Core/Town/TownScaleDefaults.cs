@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Game.Core
 {
     /// <summary>
-    /// 규모 목록과 시설별 최소 규모의 기본값(Docs/기획/57번 §4.1 확정값). 실제 값은 Bootstrap의
+    /// 규모 목록과 시설별 최소 규모의 기본값(Docs/기획/시스템/57번 §4.1 확정값). 실제 값은 Bootstrap의
     /// TownScaleFacilityAvailabilityProvider 인스펙터가 가지며, 인스톨러가 이 기본값으로 빈 항목만 채운다 - 사용자가 바꾼 값은 유지된다.
     /// 규모를 추가할 때는 Scales에 크기 순서대로 끼우고, 새 규모에서 처음 열리는 시설의 최소 규모만 바꾸면 된다.
     /// </summary>

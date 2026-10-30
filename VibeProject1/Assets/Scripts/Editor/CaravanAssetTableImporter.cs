@@ -24,7 +24,7 @@ namespace Game.Core.Editor
             Debug.Log($"{nameof(CaravanAssetTableImporter)}: 임포트 완료.");
         }
 
-        // hasCargoShape: 적재 모양 열(CargoShape)은 마차 시트에만 있다(Docs/기획/63번 §3.1).
+        // hasCargoShape: 적재 모양 열(CargoShape)은 마차 시트에만 있다(Docs/기획/시스템/63번 §3.1).
         private static void ImportWorkbook(string relativePath, string sheetName, string tableAssetPath, string stringsAssetPath, bool hasCargoShape)
         {
             var workbookPath = Path.Combine(Application.dataPath, "Table", relativePath);

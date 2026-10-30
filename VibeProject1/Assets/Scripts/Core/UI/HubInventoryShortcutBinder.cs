@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Game.Core
 {
     /// <summary>
-    /// Hub 우상단 인벤토리 상시 호출 버튼 4개를 인벤토리 팝업 토글에 연결한다(Docs/기획/31번 §3.5 상시 호출).
+    /// Hub 우상단 인벤토리 상시 호출 버튼 4개를 인벤토리 팝업 토글에 연결한다(Docs/기획/시스템/31번 §3.5 상시 호출).
     /// 버튼은 PersistentLayer에 있어 depth 전환과 무관하게 보이므로(모달 팝업·시설 화면 동안에는 LayerHideGate가 숨김),
     /// 루트 depth만 다루는 HubUIController와 분리했다.
     /// 키(I/B/C/P)는 버튼 클릭을 대신 누르는 방식이라 버튼이 막힌 화면에서는 키도 막힌다(Docs/설계/99번 §5.1).

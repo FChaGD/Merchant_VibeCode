@@ -5,7 +5,7 @@ namespace Game.Core
     /// <summary>
     /// 순수 C# 합성 객체. 아군/적/보호 목표 리스트를 들고 매 틱 각 유닛의 Tick을 돌리고, 전멸·패배
     /// 여부를 노출한다. 생존 수는 매 프레임 리스트를 다시 스캔하지 않고 OnDied/OnFled
-    /// 이벤트로 카운터를 유지한다. 보호 목표는 마차·시설을 따로 센다 - 패배 조건이 둘을 다르게 본다(Docs/기획/73번).
+    /// 이벤트로 카운터를 유지한다. 보호 목표는 마차·시설을 따로 센다 - 패배 조건이 둘을 다르게 본다(Docs/기획/시스템/73번).
     /// </summary>
     public class BattleSimulationLoop
     {
@@ -130,7 +130,7 @@ namespace Game.Core
 
         public bool IsAllyWiped => aliveAllyCount <= 0;
         public bool IsEnemyWiped => aliveEnemyCount <= 0;
-        // 패배 = 모든 마차 파괴 또는 전투 가능 아군(캐릭터+시설) 없음(Docs/기획/73번, 설계 74번 §2.3).
+        // 패배 = 모든 마차 파괴 또는 전투 가능 아군(캐릭터+시설) 없음(Docs/기획/시스템/73번, 설계 74번 §2.3).
         public bool IsDefeated => DefeatCause != BattleDefeatCause.None;
         // 패배 원인(설계 79번 §4.1) - 전투 뒤 정산이 유닛 전멸 패배만 추가 화물 손실을 적용하려고 구분한다.
         public BattleDefeatCause DefeatCause => BattleDefeatRule.ResolveCause(totalWagonCount, aliveWagonCount, aliveAllyCount, aliveFacilityCount);

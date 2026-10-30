@@ -17,12 +17,12 @@ namespace Game.Core
         public FormationUnitKind Kind { get; }
         public string KindLabel { get; }
         public int Price { get; }
-        // 대열 영역 모양(Docs/기획/65번). 항상 null이 아니다 - 형식이 틀리면 카탈로그가 기준 칸 1칸으로 바꾼다(설계 66번 §8-3).
+        // 대열 영역 모양(Docs/기획/시스템/65번). 항상 null이 아니다 - 형식이 틀리면 카탈로그가 기준 칸 1칸으로 바꾼다(설계 66번 §8-3).
         public FormationAreaShape AreaShape { get; }
-        // 마차 적재 공간 모양(Docs/기획/63번 §3.1). 시설이거나 테이블 값이 형식에 맞지 않으면 null - 임포터가 형식을 막으므로
+        // 마차 적재 공간 모양(Docs/기획/시스템/63번 §3.1). 시설이거나 테이블 값이 형식에 맞지 않으면 null - 임포터가 형식을 막으므로
         // null인 마차는 임포트 전 자산뿐이다.
         public InventoryShape CargoShape { get; }
-        // 최대 내구도(Docs/기획/90번 §3-4). 항상 1 이상이다.
+        // 최대 내구도(Docs/기획/시스템/90번 §3-4). 항상 1 이상이다.
         public int MaxDurability { get; }
 
         public CaravanAssetProfile(string id, string name, FormationUnitKind kind, string kindLabel, int price, FormationAreaShape areaShape = null, InventoryShape cargoShape = null, int maxDurability = 0)

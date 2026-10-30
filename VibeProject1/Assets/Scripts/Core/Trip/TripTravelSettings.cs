@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Game.Core
 {
-    /// <summary>거리 구분 하나(Docs/기획/75번 §4.1). 시간은 초, 거리는 지역 지도 좌표.</summary>
+    /// <summary>거리 구분 하나(Docs/기획/시스템/75번 §4.1). 시간은 초, 거리는 지역 지도 좌표.</summary>
     [Serializable]
     public struct TripDistanceBand
     {
@@ -24,7 +24,7 @@ namespace Game.Core
         }
     }
 
-    /// <summary>난이도 등급 하나(Docs/기획/75번 §4.2). 상한 이하 난이도가 이 등급이다.</summary>
+    /// <summary>난이도 등급 하나(Docs/기획/시스템/75번 §4.2). 상한 이하 난이도가 이 등급이다.</summary>
     [Serializable]
     public struct TripDifficultyGrade
     {
@@ -55,9 +55,9 @@ namespace Game.Core
 
         [Tooltip("난이도가 늘릴 수 있는 최대 시간(초) - 모든 거리 구분 공통. 가장 작은 시간 폭을 넘으면 안 된다.")]
         public float DifficultyTimeSeconds = 36f;
-        [Tooltip("이동 몇 초가 게임 하루인지(Docs/기획/92번 §3-1). 이동 중 누적해 이 초마다 하루가 지나고, 상행이 끝나면 나머지는 버린다.")]
+        [Tooltip("이동 몇 초가 게임 하루인지(Docs/기획/시스템/92번 §3-1). 이동 중 누적해 이 초마다 하루가 지나고, 상행이 끝나면 나머지는 버린다.")]
         public float SecondsPerDay = DefaultSecondsPerDay;
-        [Tooltip("궤주 시 직전 도시부터 이동한 시간의 총 배율(Docs/기획/92번 §3-4). 이동 중에 1배는 이미 흘렀으므로 (배율 − 1)만큼 더한다.")]
+        [Tooltip("궤주 시 직전 도시부터 이동한 시간의 총 배율(Docs/기획/시스템/92번 §3-4). 이동 중에 1배는 이미 흘렀으므로 (배율 − 1)만큼 더한다.")]
         public float RoutDayMultiplier = DefaultRoutDayMultiplier;
         public List<TripDistanceBand> DistanceBands = new();
         public List<TripDifficultyGrade> DifficultyGrades = new();

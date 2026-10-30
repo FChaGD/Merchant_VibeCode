@@ -13,7 +13,7 @@ namespace Game.Core
     /// Hub/Field 배치 UI(HubFormationPanel/FieldFormationPanel)가 공유한다. "드롭 시 무엇을 반영할지"
     /// (교체/스왑/타이머 시작 등)는 이 클래스가 판단하지 않고 IFormationEditingHandler에 위임한다 -
     /// 이 클래스는 화면 갱신과 이벤트 중계만 담당한다(SRP).
-    /// 화면은 외곽 판 전체가 아니라 대열 영역(FormationArea)의 경계 상자 + 여백만 그린다(Docs/기획/59번 §4.4, 설계 60번 §6). 대열이 편집마다
+    /// 화면은 외곽 판 전체가 아니라 대열 영역(FormationArea)의 경계 상자 + 여백만 그린다(Docs/기획/시스템/59번 §4.4, 설계 60번 §6). 대열이 편집마다
     /// 바뀌므로 드래그가 끝날 때마다 영역·표시 범위를 다시 계산해 전체를 다시 그린다.
     /// </summary>
     internal class FormationGridEditor

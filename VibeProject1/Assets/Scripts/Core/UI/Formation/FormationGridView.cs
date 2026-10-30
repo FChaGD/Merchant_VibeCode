@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace Game.Core
 {
     /// <summary>
-    /// 배치 UI의 그리드 타일 영역. 외곽 판(50 × 50, Docs/기획/59번 §4.3) 전체가 아니라 표시 범위(대열 경계 상자 + 여백, FormationGridEditor가
+    /// 배치 UI의 그리드 타일 영역. 외곽 판(50 × 50, Docs/기획/시스템/59번 §4.3) 전체가 아니라 표시 범위(대열 경계 상자 + 여백, FormationGridEditor가
     /// 계산)의 칸만 슬롯으로 만든다 - 2,500칸을 매번 만들면 UI 오브젝트가 과해진다. 슬롯은 풀로 재사용하고 판 칸 인덱스로 조회한다.
     /// 표시: 민트색 루트 배경 = 외곽 판, 주황 타일 = 대열 칸(FormationSlotView.SetInArea). 기본 화면 = 표시 범위 전체가 들어오는 배율이고,
     /// 이보다 더 축소하지 않는다. 마우스 휠로 확대(칸 최대 slotSize)하고 ScrollRect 드래그로 이동한다(기획 59번 §4.4).

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Game.Core
 {
     /// <summary>
-    /// 정비창 그리드 위에 이동 경로 하나를 얇은 선분들로 이어 그린다(Docs/기획/20번 §3.3, 설계 25번
+    /// 정비창 그리드 위에 이동 경로 하나를 얇은 선분들로 이어 그린다(Docs/기획/시스템/20번 §3.3, 설계 25번
     /// §5.2). FormationGridView의 경로선 컨테이너(slotContent와 같은 영역을 덮는 자식) 아래 놓여 anchoredPosition
     /// 좌표계가 슬롯 위치와 일치한다. 세그먼트는 get-or-create로 재사용한다. 이동 중인 유닛 아이콘은
     /// 이 클래스가 아니라 FormationGridView가 별도 컨테이너로 관리한다 - 선은 항상 슬롯 위·오버레이 아래,

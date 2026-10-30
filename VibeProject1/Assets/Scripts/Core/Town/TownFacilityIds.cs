@@ -1,7 +1,7 @@
 namespace Game.Core
 {
     /// <summary>
-    /// 마을 하위 시설 식별자(Docs/기획/24번 §3.2). 카테고리 소속·표시 순서·라벨은 TownFacilityCatalog가
+    /// 마을 하위 시설 식별자(Docs/기획/시스템/24번 §3.2). 카테고리 소속·표시 순서·라벨은 TownFacilityCatalog가
     /// 한 곳에서 관리한다.
     /// </summary>
     public static class TownFacilityIds

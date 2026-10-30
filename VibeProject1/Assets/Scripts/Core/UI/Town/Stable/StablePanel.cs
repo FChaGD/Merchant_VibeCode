@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Game.Core
 {
     /// <summary>
-    /// 마구간(마차·시설 구매) 화면(Docs/기획/55번, 설계 56번 §7.2). 용병단 접촉 화면과 같은 목록형 구매 화면 요소를 쓰고
+    /// 마구간(마차·시설 구매) 화면(Docs/기획/시스템/55번, 설계 56번 §7.2). 용병단 접촉 화면과 같은 목록형 구매 화면 요소를 쓰고
     /// (RosterShopElements), 시설 화면 채널에 등록되어 재화 패널 외 숨김·공업 지구 복귀를 기존 채널이 처리한다. plain C#이며
     /// HubUIWiring이 Hub 로드마다 새로 만든다 - 골드 보유·로스터 이벤트를 구독하므로 교체 시 반드시 Dispose한다.
     /// 좌측 보유 영역(목록·개별 정보·수리)은 StableOwnedSection에 위임한다(설계 91번 §5.2) - 이 패널은 구매만 맡는다.

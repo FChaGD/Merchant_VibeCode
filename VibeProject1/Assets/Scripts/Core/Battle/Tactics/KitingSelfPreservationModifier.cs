@@ -5,7 +5,7 @@ namespace Game.Core
     /// <summary>
     /// SelfPreservation.Kiting(원거리딜러) - 적이 사거리의 근접 구간(TacticsTuning.
     /// KitingProximityRangeRatio) 이내로 접근하면 유지사격하며 반대 방향으로 물러난다
-    /// (Docs/기획/12번 §3.3). HP와 무관하게 항상 반응하는 상태 없는 판정이라 NotifyDamaged는 no-op.
+    /// (Docs/기획/시스템/12번 §3.3). HP와 무관하게 항상 반응하는 상태 없는 판정이라 NotifyDamaged는 no-op.
     /// </summary>
     public class KitingSelfPreservationModifier : ISelfPreservationModifier
     {

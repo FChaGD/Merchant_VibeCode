@@ -19,7 +19,7 @@ namespace Game.Core
         private InventoryGrid grid;
         private TableItemCatalog catalog;
 
-        // 그리드 크기는 잠정치다(Docs/기획/31번 §3.2, 밸런싱 재검토 대상).
+        // 그리드 크기는 잠정치다(Docs/기획/시스템/31번 §3.2, 밸런싱 재검토 대상).
         protected abstract int Width { get; }
         protected abstract int Height { get; }
         // 인벤토리 팝업 드래그 이동·교환·자동 정렬 검증용 초기 배치(기획 41번 §4.2, 43번 §4.2) - 정렬 결과를

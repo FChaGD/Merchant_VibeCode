@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Game.Core
 {
     /// <summary>
-    /// 보유 마차 1대 = 그리드 섹션 1개(Docs/기획/63번 §3.2, 설계 64번 §5). 모양은 마차 테이블의 적재 모양(CargoShape)이고,
+    /// 보유 마차 1대 = 그리드 섹션 1개(Docs/기획/시스템/63번 §3.2, 설계 64번 §5). 모양은 마차 테이블의 적재 모양(CargoShape)이고,
     /// 섹션 Id는 마차 개체 Id(설계 81번 §5.1), 이름은 "n번 이름", 순서는 보유 순서다. 섹션은 보유 목록 변경 때마다 맞춘다 - 마구간 구매로 늘어난 마차는 추가하고, 전투에서
     /// 파괴돼 보유 목록에서 빠진 마차는 제거한다(기획 77번 §3-8, 설계 79번 §5.2). 보유 목록 쪽이 시작 보유분을 넣은 뒤 변경 이벤트를
     /// 내므로 DI 해결 순서와 무관하게 맞춰진다.
@@ -17,7 +17,7 @@ namespace Game.Core
     /// </summary>
     public class PlaceholderTradeGoodsInventoryRepository : MonoBehaviour, ITradeGoodsInventoryRepository, ITradeGoodsCargoSettlement, IManagedComponent
     {
-        // 상단 물류품 팝업의 드래그/교환/회전 검증용 초기 배치(Docs/기획/39번 §3.5/§4.4). 품목은 실제
+        // 상단 물류품 팝업의 드래그/교환/회전 검증용 초기 배치(Docs/기획/시스템/39번 §3.5/§4.4). 품목은 실제
         // 아이템 테이블(TradeGoods.xlsx)의 "placeholder-*" 행 - 실제 아이템 획득 시스템이 생기면 이 목록과
         // 테이블의 placeholder 행을 함께 제거한다.
         // 첫 섹션(시작 마차, 5 × 4)이 생길 때 한 번 그 섹션에 놓는다(설계 64번 §5).

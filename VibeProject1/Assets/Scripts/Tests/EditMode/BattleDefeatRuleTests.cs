@@ -5,7 +5,7 @@ namespace Game.Core.Tests
 {
     public class BattleDefeatRuleTests
     {
-        // 인자 순서: 전체 마차, 남은 마차, 남은 캐릭터, 남은 시설(Docs/기획/73번 §3·§4).
+        // 인자 순서: 전체 마차, 남은 마차, 남은 캐릭터, 남은 시설(Docs/기획/시스템/73번 §3·§4).
         [Test]
         public void SomeWagonsDestroyed_NotDefeated() => Assert.IsFalse(BattleDefeatRule.IsDefeated(2, 1, 3, 1));
 

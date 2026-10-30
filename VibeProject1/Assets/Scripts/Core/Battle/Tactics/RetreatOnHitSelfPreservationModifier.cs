@@ -4,7 +4,7 @@ namespace Game.Core
 {
     /// <summary>
     /// SelfPreservation.RetreatOnHit(원거리딜러) - 피격 시 일정 거리(TacticsTuning.
-    /// RetreatOnHitDistanceMeters) 후퇴한 뒤 공격을 재개한다(Docs/기획/12번 §3.3). 후퇴 시작 지점을
+    /// RetreatOnHitDistanceMeters) 후퇴한 뒤 공격을 재개한다(Docs/기획/시스템/12번 §3.3). 후퇴 시작 지점을
     /// 첫 TryGetOverrideMovement 호출 시점에 기록해 두고, 그로부터 이동한 거리로 종료를 판정한다.
     /// </summary>
     public class RetreatOnHitSelfPreservationModifier : ISelfPreservationModifier

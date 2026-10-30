@@ -15,7 +15,7 @@ namespace Game.Core
         public bool AllowsRotation { get; }
         // 임시 보관 영역. 켜면 닫기 차단과 "상행 시작" 비활성 조건도 함께 적용된다(설계 40번 §5.4~5.5).
         public bool HasStaging { get; }
-        // 섹션(마차) 전환 UI - 스테퍼·마차 표기, 상단 물류품 전용 배치(Docs/기획/63번 §3.3·§3.6, 설계 64번 §6.4).
+        // 섹션(마차) 전환 UI - 스테퍼·마차 표기, 상단 물류품 전용 배치(Docs/기획/시스템/63번 §3.3·§3.6, 설계 64번 §6.4).
         public bool HasSections { get; }
         public Vector2 DefaultAnchorMin { get; }
         public Vector2 DefaultAnchorMax { get; }

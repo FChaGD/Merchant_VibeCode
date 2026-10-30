@@ -7,7 +7,7 @@ namespace Game.Core
     /// 기획 §4/§9 - Wagon/Facility. 이동/공격하지 않고 피해만 받는다. IBattleCombatant가 아니라
     /// IDamageable만 구현한다 - Tick(이동/공격) 계약을 억지로 채울 필요가 없다(LSP).
     /// PartyMorale을 받지 않는다 - 기획 §7.2는 Character 유닛의 손실만 사기를 깎는다고 정의했다.
-    /// 파괴가 곧 패배는 아니다 - 마차 전부 파괴, 또는 캐릭터·시설 전부 상실일 때만 패배다(Docs/기획/73번, BattleDefeatRule).
+    /// 파괴가 곧 패배는 아니다 - 마차 전부 파괴, 또는 캐릭터·시설 전부 상실일 때만 패배다(Docs/기획/시스템/73번, BattleDefeatRule).
     /// </summary>
     public class BattleProtectedUnit : IDamageable
     {

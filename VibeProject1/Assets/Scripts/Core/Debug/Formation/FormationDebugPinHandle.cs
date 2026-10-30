@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Game.Core.DebugTools
 {
     /// <summary>
-    /// 디버깅 전용 - 디버그 패널의 핀 아이콘. 끌어서 정비창 격자 칸에 놓으면 그 칸을 알린다(Docs/기획/59번 §4.5). 놓인 칸은 포인터 아래
+    /// 디버깅 전용 - 디버그 패널의 핀 아이콘. 끌어서 정비창 격자 칸에 놓으면 그 칸을 알린다(Docs/기획/시스템/59번 §4.5). 놓인 칸은 포인터 아래
     /// FormationSlotView로 판정한다 - 칸의 드롭 이벤트는 유닛 드래그(FormationGridEditor) 전용이라 핀 드롭을 섞지 않는다.
     /// </summary>
     public class FormationDebugPinHandle : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler

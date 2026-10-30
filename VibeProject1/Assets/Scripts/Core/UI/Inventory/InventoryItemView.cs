@@ -88,7 +88,7 @@ namespace Game.Core
 
         /// <summary>
         /// 포인터가 가리키는 아이템 내부 칸(현재 회전 기준, x = 오른쪽, y = 아래)을 구한다 - 드래그 시작 시
-        /// "잡은 칸"을 정하는 데 쓴다(Docs/기획/39번 §3.4-1). 크기가 제각각인 임시 보관 목록에서도 같게
+        /// "잡은 칸"을 정하는 데 쓴다(Docs/기획/시스템/39번 §3.4-1). 크기가 제각각인 임시 보관 목록에서도 같게
         /// 동작하도록 칸 크기를 뷰 자신의 크기 ÷ 점유 칸 수로 계산한다.
         /// </summary>
         public GridPosition GetLocalCell(PointerEventData eventData)

@@ -24,7 +24,7 @@ namespace Game.Core
         // 값을 그대로 승격했다.
         float ComputeSpawnRadius(FormationExtent extent);
         // 방향성 지시 "활동 반경 - 표준" 프리셋의 기준 반지름(대형 중심→모서리 사선거리 + 마진,
-        // Docs/기획/12번 §2.2). 다른 두 파생값과 같은 자리, 같은 패턴.
+        // Docs/기획/시스템/12번 §2.2). 다른 두 파생값과 같은 자리, 같은 패턴.
         float ComputeStandardActivityRadius(FormationExtent extent);
     }
 }

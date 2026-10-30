@@ -1,7 +1,7 @@
 namespace Game.Core
 {
     /// <summary>
-    /// 마차 피격 화물 손실 수치(Docs/기획/77번 §4, 78번 §4-29, 설계 79번 §12). 값 6개뿐이라 엑셀 테이블·임포터를 두지 않고
+    /// 마차 피격 화물 손실 수치(Docs/기획/시스템/77번 §4, 78번 §4-29, 설계 79번 §12). 값 6개뿐이라 엑셀 테이블·임포터를 두지 않고
     /// ProtectedUnitTuning과 같은 정적 수치 클래스로 둔다(설계 79번 §15-10).
     /// </summary>
     public static class CargoLossTuning

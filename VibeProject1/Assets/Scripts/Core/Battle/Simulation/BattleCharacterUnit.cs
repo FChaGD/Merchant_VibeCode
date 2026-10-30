@@ -6,7 +6,7 @@ namespace Game.Core
 {
     /// <summary>
     /// 전투 중에만 존재하는 순수 데이터+행동 객체 - Unity 생명주기가 필요 없어 MonoBehaviour가 아니다.
-    /// Docs/기획/08-2026-09-01-전투_해석로직_기획.md §5.1(최근접 타겟팅)·§5.1-1(재탐색 조건 확장)·§5.2(이동-공격
+    /// Docs/기획/시스템/08-2026-09-01-전투_해석로직_기획.md §5.1(최근접 타겟팅)·§5.1-1(재탐색 조건 확장)·§5.2(이동-공격
     /// 사이클)·§7.1~§7.3(사기 동기화·도주)을 구현한다. 타겟 고정(살아있는 타겟이 있는 동안 재탐색하지
     /// 않음)은 매 프레임 O(n) 재탐색을 피하기 위한 의도된 선택이라, "가장 가까운 적"이 엄밀히는 "타겟
     /// 획득 시점 기준 최근접"으로 완화되어 적용된다 - 단, 사거리 밖에서(접근 중) 피격당하면 예외적으로
@@ -41,7 +41,7 @@ namespace Game.Core
         public float Range => stats.Range;
         public float MaxHp => stats.MaxHp;
         public float CurrentHp => currentHp;
-        // 방진 형성 로직(Docs/기획/12번 §3.2)이 "인식한 적이 보호대상을 타겟팅 중인지" 판정해야 해서
+        // 방진 형성 로직(Docs/기획/시스템/12번 §3.2)이 "인식한 적이 보호대상을 타겟팅 중인지" 판정해야 해서
         // 노출 - 타겟이 없으면 null.
         public IDamageable CurrentTarget => target;
         // 방진 형성 로직(Docs/설계/12번 §12.3)이 보호대상 후보군 판정에 써야 해서 노출 - 방향성
@@ -214,7 +214,7 @@ namespace Game.Core
         }
 
         // 트리거되면 인식된 적 중 반경 내의 적으로 재타겟하고, 없으면 타겟을 비우고 복귀 상태로
-        // 전환한다(Docs/기획/12번 §2.3).
+        // 전환한다(Docs/기획/시스템/12번 §2.3).
         private void Disengage(IReadOnlyList<IDamageable> recognized)
         {
             var withinRadius = new List<IDamageable>();
@@ -242,7 +242,7 @@ namespace Game.Core
                 : tacticsBehaviors.PositioningStrategy.ComputeMoveTarget(this, Position, currentTarget, stats.Range, tacticsBehaviors.HomePosition, sameSideUnits);
 
             var clampedDestination = tacticsBehaviors.PursuitPolicy.ClampDestination(desiredDestination, tacticsBehaviors.RadiusZone);
-            // 전장 경계 하드 캡(Docs/기획/12번 §2.2-1) - 추적 프리셋이 무엇이든 상관없이 항상 적용된다.
+            // 전장 경계 하드 캡(Docs/기획/시스템/12번 §2.2-1) - 추적 프리셋이 무엇이든 상관없이 항상 적용된다.
             // 카메라가 못 가는 곳은 캐릭터도 스스로 못 간다는 원칙(사기 도주 TickFlee는 별도 경로라 예외).
             clampedDestination = tacticsBehaviors.FieldBoundaryZone.ClampToZone(clampedDestination);
             debugMoveTarget = clampedDestination;

@@ -12,7 +12,7 @@ namespace Game.Core
     /// 모델을 쓰지 않고 FieldFormationPanel이 즉시 반영 모델로 대신 담당한다).
     /// 그리드/팔레트 렌더링과 드래그 이벤트 중계는 공용 로직(FormationGridEditor)에 위임하고, 이
     /// 클래스는 "드롭 시 무엇을 반영할지"(IFormationEditingHandler)와 적용 버튼만 담당한다.
-    /// 배치·이동·제거는 마차 중심 대열 규칙(FormationAreaRules, Docs/기획/59번)으로 판정하고, 허용된 결과(자동 해제 포함)만 로컬 사본에 반영한다.
+    /// 배치·이동·제거는 마차 중심 대열 규칙(FormationAreaRules, Docs/기획/시스템/59번)으로 판정하고, 허용된 결과(자동 해제 포함)만 로컬 사본에 반영한다.
     /// </summary>
     public class HubFormationPanel : MonoBehaviour, IUIPanel, IFormationEditingHandler, ISceneLoadingTaskSource
 #if UNITY_EDITOR

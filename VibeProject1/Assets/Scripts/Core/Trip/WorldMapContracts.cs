@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Game.Core
 {
-    /// <summary>지역 1개(Docs/기획/68번 §3.1). 이름은 엑셀 RegionStrings에서 온다.</summary>
+    /// <summary>지역 1개(Docs/기획/시스템/68번 §3.1). 이름은 엑셀 RegionStrings에서 온다.</summary>
     public sealed class WorldRegion
     {
         public int Id { get; }

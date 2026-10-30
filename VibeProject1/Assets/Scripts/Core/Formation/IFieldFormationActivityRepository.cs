@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Game.Core
 {
     /// <summary>
-    /// Field(상행 중)에서 진행 중인 배치/이동 행동을 관리한다(Docs/기획/20번, 설계 25번 §3). 정비창
+    /// Field(상행 중)에서 진행 중인 배치/이동 행동을 관리한다(Docs/기획/시스템/20번, 설계 25번 §3). 정비창
     /// UI 패널이 닫혀 있어도 계속 진행되어야 해서, 이 저장소는 UI 컴포넌트가 아니라 Bootstrap 상주
     /// 매니저(IManagedComponent)로 등록된다.
     /// </summary>

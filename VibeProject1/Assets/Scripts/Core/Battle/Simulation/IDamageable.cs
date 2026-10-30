@@ -20,7 +20,7 @@ namespace Game.Core
         // 방향성 지시 타겟 선택자(HighestAttack)가 필요로 해서 추가 - 기존엔 BattleCharacterUnit
         // 내부에서만 쓰이던 값이었다(Docs/설계/12번 §5.5).
         float Attack { get; }
-        // 방진 형성 로직(Docs/기획/12번 §3.2)이 "인식한 적의 최대 사거리"를 계산해야 해서 추가 -
+        // 방진 형성 로직(Docs/기획/시스템/12번 §3.2)이 "인식한 적의 최대 사거리"를 계산해야 해서 추가 -
         // Attack과 같은 이유로 IDamageable에 둔다(인식 목록이 IReadOnlyList&lt;IDamageable&gt;이라
         // IBattleCombatant로 캐스팅하지 않고 바로 읽을 수 있어야 함). 이동/공격하지 않는 보호 대상은
         // Attack과 같은 방식으로 0(N/A)을 반환한다.
@@ -30,7 +30,7 @@ namespace Game.Core
         Sprite Icon { get; }
         event Action OnDied;
         event Action<float> OnDamaged;
-        // attacker는 방향성 지시 피격 인식("근접 또는 피격", Docs/기획/12번 §2.1)이 "누가 때렸는지"를
+        // attacker는 방향성 지시 피격 인식("근접 또는 피격", Docs/기획/시스템/12번 §2.1)이 "누가 때렸는지"를
         // 알아야 해서 추가됐다 - BattleProtectedUnit처럼 이 정보가 필요 없는 구현체는 그냥 무시한다
         // (LSP, Docs/설계/12번 §5.1).
         void TakeDamage(float amount, IBattleCombatant attacker);
