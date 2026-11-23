@@ -46,6 +46,8 @@ namespace Game.Core
         public const string CurrencyUnitCount = "Hub.CurrencyUnitCount";
         // 평판 칸(Docs/설계/107번 §10).
         public const string CurrencyReputation = "Hub.CurrencyReputation";
+        // 평판 아이콘(기획 117번 §5) - 평판 계약이 없으면 글자와 함께 숨긴다.
+        public const string CurrencyReputationIcon = "Hub.CurrencyReputationIcon";
 
         // 게임 날짜 HUD(Docs/설계/85번 §4.1) - 상단 중앙, PopupExemptLayer.
         public const string DatePanelRoot = "Hub.DatePanelRoot";

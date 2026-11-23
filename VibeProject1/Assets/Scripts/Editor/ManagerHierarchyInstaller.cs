@@ -183,6 +183,17 @@ namespace Game.Core.Editor
         // HubUIWiring/FieldUIWiring은 전역 매니저가 아니라 UIManager 산하 컴포넌트이므로 같은
         // GameObject에 부착한다. UIManager가 GetComponents<IContentSceneUIWiring>()로 Wiring류를
         // 스스로 수집하므로 여기선 부착만 하면 된다.
+        // 재화 HUD 금액 글자색(기획 82번 D4 의미 유지)을 양피지 패널(기획 117번) 기준으로 맞춘다 - 기본값(흰·밝은 노랑)은
+        // 어두운 반투명 배경 기준이라 밝은 바탕에서 읽히지 않는다. 직렬화 값이라 코드 기본값만 바꿔서는 기존 씬에 반영되지 않는다.
+        private static void ApplyCurrencyHudTextColors(PlayerCurrencyHudController hud)
+        {
+            var so = new SerializedObject(hud);
+            so.FindProperty("normalColor").colorValue = UIArtAssets.TextOnParchment;
+            so.FindProperty("personalExcessColor").colorValue = UIArtAssets.WarningOnParchment;
+            so.FindProperty("overCapacityColor").colorValue = UIArtAssets.DangerOnParchment;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         private static void WireUIManagerPanels(UIManager uiManager)
         {
             // HubFormationPanel/FieldFormationPanel(구 FormationPanel, Docs/설계/25번 §2.3 Hub/Field
@@ -191,7 +202,8 @@ namespace Game.Core.Editor
             GameObjectUtility.RemoveMonoBehavioursWithMissingScript(uiManager.gameObject);
 
             EditorUIBuilder.GetOrAddComponent<HubUIController>(uiManager.gameObject);
-            EditorUIBuilder.GetOrAddComponent<PlayerCurrencyHudController>(uiManager.gameObject);
+            var currencyHud = EditorUIBuilder.GetOrAddComponent<PlayerCurrencyHudController>(uiManager.gameObject);
+            ApplyCurrencyHudTextColors(currencyHud);
             // 툴팁 표시 관리(설계 100번 §4.1) - TripPanel 등 UIManager 하위 사용처가 GetComponent로 조회한다.
             EditorUIBuilder.GetOrAddComponent<UITooltipController>(uiManager.gameObject);
             EditorUIBuilder.GetOrAddComponent<GameDateHudController>(uiManager.gameObject);

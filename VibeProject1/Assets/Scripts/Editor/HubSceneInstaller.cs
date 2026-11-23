@@ -94,6 +94,8 @@ namespace Game.Core.Editor
             var cargoRecovery = CargoRecoveryUIBuilder.Build(layers.ModalPopups, null);
             cargoRecovery.SetAsLastSibling();
             FieldEventUIBuilder.Build(layers.ModalPopups, cargoRecovery);
+            // AI 생성 아트(기획 117번) - 구조 빌더가 넣은 단색 배경·글자색을 덮어쓰므로 반드시 마지막에 돈다.
+            HubArtSkinBuilder.Apply(sceneUIRoot);
 
             EditorUIBuilder.WarnIfOutsideTransitionRoot(sceneUIRoot.transform, contentRoot, "Hub");
 

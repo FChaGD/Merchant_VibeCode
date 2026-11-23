@@ -105,6 +105,9 @@ namespace Game.Core.Editor
             EditorBattleWorldBuilder.GetOrCreateBattleProtectedViewPrefab();
             EditorBattleWorldBuilder.GetOrCreateBattlePendingReinforcementViewPrefab();
 
+            // AI 생성 버튼 프레임(기획 117번) - 구조 빌더가 넣은 단색 배경·글자색을 덮어쓰므로 모든 빌드 뒤에 돈다.
+            FieldArtSkinBuilder.Apply(sceneUIRoot, contentRoot);
+
             EditorUIBuilder.WarnIfOutsideTransitionRoot(sceneUIRoot.transform, contentRoot, "Field");
 
             EditorSceneManager.MarkSceneDirty(activeScene);

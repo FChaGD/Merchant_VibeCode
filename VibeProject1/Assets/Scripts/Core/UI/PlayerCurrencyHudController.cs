@@ -79,6 +79,7 @@ namespace Game.Core
             if (sceneUIRoot.TryGetElement(HubUIElementIds.CurrencyReputation, out reputationText))
             {
                 reputationText.gameObject.SetActive(reputation != null);
+                if (sceneUIRoot.TryGetElement<Image>(HubUIElementIds.CurrencyReputationIcon, out var reputationIcon)) reputationIcon.gameObject.SetActive(reputation != null);
                 if (reputation == null) reputationText = null;
             }
             else
@@ -174,7 +175,7 @@ namespace Game.Core
                 }
             }
 
-            if (reputationText != null && reputation != null) reputationText.text = reputation.Value > 0 ? $"평판 +{reputation.Value}" : $"평판 {reputation.Value}";
+            if (reputationText != null && reputation != null) reputationText.text = reputation.Value > 0 ? $"+{reputation.Value}" : $"{reputation.Value}"; // 앞의 평판 아이콘이 뜻을 전한다(기획 117번 §5)
 
             tooltip?.SetText($"최대량 {goldHoldings.CarryCapacity:N0} (개인 {goldHoldings.PersonalLimit:N0} / 적재 {goldHoldings.LoadedGold:N0} / 여유 공간 {goldHoldings.FreeSpaceGold:N0})");
             FitFontSize();

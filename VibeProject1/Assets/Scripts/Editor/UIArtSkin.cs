@@ -1,0 +1,90 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Game.Core.Editor
+{
+    /// <summary>
+    /// AI 생성 프레임(기획 117번)을 Image·버튼에 입히는 공용 조작 - Hub·Field 아트 적용(HubArtSkinBuilder·FieldArtSkinBuilder)이 함께 쓴다.
+    /// 구조 빌더(버튼을 만드는 곳)가 15곳 넘게 흩어져 있어 각 빌더를 고치지 않고, 빌드가 끝난 뒤 이 조작으로 덮어쓴다.
+    /// </summary>
+    internal static class UIArtSkin
+    {
+        // 9-slice 테두리를 화면에서 얼마나 얇게 그릴지(값이 클수록 얇다). 저장본 테두리 36~44px을 그대로 그리면
+        // 높이 32~50px인 HUD·작은 버튼에서 테두리가 가운데를 다 덮는다.
+        private const float PanelBorderScale = 3f;
+        private const float ButtonBorderScale = 4f;
+
+        // 버튼 글자가 둥근 가죽 테두리 위로 넘치지 않게 하는 안쪽 여백(좌·상·우·하). 원래 글자 상자는 버튼 전체라 단색 사각형에선
+        // 문제가 없었지만 프레임에선 글자가 테두리를 덮는다(2026-11-23 인게임 확인).
+        private static readonly Vector4 ButtonLabelMargin = new(8f, 2f, 8f, 2f);
+        private const float ButtonLabelMinFontSize = 10f;
+
+        // 일괄 적용 대상으로 보는 기존 배경 - 비어 있거나 단색(SolidWhite)·Unity 기본 버튼 모양. 그 밖의 스프라이트는 아이콘 버튼이라 건드리지 않는다.
+        private const string SolidSpriteName = "SolidWhite";
+        private const string BuiltinButtonSpriteName = "UISprite";
+
+        public static void ApplyPanelFrame(Image image) => ApplyFrame(image, UIArtAssets.LoadFrame(UIArtAssets.PanelFrame), PanelBorderScale);
+
+        /// <summary>
+        /// 버튼 배경을 프레임으로 바꾸고 하위 글자를 양피지용 색·안쪽 여백으로 맞춘다. singleLine은 좁은 상시 버튼(방향성 지시 등)이 여백 때문에
+        /// 두 줄로 꺾이지 않게 할 때만 - 선택지처럼 여러 줄이 정상인 버튼에는 쓰지 않는다. skipUnder 아래 글자(툴팁 등)는 색을 바꾸지 않는다.
+        /// </summary>
+        public static void ApplyButtonFrame(Image image, bool singleLine, Transform skipUnder = null)
+        {
+            if (image == null) return;
+            ApplyFrame(image, UIArtAssets.LoadFrame(UIArtAssets.ButtonFrame), ButtonBorderScale);
+
+            foreach (var text in image.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (skipUnder != null && text.transform.IsChildOf(skipUnder)) continue;
+                text.color = UIArtAssets.TextOnParchment;
+                text.margin = ButtonLabelMargin;
+                if (!singleLine) continue;
+                text.textWrappingMode = TextWrappingModes.NoWrap;
+                if (text.enableAutoSizing) text.fontSizeMin = Mathf.Min(text.fontSizeMin, ButtonLabelMinFontSize);
+            }
+        }
+
+        /// <summary>
+        /// root 아래 글자 버튼 전체에 버튼 프레임을 입힌다(비활성 템플릿 포함). 제외: 배경 Image가 없거나 거의 투명한 버튼(클릭 영역),
+        /// 아이콘 스프라이트를 쓰는 버튼, 글자가 없는 버튼. 재실행 시 이미 프레임이 입혀진 버튼도 다시 대상이 된다(결과 동일).
+        /// </summary>
+        public static int ApplyButtonFramesUnder(Transform root)
+        {
+            if (root == null) return 0;
+            var count = 0;
+            var frame = UIArtAssets.LoadFrame(UIArtAssets.ButtonFrame);
+            foreach (var button in root.GetComponentsInChildren<Button>(true))
+            {
+                var image = button.GetComponent<Image>();
+                if (image == null || image.color.a < 0.1f) continue;
+                if (image.sprite != null && image.sprite != frame && image.sprite.name != SolidSpriteName && image.sprite.name != BuiltinButtonSpriteName) continue;
+                if (button.GetComponentInChildren<TMP_Text>(true) == null) continue;
+                ApplyButtonFrame(image, singleLine: false);
+                count++;
+            }
+            return count;
+        }
+
+        public static void ApplyIcon(Image image, string iconName)
+        {
+            var sprite = UIArtAssets.LoadIcon(iconName);
+            if (image == null || sprite == null) return;
+            image.sprite = sprite;
+            image.type = Image.Type.Simple;
+            image.preserveAspect = true;
+            image.color = Color.white;
+        }
+
+        private static void ApplyFrame(Image image, Sprite sprite, float borderScale)
+        {
+            if (image == null || sprite == null) return;
+            image.sprite = sprite;
+            image.type = Image.Type.Sliced;
+            image.fillCenter = true;
+            image.pixelsPerUnitMultiplier = borderScale;
+            image.color = Color.white;
+        }
+    }
+}

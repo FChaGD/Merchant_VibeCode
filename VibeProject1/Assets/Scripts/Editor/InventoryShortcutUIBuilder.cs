@@ -33,21 +33,34 @@ namespace Game.Core.Editor
                 return;
             }
 
+            // 재화 HUD(픽셀 고정 크기) 아래로 내린다(사용자 지시 2026-11-23) - 예전엔 상행 준비 버튼의 아래 여백(비율)을 위 여백으로 썼는데,
+            // 720p에서 HUD가 상단 물류품 버튼 윗부분을 가렸다. HUD는 해상도와 무관하게 위에서 같은 픽셀 거리에 끝나므로 묶음도
+            // 픽셀 거리로 내린다 - 레이어 자체를 아래로 밀고, 버튼은 레이어 위끝(비율 1)부터 쌓는다(크기는 계속 비율).
+            var rootRect = (RectTransform)root;
+            rootRect.offsetMin = new Vector2(0f, -EditorHubLayout.InventoryShortcutTopInsetPx);
+            rootRect.offsetMax = new Vector2(0f, -EditorHubLayout.InventoryShortcutTopInsetPx);
+
+            // 상단 물류품(큰 버튼)만 차지 면적 30% 감소(사용자 지시 2026-11-23) - 가로세로 비율을 지키도록 두 변에 √0.7을 곱한다.
+            // 작은 버튼 3개는 함께 줄이면 720p에서 약 53x25px이 되어 글자·키 글자가 프레임 밖으로 넘쳐(2026-11-23 실측)
+            // 원래 크기(상행 준비 버튼 폭 3등분)를 유지한다(사용자 결정).
             var departureRect = (RectTransform)departure.transform;
+            var rightX = departureRect.anchorMax.x;
+            var fullWidth = rightX - departureRect.anchorMin.x;
+            var bigWidth = fullWidth * EditorHubLayout.InventoryShortcutScale;
             var leftX = departureRect.anchorMin.x;
-            var width = departureRect.anchorMax.x - leftX;
-            var bigHeight = departureRect.anchorMax.y - departureRect.anchorMin.y;
-            // 상행 준비 버튼의 아래쪽 여백(anchorMin.y)을 위쪽 여백으로 그대로 쓴다.
-            var bigTop = 1f - departureRect.anchorMin.y;
+            // 가운데 작은 버튼(소모품)과 가로 중심을 맞춘다(사용자 지시 2026-11-23) - 작은 버튼 줄은 대칭이라 그 중심이 곧 줄 전체의 중심.
+            var bigLeftX = leftX + (fullWidth - bigWidth) / 2f;
+            var bigHeight = (departureRect.anchorMax.y - departureRect.anchorMin.y) * EditorHubLayout.InventoryShortcutScale;
+            var bigTop = 1f;
             var bigBottom = bigTop - bigHeight;
 
-            var smallWidth = (width - EditorHubLayout.HubActionButtonGap * 2f) / 3f;
+            var smallWidth = (fullWidth - EditorHubLayout.HubActionButtonGap * 2f) / 3f;
             var smallHeight = EditorHubLayout.HubActionButtonBaseHeight * (smallWidth / EditorHubLayout.HubActionButtonBaseWidth);
             var smallTop = bigBottom - EditorHubLayout.HubActionButtonGap;
 
             var popupSpecs = InventoryPopupSpecs.All; // 표시 순서는 스펙 목록 순서(Docs/Refactor/2026-10-26_공통.md D-2)
             var big = BuildInventoryShortcutButton(root, popupSpecs[0].PopupId, "상단 물류품", minFontSize: 18f);
-            EditorUIBuilder.SetAnchors(big, new Vector2(leftX, bigBottom), new Vector2(leftX + width, bigTop));
+            EditorUIBuilder.SetAnchors(big, new Vector2(bigLeftX, bigBottom), new Vector2(bigLeftX + bigWidth, bigTop));
 
             var smallLabels = new[] { "전투 장비", "소모품", "개인 물품" };
             for (var i = 0; i < smallLabels.Length; i++)

@@ -2142,9 +2142,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Game.Core::Game.Core.PlayerCurrencyHudController
   currencyIcon: {fileID: 0}
-  normalColor: {r: 1, g: 1, b: 1, a: 1}
-  personalExcessColor: {r: 1, g: 0.85, b: 0.2, a: 1}
-  overCapacityColor: {r: 1, g: 0.35, b: 0.3, a: 1}
+  normalColor: {r: 0.24, g: 0.15, b: 0.08, a: 1}
+  personalExcessColor: {r: 0.72, g: 0.45, b: 0, a: 1}
+  overCapacityColor: {r: 0.72, g: 0.1, b: 0.08, a: 1}
   maxFontSize: 24
   minFontSize: 12
 --- !u!114 &900004013
