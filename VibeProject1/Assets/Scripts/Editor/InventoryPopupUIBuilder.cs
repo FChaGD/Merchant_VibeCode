@@ -20,6 +20,8 @@ namespace Game.Core.Editor
         // 임시 보관이 있으면 그리드 오른쪽을 임시 보관 영역에 내주고, 없으면 그리드가 창 폭 전체를 쓴다.
         private const float GridRightWithStaging = 0.72f;
         private const float GridRightWithoutStaging = 0.98f;
+        // 임시 보관 보이는 영역의 안쪽 여백(px) - 작은 패널 프레임 테두리(36px 저장본 / 배율 3 = 12px)보다 약간 크게.
+        private const float StagingViewportInset = 14f;
 
         public static void Build(Transform parent, InventoryPopupSpec spec)
         {
@@ -202,6 +204,10 @@ namespace Game.Core.Editor
             EditorUIBuilder.EnsureMarker(area, InventoryPopupUIElementIds.StagingArea(popupId));
 
             var (viewport, content) = EditorUIBuilder.CreateViewportAndContent(areaRect);
+            // 보이는 영역(마스크)을 영역 프레임 테두리 안쪽으로 줄인다 - 영역 전체를 쓰면 스크롤된 물품이 프레임 테두리 위로 겹쳐
+            // 패널을 뚫고 나간 것처럼 보인다(2026-11-24, 기획 118 작은 패널 프레임 테두리 12px).
+            viewport.offsetMin = new Vector2(StagingViewportInset, StagingViewportInset);
+            viewport.offsetMax = new Vector2(-StagingViewportInset, -StagingViewportInset);
             var contentRect = content.GetComponent<RectTransform>();
             if (horizontal)
             {

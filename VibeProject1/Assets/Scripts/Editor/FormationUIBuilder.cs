@@ -28,7 +28,7 @@ namespace Game.Core.Editor
         private const float RepairGuideMaxY = 0.19f;
         private const float RepairGuideMinY = 0.12f;
 
-        private const string SlotPrefabPath = PrefabFolder + "/FormationSlot.prefab";
+        internal const string SlotPrefabPath = PrefabFolder + "/FormationSlot.prefab"; // 칸 아트 적용(SharedPanelArtSkin)이 프리팹을 찾을 때 쓴다.
         private const string IconPrefabPath = PrefabFolder + "/FormationUnitIcon.prefab";
         private const string RowPrefabPath = PrefabFolder + "/FormationPaletteRow.prefab";
         private const float RowWidth = 96f;

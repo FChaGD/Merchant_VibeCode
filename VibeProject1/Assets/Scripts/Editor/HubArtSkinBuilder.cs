@@ -31,6 +31,9 @@ namespace Game.Core.Editor
                 else UIArtSkin.ApplyButtonFramesUnder(root.transform);
             }
 
+            // 공용 패널의 바탕·말풍선·드롭다운 등(기획 118번) - Field와 같은 모양.
+            SharedPanelArtSkin.Apply(sceneUIRoot);
+
             UIArtSkin.ApplyIcon(FindImage(sceneUIRoot, HubUIElementIds.CurrencyIcon), UIArtAssets.GoldIcon);
             UIArtSkin.ApplyIcon(FindImage(sceneUIRoot, HubUIElementIds.CurrencyWagonIcon), UIArtAssets.WagonIcon);
             UIArtSkin.ApplyIcon(FindImage(sceneUIRoot, HubUIElementIds.CurrencyUnitIcon), UIArtAssets.MercenaryFacilityIcon);

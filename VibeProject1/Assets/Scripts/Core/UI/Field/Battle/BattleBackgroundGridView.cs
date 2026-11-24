@@ -25,6 +25,10 @@ namespace Game.Core
         // 바꾸면 된다(Placeholder 컨벤션) - 풀 안의 모든 타일이 이 색으로 초기화된다.
         private static readonly Color DefaultTileColor = new(0.32f, 0.4f, 0.28f, 1f);
 
+        // 바닥 타일 그림(기획 118번) - Field 인스톨러가 연결한다. 비어 있으면(배틀 테스트 씬 등) 예전 흰 사각형+녹색 틴트를 쓴다.
+        // 그림이 있으면 그림 색을 그대로 보이도록 틴트하지 않는다. 그림은 1월드 단위 크기로 임포트돼 흰 사각형과 같은 배율(TileSize)로 바꿔 끼워진다.
+        [SerializeField] private Sprite tileSprite;
+
         private readonly List<SpriteRenderer> tilePool = new();
         private Transform tileParent;
         private int battleLayer;
@@ -78,8 +82,8 @@ namespace Game.Core
             go.transform.localScale = Vector3.one * TileSize;
 
             var renderer = go.GetComponent<SpriteRenderer>();
-            renderer.sprite = BattlePlaceholderSprite.WhiteSquare;
-            renderer.color = DefaultTileColor;
+            renderer.sprite = tileSprite != null ? tileSprite : BattlePlaceholderSprite.WhiteSquare;
+            renderer.color = tileSprite != null ? Color.white : DefaultTileColor;
             renderer.sortingOrder = TileSortingOrder;
             return renderer;
         }

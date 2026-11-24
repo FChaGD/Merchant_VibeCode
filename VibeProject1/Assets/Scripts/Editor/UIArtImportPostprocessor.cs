@@ -12,12 +12,15 @@ namespace Game.Core.Editor
     {
         private const string IconsFolder = UIArtAssets.IconsFolder + "/";
         private const string FramesFolder = UIArtAssets.FramesFolder + "/";
+        private const string TexturesFolder = UIArtAssets.TexturesFolder + "/";
+        private const float TexturePixelsPerUnit = 256f;
 
         private void OnPreprocessTexture()
         {
             var isIcon = assetPath.StartsWith(IconsFolder);
             var isFrame = assetPath.StartsWith(FramesFolder);
-            if (!isIcon && !isFrame) return;
+            var isTexture = assetPath.StartsWith(TexturesFolder);
+            if (!isIcon && !isFrame && !isTexture) return;
 
             var importer = (TextureImporter)assetImporter;
             importer.textureType = TextureImporterType.Sprite;
@@ -28,6 +31,14 @@ namespace Game.Core.Editor
             importer.wrapMode = TextureWrapMode.Clamp;
 
             if (isFrame) importer.spriteBorder = UIArtAssets.FrameBorder(System.IO.Path.GetFileNameWithoutExtension(assetPath));
+
+            // 월드 타일(전투 바닥 등, 기획 118번) - 한 장이 1월드 단위가 되게 PPU를 저장본 폭(256)에 맞춘다. 기존 흰 사각형 타일(1단위)을
+            // 같은 크기 배율로 바꿔 끼우기 위함. 멀리서 보는 월드 텍스처라 밉맵을 켠다.
+            if (isTexture)
+            {
+                importer.spritePixelsPerUnit = TexturePixelsPerUnit;
+                importer.mipmapEnabled = true;
+            }
         }
     }
 }

@@ -19,21 +19,45 @@ namespace Game.Core.Editor
         public const string PanelFrame = "PanelFrame";
         public const string ButtonFrame = "ButtonFrame";
 
+        // Field UI(기획 118번).
+        public const string TexturesFolder = "Assets/Resources/UI/Textures";
+        public const string LargePanelFrame = "LargePanelFrame";
+        public const string SpeechBubble = "SpeechBubble";
+        public const string GaugeFrame = "GaugeFrame";
+        public const string GaugeFill = "GaugeFill";
+        public const string NoticeBanner = "NoticeBanner";
+        public const string WarningBanner = "WarningBanner";
+        public const string ToggleBox = "ToggleBox";
+        public const string FormationSlot = "FormationSlot";
+        public const string SpeechTailIcon = "SpeechTail";
+        public const string DropdownArrowIcon = "DropdownArrow";
+        public const string CheckmarkIcon = "Checkmark";
+        public const string BattleFloorTile = "BattleFloorTile";
+
         // 양피지 바탕 위 글자색 - 흰 글자·밝은 경고색은 밝은 바탕에서 읽히지 않는다. 경고 두 색은 기획 82번 D4의 노랑·빨강 의미를 유지한 어두운 변형.
         public static readonly Color TextOnParchment = new(0.24f, 0.15f, 0.08f, 1f);
         public static readonly Color WarningOnParchment = new(0.72f, 0.45f, 0f, 1f);
         public static readonly Color DangerOnParchment = new(0.72f, 0.1f, 0.08f, 1f);
 
-        // 테두리(좌·하·우·상, 저장본 픽셀). PanelFrame은 모서리 가죽 조각, ButtonFrame은 둥근 모서리를 덮는 폭.
+        // 테두리(좌·하·우·상, 저장본 픽셀). PanelFrame은 모서리 가죽 조각, ButtonFrame은 둥근 모서리를 덮는 폭, LargePanelFrame은 금속 모서리 장식,
+        // 띠(Notice/WarningBanner)는 좌우 리본 끝을 덮는 폭. GaugeFill은 늘려 채우기만 해서 테두리가 없다.
         public static Vector4 FrameBorder(string frameName) => frameName switch
         {
             PanelFrame => new Vector4(36f, 36f, 36f, 36f),
             ButtonFrame => new Vector4(44f, 44f, 44f, 44f),
+            LargePanelFrame => new Vector4(52f, 52f, 52f, 52f),
+            SpeechBubble => new Vector4(32f, 32f, 32f, 32f),
+            GaugeFrame => new Vector4(24f, 16f, 24f, 16f),
+            NoticeBanner => new Vector4(44f, 14f, 44f, 14f),
+            WarningBanner => new Vector4(44f, 14f, 44f, 14f),
+            ToggleBox => new Vector4(24f, 24f, 24f, 24f),
+            FormationSlot => new Vector4(20f, 20f, 20f, 20f),
             _ => Vector4.zero,
         };
 
         public static Sprite LoadIcon(string name) => Load($"{IconsFolder}/{name}.png");
         public static Sprite LoadFrame(string name) => Load($"{FramesFolder}/{name}.png");
+        public static Sprite LoadTexture(string name) => Load($"{TexturesFolder}/{name}.png");
 
         private static Sprite Load(string path)
         {

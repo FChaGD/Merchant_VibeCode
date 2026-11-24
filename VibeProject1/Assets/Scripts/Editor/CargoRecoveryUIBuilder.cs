@@ -26,13 +26,16 @@ namespace Game.Core.Editor
             // BuildArrangementBody가 붙인 본문 루트 마커와 같은 문자열이지만, 의미상 패널 루트 Id로 한 번 더 명시한다(요약 주석 참고).
             EditorUIBuilder.EnsureMarker(root, FieldCargoRecoveryUIElementIds.Root);
 
+            // 제목은 바탕 없이 글자만 둔다(2026-11-24 사용자 결정) - 제목 줄 바탕이 큰 패널 프레임 테두리 위로 겹쳐 보였다.
+            // 제목·[완료]는 루트 프레임 테두리(LargePanelFrame) 안쪽에 들어오도록 위·오른쪽을 띄운다.
             var header = EditorUIBuilder.GetOrCreateUIObject(rootRect, "Header");
-            EditorUIBuilder.SetAnchors(header.GetComponent<RectTransform>(), new Vector2(0f, 0.9f), new Vector2(0.8f, 1f));
-            EditorUIBuilder.EnsureImage(header, new Color(0.72f, 0.66f, 0.55f, 1f)).raycastTarget = false;
+            EditorUIBuilder.SetAnchors(header.GetComponent<RectTransform>(), new Vector2(0.04f, 0.89f), new Vector2(0.78f, 0.955f));
+            var headerImage = header.GetComponent<UnityEngine.UI.Image>();
+            if (headerImage != null) Object.DestroyImmediate(headerImage);
             EditorUIBuilder.EnsureLabel(header.transform, "회수 물품 적재", autoSize: true, minFontSize: 12f, maxFontSize: 26f);
 
             var done = EditorUIBuilder.GetOrCreateUIObject(rootRect, "DoneButton");
-            EditorUIBuilder.SetAnchors(done.GetComponent<RectTransform>(), new Vector2(0.82f, 0.91f), new Vector2(0.98f, 0.99f));
+            EditorUIBuilder.SetAnchors(done.GetComponent<RectTransform>(), new Vector2(0.80f, 0.885f), new Vector2(0.955f, 0.955f));
             EditorUIBuilder.EnsureImage(done, new Color(0.75f, 0.87f, 1f, 1f));
             EditorUIBuilder.EnsureButton(done);
             EditorUIBuilder.EnsureLabel(done.transform, "완료", autoSize: true, minFontSize: 12f, maxFontSize: 26f);

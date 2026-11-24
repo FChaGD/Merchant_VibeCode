@@ -67,6 +67,32 @@ namespace Game.Core.Editor
             return count;
         }
 
+        /// <summary>임의 프레임(기획 118번 등)을 9-slice로 입힌다. borderScale이 클수록 테두리가 얇게 그려진다.</summary>
+        public static void ApplySlicedFrame(Image image, string frameName, float borderScale) => ApplyFrame(image, UIArtAssets.LoadFrame(frameName), borderScale);
+
+        /// <summary>채움형(Filled) 게이지 - 채움 방식·fillAmount는 런타임이 정하므로 스프라이트·색만 바꾼다.</summary>
+        public static void ApplyFillSprite(Image image, string frameName)
+        {
+            var sprite = UIArtAssets.LoadFrame(frameName);
+            if (image == null || sprite == null) return;
+            image.sprite = sprite;
+            image.color = Color.white;
+        }
+
+        /// <summary>
+        /// panel이 바로 감싸는 글자만 색을 바꾼다(가장 가까운 상위 Image가 panel인 글자) - 패널 안 버튼·아이템 블록처럼 자기 바탕을 가진
+        /// 요소의 글자는 그 바탕 기준 색을 유지해야 하기 때문.
+        /// </summary>
+        public static void RecolorOwnTexts(Image panel, Color color)
+        {
+            if (panel == null) return;
+            foreach (var text in panel.GetComponentsInChildren<TMP_Text>(true))
+            {
+                var owner = text.transform.parent != null ? text.transform.parent.GetComponentInParent<Image>(true) : null;
+                if (owner == panel) text.color = color;
+            }
+        }
+
         public static void ApplyIcon(Image image, string iconName)
         {
             var sprite = UIArtAssets.LoadIcon(iconName);
