@@ -113,7 +113,7 @@ namespace Game.Core.Tests
             var director = new EventEncounterDirector(new EventEncounterSources
             {
                 Router = router,
-                Candidates = tripOnly ? content.EventsAt(EventPlace.Trip) : null,
+                Place = tripOnly ? EventPlace.Trip : null,
                 Content = content,
                 History = history,
                 HistoryWriter = history,
@@ -506,6 +506,15 @@ namespace Game.Core.Tests
             Assert.AreEqual("E1", director.CurrentEventId, "휴식 이벤트는 상행 판정에 나오지 않는다");
             runner.Complete(true);
             Assert.IsFalse(director.DebugStart("R1"), "디버그 시작도 상행 목록만");
+        }
+
+        // 회귀(2026-11-24): 진행자가 DI 해결 단계에서 콘텐츠 제공자보다 먼저 만들어지면 장소별 목록이 아직 비어 있다 - 생성 뒤 채워진 목록을 봐야 한다.
+        [Test]
+        public void Candidates_ReadAfterConstruction()
+        {
+            var director = Make(tripOnly: true);
+            content.List.Add(new EventEntry { Id = "E2", YarnNode = "E2_Node", Occurrence = EventOccurrence.Fixed });
+            Assert.IsTrue(director.DebugStart("E2"), "생성 뒤 추가된 상행 이벤트도 디버그 시작 대상");
         }
     }
 }

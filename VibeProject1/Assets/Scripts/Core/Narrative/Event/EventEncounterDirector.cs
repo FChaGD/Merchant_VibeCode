@@ -21,8 +21,11 @@ namespace Game.Core
         /// <summary>효과 명령 맥락(설계 109 §5.1) - 시작에 Enter, 끝에 Exit. 없으면 효과 명령이 이 진행자를 보지 못한다(테스트·명령 없는 구성).</summary>
         public IEventEffectRouter Router;
         public EventEffectServices Services;
-        /// <summary>이 진행자가 고르는 이벤트(장소별 목록, 설계 109 §3.1). null이면 전체.</summary>
-        public IReadOnlyList<EventEntry> Candidates;
+        /// <summary>
+        /// 이 진행자가 고르는 이벤트의 장소(설계 109 §3.1). null이면 전체. 목록이 아니라 장소를 받아 쓸 때마다 콘텐츠에 묻는다 - 진행자는 DI 해결 단계에서
+        /// 만들어지는데, 그때 콘텐츠 제공자의 장소별 목록이 아직 비어 있을 수 있다(해결 순서가 뒤면 빈 목록을 붙잡아 이벤트가 영영 안 뜬다).
+        /// </summary>
+        public EventPlace? Place;
         public Action<string> Warn = _ => { };
     }
 
@@ -94,7 +97,7 @@ namespace Game.Core
         public IReadOnlyList<EventEntry> QueuedEvents => queue.Snapshot();
 
         private bool HasScreens => screens != null && screens.IsAvailable;
-        private IReadOnlyList<EventEntry> CandidateEvents => sources.Candidates ?? sources.Content.Events;
+        private IReadOnlyList<EventEntry> CandidateEvents => sources.Place is { } place ? sources.Content.EventsAt(place) : sources.Content.Events;
 
         public void BindScreens(IEventEncounterScreens newScreens)
         {

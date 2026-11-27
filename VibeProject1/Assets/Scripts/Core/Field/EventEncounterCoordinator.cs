@@ -72,7 +72,7 @@ namespace Game.Core
                 UIHide = uiHide,
                 Router = router,
                 Services = BuildTripServices(registrar),
-                Candidates = content.EventsAt(EventPlace.Trip),
+                Place = EventPlace.Trip,
                 Warn = message => Debug.LogWarning(message),
             });
 

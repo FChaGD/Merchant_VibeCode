@@ -31,14 +31,12 @@ namespace Game.Core
     {
         private readonly RestEventSessionSources sources;
         private readonly EventEncounterDirector director;
-        private readonly IReadOnlyList<EventEntry> restEvents;
         private Action<RestEventOutcome> pending;
         private bool endRequested;
 
         public RestEventSession(RestEventSessionSources sources)
         {
             this.sources = sources;
-            restEvents = sources.Content.EventsAt(EventPlace.Rest);
             var services = sources.Services ?? new EventEffectServices();
             services.RestEnd = this;
             director = new EventEncounterDirector(new EventEncounterSources
@@ -53,7 +51,7 @@ namespace Game.Core
                 NameOf = sources.NameOf,
                 Router = sources.Router,
                 Services = services,
-                Candidates = restEvents,
+                Place = EventPlace.Rest,
                 Warn = sources.Warn,
             });
             director.Finished += HandleFinished;
@@ -62,7 +60,8 @@ namespace Game.Core
         public bool IsRunning => pending != null || director.IsRunning;
         public string CurrentEventId => director.CurrentEventId;
         public string ForcedNextId { get; private set; }
-        public IReadOnlyList<EventEntry> RestEvents => restEvents;
+        // 생성 시 붙잡지 않고 매번 묻는다 - 생성(DI 해결 단계) 시점엔 콘텐츠 제공자의 장소별 목록이 아직 비어 있을 수 있다.
+        public IReadOnlyList<EventEntry> RestEvents => sources.Content.EventsAt(EventPlace.Rest);
 
         public void BindScreens(IEventEncounterScreens screens) => director.BindScreens(screens);
 
@@ -76,12 +75,12 @@ namespace Game.Core
 
         public bool TryStartFixed(Action<RestEventOutcome> onDone)
         {
-            var entry = TakeForced() ?? RestEventSelector.PickFixed(restEvents, sources.History, sources.Conditions, sources.Context());
+            var entry = TakeForced() ?? RestEventSelector.PickFixed(RestEvents, sources.History, sources.Conditions, sources.Context());
             return TryRun(entry, onDone);
         }
 
         public bool TryStartRandom(Action<RestEventOutcome> onDone)
-            => TryRun(RestEventSelector.PickRandom(restEvents, sources.History, sources.Conditions, sources.Context(), sources.Random01, sources.RandomChancePerDay), onDone);
+            => TryRun(RestEventSelector.PickRandom(RestEvents, sources.History, sources.Conditions, sources.Context(), sources.Random01, sources.RandomChancePerDay), onDone);
 
         public void Abort()
         {
@@ -116,7 +115,7 @@ namespace Game.Core
         private bool IsRestEvent(string id, out EventEntry entry)
         {
             entry = null;
-            foreach (var e in restEvents)
+            foreach (var e in RestEvents)
             {
                 if (e.Id != id) continue;
                 entry = e;
