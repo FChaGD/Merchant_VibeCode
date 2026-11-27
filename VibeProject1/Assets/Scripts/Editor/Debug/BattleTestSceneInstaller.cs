@@ -39,6 +39,7 @@ namespace Game.Core.Editor.DebugTools
             var battleWorldRoot = EditorBattleWorldBuilder.EnsureBattleWorldRoot();
             // Field와 달리 전환할 "이동 뷰"가 없어 처음부터 항상 활성 상태다.
             battleWorldRoot.gameObject.SetActive(true);
+            ApplyBattleTestFloor(battleWorldRoot);
             var cameraView = Camera.main.GetComponent<BattleFieldWorldCameraView>();
 
             var sceneUIRoot = EnsureCanvasAndSceneUIRoot();
@@ -119,6 +120,18 @@ namespace Game.Core.Editor.DebugTools
 
             EditorSceneManager.MarkSceneDirty(scene);
             Debug.Log($"'{SceneName}' 씬 생성/동기화 완료. 씬을 저장(Ctrl+S)한 뒤 Play를 누르면 바로 유닛 팔레트로 세팅→전투 시작을 반복할 수 있다.");
+        }
+
+        // 배틀 테스트 바닥 = 정비창 배치 칸 그림 반복(기획 119 §6-1) - 이 씬에는 배치 맵 매니저가 없어 바닥 뷰가 단일 그림 모드로 깐다.
+        private static void ApplyBattleTestFloor(BattleWorldRoot battleWorldRoot)
+        {
+            var view = battleWorldRoot.GetComponent<BattleBackgroundGridView>();
+            if (view == null) return;
+            var so = new SerializedObject(view);
+            so.FindProperty("tileSprite").objectReferenceValue = UIArtAssets.LoadFrame(UIArtAssets.FormationSlot);
+            // 셰이더 단일 그림 모드(Docs/설계/121번 §5.7) - 이 씬에는 바닥 세트가 없어 머티리얼을 뷰에 직접 연결한다.
+            so.FindProperty("floorMaterial").objectReferenceValue = EditorBattleFloorSetBuilder.EnsureMaterial();
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static UnityEngine.SceneManagement.Scene OpenOrCreateScene()

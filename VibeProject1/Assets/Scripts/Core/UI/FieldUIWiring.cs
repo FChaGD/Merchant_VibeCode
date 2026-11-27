@@ -118,6 +118,7 @@ namespace Game.Core
             BindMovementViewHider(registrar, fieldUIController.MovementViewRoot);
             BindTripDialogue(registrar, sceneUIRoot);
             BindEventEncounter(registrar, sceneUIRoot, uiManager, panelRegistrar, topButtons, formationPanel.GetComponent<IFormationViewOnlyMode>());
+            BindBattleFloor(registrar);
 
             // Hub↔Field 씬 전환 연출(SceneTransitionEffectController)이 다음 전환 때 슬라이드시킬 대상을
             // 등록한다. 예전엔 이동 뷰 루트만 등록해 전투 뷰/패널/결과 팝업이 전환 중 제자리에 남았다 - 이제
@@ -195,6 +196,17 @@ namespace Game.Core
                 Debug.LogWarning("이벤트 화면 요소가 없어 이벤트가 발생하지 않는다(Tools > Game > Build Field Scene).");
             }
             binder.BindScreens(screens);
+        }
+
+        // 전투 바닥 배치 맵 창구 연결(Docs/설계/120번 §5.2) - 바닥 뷰는 Field 씬 소속이라 로드마다 새로 연결한다. 매니저가 없으면(Bootstrap 미재빌드)
+        // 뷰는 단일 그림 바닥으로 물러난다.
+        private static void BindBattleFloor(IDependencyResolver registrar)
+        {
+            var battleWorldRoot = FindFirstObjectByType<BattleWorldRoot>(FindObjectsInactive.Include);
+            var floorView = battleWorldRoot != null ? battleWorldRoot.GetComponent<BattleBackgroundGridView>() : null;
+            if (floorView == null) return; // 없음 경고는 FieldUIController가 이미 낸다.
+            registrar.TryResolve<IBattleFloorLayoutSource>(out var layoutSource);
+            floorView.SetLayoutSource(layoutSource);
         }
 
         // 이벤트 중 이동 뷰 가림(설계 89 §13.2) - Hub와 같은 레이어 숨김 규칙 게이트에 규칙으로 등록한다(Docs/Refactor/2026-10-26_공통.md B-4).

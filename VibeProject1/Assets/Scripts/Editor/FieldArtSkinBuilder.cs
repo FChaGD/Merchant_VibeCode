@@ -74,14 +74,14 @@ namespace Game.Core.Editor
             UIArtSkin.ApplyFillSprite(movementView.transform.Find("DialogueView/Body/TimerBar")?.GetComponent<Image>(), UIArtAssets.GaugeFill);
         }
 
-        // 전투 바닥 타일은 런타임에 만들어지므로 그림을 뷰의 직렬화 필드로 넘긴다(BattleBackgroundGridView.tileSprite).
+        // 전투 바닥은 Bootstrap의 배치 맵으로 깐다(Docs/설계/121번) - 여기서는 맵이 없을 때 깔 단일 그림(잔디)과 바닥 머티리얼만 뷰의 직렬화 필드로 넘긴다.
         private static void ApplyBattleFloor()
         {
             var view = EditorBattleWorldBuilder.EnsureBattleWorldRoot().GetComponent<BattleBackgroundGridView>();
-            var sprite = UIArtAssets.LoadTexture(UIArtAssets.BattleFloorTile);
-            if (view == null || sprite == null) return;
+            if (view == null) return;
             var so = new SerializedObject(view);
-            so.FindProperty("tileSprite").objectReferenceValue = sprite;
+            so.FindProperty("tileSprite").objectReferenceValue = EditorBattleFloorSetBuilder.LoadFallbackSprite();
+            so.FindProperty("floorMaterial").objectReferenceValue = EditorBattleFloorSetBuilder.EnsureMaterial();
             so.ApplyModifiedPropertiesWithoutUndo();
         }
     }

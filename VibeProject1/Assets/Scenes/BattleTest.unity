@@ -17694,6 +17694,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9f6b350b97014e3eb6ecd9d94d2a031c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.Core::Game.Core.BattleBackgroundGridView
+  tileSprite: {fileID: 21300000, guid: 12c49c8749ecbac4990f7ce6ff1ed07d, type: 3}
+  floorMaterial: {fileID: 2100000, guid: 222d3cf07fa978a478b17b4a472cba24, type: 2}
 --- !u!4 &1254110640
 Transform:
   m_ObjectHideFlags: 0

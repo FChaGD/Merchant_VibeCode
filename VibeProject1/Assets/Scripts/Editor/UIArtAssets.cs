@@ -32,7 +32,11 @@ namespace Game.Core.Editor
         public const string SpeechTailIcon = "SpeechTail";
         public const string DropdownArrowIcon = "DropdownArrow";
         public const string CheckmarkIcon = "Checkmark";
-        public const string BattleFloorTile = "BattleFloorTile";
+        // 전투 바닥(Docs/설계/121번 §6) - 분류별 띠 {분류}_Array(2D Array 임포트)·경계 노이즈 FloorEdgeNoise·단일 그림용 Grass_1.
+        // 낱장·DirtEdge는 셰이더 방식에서 쓰지 않아 삭제했다(원본은 ArtSource/BattleFloor). 예전 단일 바닥 그림(BattleFloorTile)도 쓰지 않는다.
+        public const string BattleFloorFolder = TexturesFolder + "/BattleFloor";
+        public const string BattleFloorArraySuffix = "_Array";
+        public const string BattleFloorEdgeNoise = "FloorEdgeNoise";
 
         // 양피지 바탕 위 글자색 - 흰 글자·밝은 경고색은 밝은 바탕에서 읽히지 않는다. 경고 두 색은 기획 82번 D4의 노랑·빨강 의미를 유지한 어두운 변형.
         public static readonly Color TextOnParchment = new(0.24f, 0.15f, 0.08f, 1f);
@@ -57,7 +61,16 @@ namespace Game.Core.Editor
 
         public static Sprite LoadIcon(string name) => Load($"{IconsFolder}/{name}.png");
         public static Sprite LoadFrame(string name) => Load($"{FramesFolder}/{name}.png");
-        public static Sprite LoadTexture(string name) => Load($"{TexturesFolder}/{name}.png");
+        public static Sprite LoadBattleFloor(string name) => Load($"{BattleFloorFolder}/{name}.png");
+        public static Texture2DArray LoadBattleFloorArray(string category) => LoadAsset<Texture2DArray>($"{BattleFloorFolder}/{category}{BattleFloorArraySuffix}.png");
+        public static Texture2D LoadBattleFloorNoise() => LoadAsset<Texture2D>($"{BattleFloorFolder}/{BattleFloorEdgeNoise}.png");
+
+        private static T LoadAsset<T>(string path) where T : Object
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset == null) Debug.LogWarning($"전투 바닥 텍스처를 찾을 수 없다: {path} ({typeof(T).Name} 임포트 여부 확인)");
+            return asset;
+        }
 
         private static Sprite Load(string path)
         {

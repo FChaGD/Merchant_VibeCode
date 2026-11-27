@@ -76,6 +76,9 @@ namespace Game.Core.Editor
             var sceneLoadingCoordinator = EditorUIBuilder.GetOrCreateManager<SceneLoadingCoordinator>(root.transform, nameof(SceneLoadingCoordinator));
             // 게임 날짜(Docs/설계/85번 §3.1) - 다른 매니저에 의존하지 않아 배열 위치는 무관하다.
             var dateManager = EditorUIBuilder.GetOrCreateManager<DateManager>(root.transform, nameof(DateManager));
+            // 전투 바닥 배치 맵(Docs/설계/120번 §3) - Field 로딩 작업을 스스로 등록하고, 바닥 세트 자산을 참조한다.
+            var battleFloorMapManager = EditorUIBuilder.GetOrCreateManager<BattleFloorMapManager>(root.transform, nameof(BattleFloorMapManager));
+            WireBattleFloorSet(battleFloorMapManager);
             WireBattleManagerDependents(battleManager);
             // 상행 중 조율 요소(Docs/설계/87번 §6) - 정지 조율·판정 시계·계기 신호는 FieldManager 하위라 전역 DI 대상이 아니다.
             var fieldManager = EditorUIBuilder.GetOrCreateManager<FieldManager>(root.transform, nameof(FieldManager));
@@ -114,6 +117,7 @@ namespace Game.Core.Editor
                 encounterManager,
                 dateManager,
                 sceneLoader,
+                battleFloorMapManager,
             };
 
             // dataRepositories(저장소 8개)는 서로 순서 의존성이 없다(가독성 목적으로만 원래 순서
@@ -162,6 +166,13 @@ namespace Game.Core.Editor
         // 관리 대상이므로 반환해 managedComponents 동기화 목록에도 포함시킨다. SessionStateTracker는
         // GameManager 산하 컴포넌트라 전역 DI 대상이 아니다(GameManager가 RegisterSelf에서 직접
         // 조회해 ISessionState/ISessionPauseControl로 등록) - 그래서 반환하지 않는다.
+        private static void WireBattleFloorSet(BattleFloorMapManager manager)
+        {
+            var so = new SerializedObject(manager);
+            so.FindProperty("floorSet").objectReferenceValue = EditorBattleFloorSetBuilder.EnsureAsset();
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         private static SceneLoader WireGameManagerDependents(GameManager gameManager)
         {
             var sceneLoader = EditorUIBuilder.GetOrAddComponent<SceneLoader>(gameManager.gameObject);

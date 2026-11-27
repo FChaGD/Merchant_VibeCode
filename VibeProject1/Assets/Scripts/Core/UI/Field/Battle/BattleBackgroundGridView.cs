@@ -1,91 +1,163 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Game.Core
 {
     /// <summary>
-    /// 전투 배경을 그리드 타일(SpriteRenderer)로 깐다(Docs/설계/13번, 사용자 확정) - 하나의 큰 배경
-    /// 오브젝트 대신 개별 타일로 나눠, 나중에 특정 타일의 스프라이트/색만 바꿔도(지형 종류 등) 이
-    /// 시스템 자체는 건드리지 않아도 되게 한다. 배치 영역은 적 스폰 링(BattleSimulationLoop.
-    /// SpawnRadius)을 전부 감싸는 정사각형이다 - 그보다 좁으면 카메라가 스폰 지점 쪽으로 팬할 때
-    /// 타일 밖(빈 배경)이 드러난다. 전투마다 크기가 달라지므로(대형 크기에 연동) 타일을 매번
-    /// Destroy+Instantiate하지 않고 재사용 풀로 관리한다(CLAUDE.md 최적화 규칙).
+    /// 전투 바닥을 사각형 메시 1장 + 스플랫 셰이더로 깐다(Docs/설계/121번 §3·§5). 클래스 이름은 이력(그리드 → Tilemap → 셰이더)이다 -
+    /// Field·배틀 테스트 인스톨러와 연결 코드가 이 이름의 직렬화 참조를 들고 있어 바꾸지 않는다.
+    /// 칸마다 그림을 바꿔 끼우면 칸 경계가 직선으로 드러나서(설계 120 인게임 A4) 칸 단위 렌더링을 쓰지 않는다. 드로우 1회.
+    /// 배치 영역은 기존과 같이 적 스폰 링을 전부 감싸는 원점 중심 정사각형이다 - 그보다 좁으면 카메라가 스폰 지점 쪽으로 팬할 때 빈 배경이 드러난다.
+    /// 배치 맵이 없으면(배틀 테스트 씬, Bootstrap 미재빌드) 단일 그림 모드로 전체를 채운다 - 바닥이 비거나 전투가 막히면 안 된다.
+    /// 메시 오브젝트는 실행 중에 만든다 - 씬 구조를 바꾸지 않아 인스톨러 재실행 없이도 동작한다.
     /// </summary>
     public class BattleBackgroundGridView : MonoBehaviour
     {
-        private const float TileSize = 2f; // 사용자 확정(Docs/설계/13번) - 오브젝트 수/디테일의 절충.
-        // 유닛(Y기반 정렬, BattleCharacterUnitView 기준 대략 수백~수천 범위)보다 항상 아래에
-        // 그려지도록 충분히 작은 고정값 - 타일끼리는 정렬 순서를 다툴 필요가 없어 전부 동일하다.
-        // SpriteRenderer.sortingOrder는 public API는 int지만 실제로는 short(-32768~32767) 범위만
-        // 유효하다 - 처음에 -100000을 넣었더니 16비트로 잘리며 부호가 뒤집혀(+31072대) 타일이
-        // 오히려 유닛보다 앞에 그려지는 버그가 실전투에서 확인됐다(2026-08-29). 유효 범위 안에서
-        // 충분히 작은 값으로 교체.
-        private const int TileSortingOrder = -30000;
-        // 실제 아트가 준비되면 이 색만 바꾸거나, 개별 타일의 SpriteRenderer.sprite/color를 직접
-        // 바꾸면 된다(Placeholder 컨벤션) - 풀 안의 모든 타일이 이 색으로 초기화된다.
+        // 유닛(Y기반 정렬, 대략 수백~수천 범위)보다 항상 아래 - sortingOrder는 short 범위만 유효하다
+        // (−100000을 넣었다가 부호가 뒤집혀 유닛 앞에 그려진 사례, 2026-08-29).
+        private const int FloorSortingOrder = -30000;
+        private const string SingleKeyword = "_FLOOR_SINGLE";
+        // 그림이 하나도 없을 때의 예전 녹색 틴트(Placeholder).
         private static readonly Color DefaultTileColor = new(0.32f, 0.4f, 0.28f, 1f);
+        private static readonly int SplatId = Shader.PropertyToID("_Splat");
+        private static readonly int OriginId = Shader.PropertyToID("_Origin");
+        private static readonly int MapVertsId = Shader.PropertyToID("_MapVerts");
+        private static readonly int SeedId = Shader.PropertyToID("_Seed");
+        private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
+        private static readonly int MainTexRectId = Shader.PropertyToID("_MainTex_Rect");
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
-        // 바닥 타일 그림(기획 118번) - Field 인스톨러가 연결한다. 비어 있으면(배틀 테스트 씬 등) 예전 흰 사각형+녹색 틴트를 쓴다.
-        // 그림이 있으면 그림 색을 그대로 보이도록 틴트하지 않는다. 그림은 1월드 단위 크기로 임포트돼 흰 사각형과 같은 배율(TileSize)로 바꿔 끼워진다.
+        // 배치 맵이 없을 때 전체에 까는 단일 그림 - Field는 잔디 첫 장, 배틀 테스트 씬은 정비창 배치 칸 그림(기획 119 §6-1)을 인스톨러가 연결한다.
+        // 필드 이름은 예전 단일 바닥 그림 시절 그대로 둔다 - 이미 저장된 씬의 직렬화 참조를 잃지 않게.
         [SerializeField] private Sprite tileSprite;
+        // 바닥 세트가 없는 씬(배틀 테스트)도 셰이더를 얻도록 인스톨러가 직접 연결한다. 배치가 있으면 바닥 세트의 머티리얼이 우선.
+        [SerializeField] private Material floorMaterial;
 
-        private readonly List<SpriteRenderer> tilePool = new();
-        private Transform tileParent;
-        private int battleLayer;
+        private IBattleFloorLayoutSource layoutSource;
+        private MeshRenderer meshRenderer;
+        private Mesh mesh;
+        private Material materialInstance;
+        private Material instanceSource;
+        private int meshTilesPerAxis;
+        private bool warnedNoMaterial;
 
-        private void Awake()
+        /// <summary>Field 진입 때 배치 맵 창구를 연결한다(없으면 단일 그림).</summary>
+        public void SetLayoutSource(IBattleFloorLayoutSource source) => layoutSource = source;
+
+        private void Awake() => EnsureMeshObject();
+
+        private void OnDestroy()
         {
-            battleLayer = LayerMask.NameToLayer(BattleFieldGeometry.BattleLayerName);
-            tileParent = new GameObject("BackgroundLayer").transform;
-            tileParent.SetParent(transform, false);
+            if (mesh != null) Destroy(mesh);
+            if (materialInstance != null) Destroy(materialInstance);
         }
 
         /// <summary>
-        /// 전투 시작마다 BattleViewPresenter가 호출한다 - 스폰 링 전체를 감싸는 정사각형 그리드를
-        /// 다시 잡는다. 필요한 타일 수가 이전 전투보다 늘면 풀에 추가로 만들고, 줄면 남는 타일은
-        /// 재사용을 위해 숨기기만 한다(파괴하지 않음).
+        /// 전투 시작마다 전투 표시(BattleViewPresenter)가, 배틀 테스트는 세팅 단계에 호출한다 - 스폰 링 전체를 감싸는 정사각형 바닥을 다시 깐다.
         /// </summary>
         public void ConfigureField(float spawnRadius)
         {
-            var tilesPerAxis = Mathf.Max(1, Mathf.CeilToInt(spawnRadius * 2f / TileSize));
-            var neededCount = tilesPerAxis * tilesPerAxis;
+            EnsureMeshObject();
+            var tilesPerAxis = BattleFloorGeometry.TilesPerAxis(spawnRadius);
 
-            while (tilePool.Count < neededCount)
+            BattleFloorLayout layout = null;
+            if (layoutSource != null && layoutSource.TryTakeLayout(tilesPerAxis, out var taken)) layout = taken;
+            // 맵이 필요 칸 수보다 작으면(현 공식상 없음) 받은 크기만큼만 깐다.
+            if (layout != null) tilesPerAxis = layout.Size;
+
+            var material = PrepareMaterial(layout != null ? layout.FloorSet.Material : null);
+            if (material == null)
             {
-                tilePool.Add(CreateTile());
+                meshRenderer.enabled = false;
+                if (!warnedNoMaterial) Debug.LogWarning($"{nameof(BattleBackgroundGridView)}: 바닥 머티리얼이 없어 바닥 없이 진행한다(Field/배틀 테스트 인스톨러 재실행 확인).", this);
+                warnedNoMaterial = true;
+                return;
             }
 
-            var index = 0;
-            for (var row = 0; row < tilesPerAxis; row++)
-            {
-                for (var col = 0; col < tilesPerAxis; col++)
-                {
-                    var tile = tilePool[index++];
-                    var x = (col - (tilesPerAxis - 1) / 2f) * TileSize;
-                    var y = (row - (tilesPerAxis - 1) / 2f) * TileSize;
-                    tile.transform.position = new Vector3(x, y, 0f);
-                    tile.gameObject.SetActive(true);
-                }
-            }
+            if (layout != null) ApplyLayout(material, layout);
+            else ApplySingle(material);
 
-            for (; index < tilePool.Count; index++)
+            if (meshTilesPerAxis != tilesPerAxis) RebuildMesh(tilesPerAxis);
+            meshRenderer.enabled = true;
+
+            // 원점 중심 [−n, n]m(칸 2m) - 예전 칸별 배치와 같은 범위.
+            var half = tilesPerAxis * BattleFloorGeometry.TileSize * 0.5f;
+            meshRenderer.transform.localPosition = new Vector3(-half, -half, 0f);
+        }
+
+        private static void ApplyLayout(Material material, BattleFloorLayout layout)
+        {
+            material.DisableKeyword(SingleKeyword);
+            layout.FloorSet.ApplyTo(material);
+            material.SetTexture(SplatId, layout.Splat);
+            material.SetVector(OriginId, new Vector4(layout.OriginX, layout.OriginY, 0f, 0f));
+            material.SetFloat(MapVertsId, layout.Map.VertexCount);
+            // float 속성으로 넘기므로 정수가 정확히 표현되는 범위로 줄인다.
+            material.SetFloat(SeedId, (layout.Map.Seed & 0xFFFF));
+        }
+
+        private void ApplySingle(Material material)
+        {
+            material.EnableKeyword(SingleKeyword);
+            material.SetVector(OriginId, Vector4.zero);
+            if (tileSprite != null && tileSprite.texture != null)
             {
-                tilePool[index].gameObject.SetActive(false);
+                var texture = tileSprite.texture;
+                var rect = tileSprite.textureRect;
+                material.SetTexture(MainTexId, texture);
+                material.SetVector(MainTexRectId, new Vector4(rect.x / texture.width, rect.y / texture.height, rect.width / texture.width, rect.height / texture.height));
+                material.SetColor(BaseColorId, Color.white);
+            }
+            else
+            {
+                material.SetTexture(MainTexId, Texture2D.whiteTexture);
+                material.SetVector(MainTexRectId, new Vector4(0f, 0f, 1f, 1f));
+                material.SetColor(BaseColorId, DefaultTileColor);
             }
         }
 
-        private SpriteRenderer CreateTile()
+        // 원본 머티리얼이 바뀔 때만 복사본을 새로 만든다 - 전투마다 Instantiate하지 않는다.
+        private Material PrepareMaterial(Material preferred)
         {
-            var go = new GameObject("Tile", typeof(SpriteRenderer));
-            go.transform.SetParent(tileParent, false);
-            go.layer = battleLayer;
-            go.transform.localScale = Vector3.one * TileSize;
+            var source = preferred != null ? preferred : floorMaterial;
+            if (source == null) return null;
+            if (materialInstance != null && instanceSource == source) return materialInstance;
+            if (materialInstance != null) Destroy(materialInstance);
+            materialInstance = new Material(source) { name = source.name + " (Instance)" };
+            instanceSource = source;
+            meshRenderer.sharedMaterial = materialInstance;
+            return materialInstance;
+        }
 
-            var renderer = go.GetComponent<SpriteRenderer>();
-            renderer.sprite = tileSprite != null ? tileSprite : BattlePlaceholderSprite.WhiteSquare;
-            renderer.color = tileSprite != null ? Color.white : DefaultTileColor;
-            renderer.sortingOrder = TileSortingOrder;
-            return renderer;
+        private void EnsureMeshObject()
+        {
+            if (meshRenderer != null) return;
+            var battleLayer = LayerMask.NameToLayer(BattleFieldGeometry.BattleLayerName);
+            if (battleLayer < 0) battleLayer = 0;
+
+            var go = new GameObject("FloorMesh", typeof(MeshFilter), typeof(MeshRenderer));
+            go.layer = battleLayer;
+            go.transform.SetParent(transform, false);
+            mesh = new Mesh { name = "BattleFloorMesh", hideFlags = HideFlags.DontSave };
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            meshRenderer = go.GetComponent<MeshRenderer>();
+            meshRenderer.sortingOrder = FloorSortingOrder;
+            meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            meshRenderer.receiveShadows = false;
+            meshRenderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            meshRenderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            meshRenderer.enabled = false;
+        }
+
+        // 한 변 n칸 사각형. UV = 칸 좌표(0 ~ n) - 셰이더가 잘라내기 시작 칸을 더해 맵 칸 좌표로 쓴다.
+        private void RebuildMesh(int tilesPerAxis)
+        {
+            var side = tilesPerAxis * BattleFloorGeometry.TileSize;
+            mesh.Clear();
+            mesh.vertices = new[] { new Vector3(0f, 0f, 0f), new Vector3(side, 0f, 0f), new Vector3(0f, side, 0f), new Vector3(side, side, 0f) };
+            mesh.uv = new[] { new Vector2(0f, 0f), new Vector2(tilesPerAxis, 0f), new Vector2(0f, tilesPerAxis), new Vector2(tilesPerAxis, tilesPerAxis) };
+            mesh.triangles = new[] { 0, 2, 1, 2, 3, 1 };
+            mesh.RecalculateBounds();
+            meshTilesPerAxis = tilesPerAxis;
         }
     }
 }

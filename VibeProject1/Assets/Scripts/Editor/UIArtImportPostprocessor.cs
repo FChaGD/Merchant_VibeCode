@@ -23,6 +23,7 @@ namespace Game.Core.Editor
             if (!isIcon && !isFrame && !isTexture) return;
 
             var importer = (TextureImporter)assetImporter;
+            if (isTexture && TryApplyBattleFloorShaderTexture(importer)) return;
             importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = SpriteImportMode.Single;
             importer.mipmapEnabled = false;
@@ -39,6 +40,40 @@ namespace Game.Core.Editor
                 importer.spritePixelsPerUnit = TexturePixelsPerUnit;
                 importer.mipmapEnabled = true;
             }
+        }
+
+        // 스플랫 셰이더가 직접 읽는 전투 바닥 텍스처(Docs/설계/121번 §6.2) - Sprite가 아니고 반복(repeat)으로 읽어야 해서 이 폴더의 Sprite 규칙에서 뺀다.
+        // 띠({분류}_Array)는 세로로 이은 장 수만큼 2D Array로 자르고, 경계 노이즈는 색 보정 없이(Linear) 값 그대로 보존한다.
+        private bool TryApplyBattleFloorShaderTexture(TextureImporter importer)
+        {
+            var name = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+            var isArray = name.EndsWith(UIArtAssets.BattleFloorArraySuffix);
+            var isNoise = name == UIArtAssets.BattleFloorEdgeNoise;
+            if (!isArray && !isNoise) return false;
+
+            importer.textureType = TextureImporterType.Default;
+            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.filterMode = FilterMode.Bilinear;
+            importer.alphaSource = TextureImporterAlphaSource.None;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            if (isNoise)
+            {
+                importer.sRGBTexture = false;
+                importer.mipmapEnabled = false;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                return true;
+            }
+
+            importer.sRGBTexture = true;
+            importer.mipmapEnabled = true;
+            importer.GetSourceTextureWidthAndHeight(out var width, out var height);
+            var settings = new TextureImporterSettings();
+            importer.ReadTextureSettings(settings);
+            settings.textureShape = TextureImporterShape.Texture2DArray;
+            settings.flipbookColumns = 1;
+            settings.flipbookRows = width > 0 ? Mathf.Max(1, height / width) : 1;
+            importer.SetTextureSettings(settings);
+            return true;
         }
     }
 }
