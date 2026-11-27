@@ -64,6 +64,14 @@ namespace Game.Core
 
         public void Unbind() => unit = null;
 
+        /// <summary>
+        /// 본체보다 큰 그림(설계 123 §5.4, 1m 스프라이트)을 쓰는 유닛은 기본 오프셋이면 게이지가 얼굴을 가린다 - 소유 뷰가 그림 위 끝 기준
+        /// 로컬 높이를 넘긴다. 풀 재사용 때 다음 유닛에 남지 않도록 반환 시 ResetVerticalOffset으로 되돌린다.
+        /// </summary>
+        public void SetVerticalOffset(float localY) => transform.localPosition = new Vector3(0f, localY, 0f);
+
+        public void ResetVerticalOffset() => SetVerticalOffset(VerticalOffset);
+
         public void Tick()
         {
             if (unit == null || unit.MaxHp <= 0f) return;

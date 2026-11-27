@@ -19,6 +19,9 @@ namespace Game.Core
         // 체력 게이지바(사용자 요청, BattleHealthGaugeView) - 본체와 같은 자식 계층에서 스케일을
         // 물려받으므로 이 뷰가 직접 위치/크기를 계산하지 않는다.
         [SerializeField] private BattleHealthGaugeView gaugeView;
+        // 스프라이트 애니메이션 그림 전용 자식(설계 123 §5.4). 루트 렌더러에 그림을 넣으면 루트 크기(0.6m × 체력 비율)가 게이지와 함께
+        // 곱해져 그림만 키울 수 없다 - 자식에 두고 크기를 보정한다. 그림 세트가 없는 유닛에서는 꺼 둔다.
+        [SerializeField] private SpriteRenderer artRenderer;
 
         private const float HitFlashSeconds = 0.1f;
         // 사망/도주 페이드아웃 공통 소요시간 - 보간(Lerp)으로 2초에 걸쳐 알파를 낮춘다.
@@ -35,6 +38,10 @@ namespace Game.Core
         private const float BaseBodySize = 0.6f;
         // Y좌표 기반 정렬(Docs/설계/13번 §6 B안) - 화면 아래쪽(Y가 작은) 유닛이 위에 그려지도록.
         private const int SortingOrderYScale = 100;
+        // 그림 높이(설계 123 §3 - 판정 크기와 무관하게 그림만 1m) / 그림 위 끝과 게이지 사이 여백.
+        private const float ArtHeightMeters = 1f;
+        private const float GaugeGapAboveArt = 0.07f;
+        private static readonly int FlashPropertyId = Shader.PropertyToID("_Flash");
 
         private static readonly Color AllyColor = new(0.3f, 0.5f, 1f, 1f);
         private static readonly Color EnemyColor = new(1f, 0.35f, 0.35f, 1f);
@@ -44,6 +51,21 @@ namespace Game.Core
 
         private IBattleCombatant unit;
         private Color baseColor;
+        // 투사체 색은 그림 유닛(baseColor 흰색)이어도 진영 색을 유지한다.
+        private Color factionColor;
+        // 지금 본체를 그리는 렌더러 - 그림 세트가 있으면 artRenderer, 없으면 루트 bodyRenderer. 틴트·페이드·정렬은 이쪽에 적용한다.
+        private SpriteRenderer activeRenderer;
+        private UnitSpriteAnimationSet animationSet;
+        // 바인딩 때 한 번 찾아 둔 클립(검진 #7) - 대규모 전투에서 유닛마다 공격·이동 전환 때 클립 목록을 이름으로 검색하지 않는다.
+        // 이동 클립이 없으면 대기 클립, 공격 클립이 없으면 null(공격 그림 생략).
+        private UnitSpriteClip idleClip;
+        private UnitSpriteClip moveClip;
+        private UnitSpriteClip attackClip;
+        private readonly SpriteClipPlayer clipPlayer = new();
+        private readonly MovementStateTracker movement = new();
+        // 공격 클립 재생 중(설계 124 §5.3) - 끝날 때까지 이동/대기 판정 변화로 클립을 바꾸지 않는다. 공격하며 이동하는 아군(방향성 지시)도 공격 동작이 우선.
+        private bool playingAttack;
+        private MaterialPropertyBlock flashBlock;
         // 이 유닛이 원거리 공격을 할 때마다 재사용하는 투사체 - 매 발사마다 Destroy+Instantiate하지
         // 않는다(CLAUDE.md 최적화 규칙). transform이 아니라 transform.parent의 자식이다 - 뷰 자식이면 유닛 크기 스케일을
         // 물려받는다. 뷰가 풀에서 재사용되므로 투사체도 뷰마다 하나로 유지되고 쌓이지 않는다(FO-5).
@@ -65,16 +87,18 @@ namespace Game.Core
             // 없으면(아군, 아직 직업별 아이콘 미도입) 기존 단색 사각형으로 대체한다. 흰색 스프라이트라
             // 아래 진영 틴트가 그대로 곱해져 도형과 무관하게 색 구분은 유지된다(BattlePlaceholderSprite 참고).
             bodyRenderer.sprite = unit.Icon != null ? unit.Icon : BattlePlaceholderSprite.WhiteSquare;
-            baseColor = unit.IsAlly ? AllyColor : EnemyColor;
-            bodyRenderer.color = baseColor;
+            factionColor = unit.IsAlly ? AllyColor : EnemyColor;
             transform.position = ToWorld(unit.Position);
             // MaxHp를 크기 신호로 재사용 - 방패병(150) > 전사(100) > 궁수(70) 순서가 자연히 만들어진다(기획 §12).
             transform.localScale = Vector3.one * (BaseBodySize * Mathf.Clamp(unit.MaxHp / 100f, 0.7f, 1.5f));
-            UpdateSortingOrder();
             gaugeView?.Bind(unit);
+            BindBodyVisual(unit);
+            UpdateSortingOrder();
 
             unit.OnDamaged += HandleDamaged;
             unit.OnAttacked += HandleAttacked;
+            unit.OnAttackStarted += HandleAttackStarted;
+            unit.OnAttackCanceled += HandleAttackCanceled;
             unit.OnDied += HandleDied;
             unit.OnFled += HandleFled;
         }
@@ -86,12 +110,21 @@ namespace Game.Core
             {
                 unit.OnDamaged -= HandleDamaged;
                 unit.OnAttacked -= HandleAttacked;
+                unit.OnAttackStarted -= HandleAttackStarted;
+                unit.OnAttackCanceled -= HandleAttackCanceled;
                 unit.OnDied -= HandleDied;
                 unit.OnFled -= HandleFled;
             }
             unit = null;
             onFinished = null;
             StopAllCoroutines();
+            clipPlayer.Stop();
+            playingAttack = false;
+            animationSet = null;
+            idleClip = moveClip = attackClip = null;
+            SetFlash(0f);
+            if (artRenderer != null) artRenderer.enabled = false;
+            gaugeView?.ResetVerticalOffset();
             if (projectileRenderer != null) projectileRenderer.gameObject.SetActive(false);
             gaugeView?.Unbind();
         }
@@ -103,9 +136,96 @@ namespace Game.Core
             transform.position = ToWorld(unit.Position);
             UpdateSortingOrder();
             gaugeView?.Tick();
+            if (animationSet != null) TickAnimation();
         }
 
-        private void UpdateSortingOrder() => bodyRenderer.sortingOrder = -Mathf.RoundToInt(transform.position.y * SortingOrderYScale);
+        // 그림 세트가 있고 그림 렌더러가 프리팹에 있을 때만 그림으로 표시한다 - 옛 프리팹(그림 자식 없음)이면 기존 도형으로 대체.
+        private void BindBodyVisual(IBattleCombatant unit)
+        {
+            var set = unit.AnimationSet;
+            var idle = set != null ? set.Find(UnitSpriteClipNames.Idle) : null;
+            var useArt = idle != null && artRenderer != null;
+            animationSet = useArt ? set : null;
+            idleClip = useArt ? idle : null;
+            moveClip = useArt ? set.Find(UnitSpriteClipNames.Walk) ?? idle : null;
+            attackClip = useArt ? set.Find(UnitSpriteClipNames.Attack) : null;
+            activeRenderer = useArt ? artRenderer : bodyRenderer;
+            bodyRenderer.enabled = !useArt;
+            if (artRenderer != null) artRenderer.enabled = useArt;
+
+            // 그림에는 진영 색을 곱하지 않는다(기획 122 5-1) - 곱하면 그림이 뭉개진다.
+            baseColor = useArt ? Color.white : factionColor;
+            activeRenderer.color = baseColor;
+
+            if (!useArt)
+            {
+                gaugeView?.ResetVerticalOffset();
+                return;
+            }
+
+            // 루트 크기(0.6m × 체력 비율)를 상쇄해 그림만 1m로 - 게이지는 루트 크기를 그대로 물려받는다.
+            var rootScale = transform.localScale.x;
+            artRenderer.transform.localScale = Vector3.one * (ArtHeightMeters / rootScale);
+            gaugeView?.SetVerticalOffset((ArtHeightMeters * 0.5f + GaugeGapAboveArt) / rootScale);
+            SetFlash(0f);
+            movement.Reset(unit.Position);
+            playingAttack = false;
+            PlayClip(idleClip);
+        }
+
+        private void TickAnimation()
+        {
+            var movementChanged = movement.Update(unit.Position, Time.deltaTime);
+            if (playingAttack)
+            {
+                if (clipPlayer.IsFinished)
+                {
+                    playingAttack = false;
+                    PlayMovementClip();
+                }
+            }
+            else if (movementChanged)
+            {
+                PlayMovementClip();
+            }
+            var sprite = clipPlayer.Advance(Time.deltaTime);
+            if (sprite != null) artRenderer.sprite = sprite;
+        }
+
+        private void PlayMovementClip() => PlayClip(movement.IsMoving ? moveClip : idleClip);
+
+        // 피해는 타격 프레임 시점(OnAttacked)에 따로 온다 - 여기서는 그림만 재생한다. 공격 클립이 없는 세트·그림 없는 유닛은 무시.
+        private void HandleAttackStarted(IDamageable target)
+        {
+            if (attackClip == null) return;
+            playingAttack = true;
+            PlayClip(attackClip);
+        }
+
+        // 공격 중 도주로 예비 동작이 취소되면(설계 125 §5.2) 공격 그림을 끊고 이동/대기 그림으로 바꾼다.
+        private void HandleAttackCanceled()
+        {
+            if (animationSet == null || !playingAttack) return;
+            playingAttack = false;
+            PlayMovementClip();
+        }
+
+        private void PlayClip(UnitSpriteClip clip)
+        {
+            clipPlayer.Play(clip);
+            if (clip.FrameCount > 0) artRenderer.sprite = clip.Frames[0];
+        }
+
+        private void SetFlash(float amount)
+        {
+            if (artRenderer == null) return;
+            flashBlock ??= new MaterialPropertyBlock();
+            artRenderer.GetPropertyBlock(flashBlock);
+            flashBlock.SetFloat(FlashPropertyId, amount);
+            artRenderer.SetPropertyBlock(flashBlock);
+        }
+
+        private void UpdateSortingOrder() => activeRenderer.sortingOrder = -Mathf.RoundToInt(transform.position.y * SortingOrderYScale);
 
         private static Vector3 ToWorld(Vector2 position) => new(position.x, position.y, 0f);
 
@@ -134,7 +254,8 @@ namespace Game.Core
         // 색으로 덮고 1.1배로 키운 뒤(§11), 페이드아웃하며 제거해 도주(HandleFled)와 구분한다.
         private void HandleDied()
         {
-            bodyRenderer.color = DeathTintColor;
+            SetFlash(0f);
+            activeRenderer.color = DeathTintColor;
             transform.localScale *= DeathGrowScale;
             StartCoroutine(FadeOutAndDestroy());
         }
@@ -146,7 +267,17 @@ namespace Game.Core
 
         // 사망 연출(빨간 틴트)이 이미 시작됐다면 원래 색으로 되돌리지 않는다 - 킬링 블로우처럼
         // OnDamaged와 OnDied가 같은 프레임에 함께 발생하면, 이 지연 복원이 사망 틴트를 덮어써버린다.
-        private IEnumerator FlashWhite() => BattleHitFlash.Run(bodyRenderer, FlashColor, baseColor, HitFlashSeconds, () => unit.IsAlive);
+        private IEnumerator FlashWhite() =>
+            animationSet != null ? FlashArt() : BattleHitFlash.Run(bodyRenderer, FlashColor, baseColor, HitFlashSeconds, () => unit.IsAlive);
+
+        // 그림에는 흰색을 곱해도 변화가 없어(흰색 = 원래 색) 셰이더 _Flash로 흰색을 덮는다(설계 123 §5.4). 사망 중에는 덮지 않는다.
+        private IEnumerator FlashArt()
+        {
+            if (unit == null || !unit.IsAlive) yield break;
+            SetFlash(1f);
+            yield return new WaitForSeconds(HitFlashSeconds);
+            SetFlash(0f);
+        }
 
         private IEnumerator Lunge(Vector2 direction)
         {
@@ -182,7 +313,7 @@ namespace Game.Core
                 projectileGo.transform.localScale = Vector3.one * 0.15f;
             }
 
-            projectileRenderer.color = baseColor;
+            projectileRenderer.color = factionColor;
             projectileRenderer.sortingOrder = short.MaxValue; // 투사체는 정렬 대상이 아니라 항상 최상단.
             projectileRenderer.gameObject.SetActive(true);
 
@@ -206,12 +337,12 @@ namespace Game.Core
         private IEnumerator FadeOutAndDestroy()
         {
             var elapsed = 0f;
-            var startColor = bodyRenderer.color;
+            var startColor = activeRenderer.color;
             while (elapsed < FadeOutSeconds)
             {
                 elapsed += Time.deltaTime;
                 var alpha = Mathf.Lerp(startColor.a, 0f, elapsed / FadeOutSeconds);
-                bodyRenderer.color = new Color(startColor.r, startColor.g, startColor.b, alpha);
+                activeRenderer.color = new Color(startColor.r, startColor.g, startColor.b, alpha);
                 gaugeView?.SetAlpha(alpha);
                 yield return null;
             }
@@ -224,14 +355,14 @@ namespace Game.Core
         private IEnumerator FleeFadeOutAndDestroy(Vector2 velocity)
         {
             var elapsed = 0f;
-            var startColor = bodyRenderer.color;
+            var startColor = activeRenderer.color;
             while (elapsed < FadeOutSeconds)
             {
                 elapsed += Time.deltaTime;
                 transform.position += (Vector3)(velocity * Time.deltaTime);
                 UpdateSortingOrder();
                 var alpha = Mathf.Lerp(startColor.a, 0f, elapsed / FadeOutSeconds);
-                bodyRenderer.color = new Color(startColor.r, startColor.g, startColor.b, alpha);
+                activeRenderer.color = new Color(startColor.r, startColor.g, startColor.b, alpha);
                 gaugeView?.SetAlpha(alpha);
                 yield return null;
             }

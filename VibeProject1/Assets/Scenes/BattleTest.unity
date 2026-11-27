@@ -18493,6 +18493,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Core::Game.Core.BattleTestSimulationRule
   roleGroupMap: {fileID: 11400000, guid: db49a353399787a4c8fec75add67f161, type: 2}
   characterStatsTable: {fileID: 11400000, guid: b1473094d8379ba4eb3c1dc126a974e9, type: 2}
+  unitAnimationLibrary: {fileID: 11400000, guid: 6a3bf594ad16da842aa0d0ebc43acf48, type: 2}
   enemyStatsTable: {fileID: 11400000, guid: e3f0986ccc2a75e46bd3debe94204d2a, type: 2}
   enemyEncounterCompositionTable: {fileID: 11400000, guid: e0a40a33d92c58144940b43b4ab263c5, type: 2}
 --- !u!114 &1294555436

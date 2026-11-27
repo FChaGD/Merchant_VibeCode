@@ -33,6 +33,7 @@ namespace Game.Core.Tests
             public bool IsAlly => false;
             public bool IsFleeing => false;
             public Vector2 FleeVelocity => Vector2.zero;
+            public UnitSpriteAnimationSet AnimationSet => null;
             public IDamageable CurrentTarget => null;
             public string RoleGroup => null;
             public string Positioning => null;
@@ -42,6 +43,8 @@ namespace Game.Core.Tests
             public event Action<float> OnDamaged { add { } remove { } }
             public event Action OnFled;
             public event Action<IDamageable> OnAttacked { add { } remove { } }
+            public event Action<IDamageable> OnAttackStarted { add { } remove { } }
+            public event Action OnAttackCanceled { add { } remove { } }
             public void TakeDamage(float amount, IBattleCombatant attacker) { }
             public void ReceiveMoraleWave(float delta) { }
             public void NotifyKilledEnemy() { }

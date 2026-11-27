@@ -17,6 +17,8 @@ namespace Game.Core.Editor
         private static readonly string BattleLayerName = BattleFieldGeometry.BattleLayerName;
         private const string BattlePrefabFolder = "Assets/Prefabs/UI/Battle";
         private const string BattleCharacterViewPrefabPath = BattlePrefabFolder + "/BattleCharacterUnitView.prefab";
+        private const string ArtBodyName = "ArtBody";
+        private const string SpriteFlashMaterialPath = "Assets/Art/Units/SpriteFlash.mat";
         private const string BattleProtectedViewPrefabPath = BattlePrefabFolder + "/BattleProtectedUnitView.prefab";
         private const string BattlePendingReinforcementViewPrefabPath = BattlePrefabFolder + "/BattlePendingReinforcementView.prefab";
 
@@ -131,7 +133,8 @@ namespace Game.Core.Editor
             // 체력 게이지바(사용자 요청) 추가 전 프리팹은 게이지 자식이 아예 없거나, 배경/채움 스케일이
             // 서로 간섭하던 구버전 구조일 수 있다(HasUpToDateHealthGauge 참고) - 그 경우도
             // UGUI→SpriteRenderer 전환 때와 같은 방식으로 통째로 재생성한다.
-            if (existing != null && HasUpToDateHealthGauge(existing))
+            // 그림 전용 자식(ArtBody, 설계 123 §5.4)이 없는 옛 프리팹도 같은 방식으로 재생성한다.
+            if (existing != null && HasUpToDateHealthGauge(existing) && existing.transform.Find(ArtBodyName) != null)
             {
                 return existing.GetComponent<BattleCharacterUnitView>();
             }
@@ -144,10 +147,13 @@ namespace Game.Core.Editor
             var renderer = go.GetComponent<SpriteRenderer>();
             var gaugeView = CreateHealthGaugeChild(go.transform, charLayer);
 
+            var artRenderer = CreateArtBodyChild(go.transform, charLayer);
+
             var view = go.AddComponent<BattleCharacterUnitView>();
             var so = new SerializedObject(view);
             so.FindProperty("bodyRenderer").objectReferenceValue = renderer;
             so.FindProperty("gaugeView").objectReferenceValue = gaugeView;
+            so.FindProperty("artRenderer").objectReferenceValue = artRenderer;
             so.ApplyModifiedProperties();
 
             var savedPrefab = PrefabUtility.SaveAsPrefabAsset(go, BattleCharacterViewPrefabPath);
@@ -226,6 +232,30 @@ namespace Game.Core.Editor
         // 게이지 컴포넌트가 있어도 구버전(배경 SpriteRenderer가 게이지 오브젝트 자신에 있어 채움과
         // 스케일이 간섭하던 구조, CreateHealthGaugeChild 주석 참고)일 수 있다 - 새 구조는 게이지
         // 오브젝트 자신엔 SpriteRenderer가 없다(배경/채움 둘 다 그 자식으로 분리됨).
+        // 스프라이트 애니메이션 그림 전용 자식(설계 123 §5.4) - 피격 덮기 셰이더 재질을 쓰고, 그림 세트가 있는 유닛만 뷰가 켠다.
+        private static SpriteRenderer CreateArtBodyChild(Transform parent, int layer)
+        {
+            var art = new GameObject(ArtBodyName, typeof(SpriteRenderer));
+            art.layer = layer >= 0 ? layer : 0;
+            art.transform.SetParent(parent, false);
+            var artRenderer = art.GetComponent<SpriteRenderer>();
+            artRenderer.sharedMaterial = GetOrCreateSpriteFlashMaterial();
+            artRenderer.enabled = false;
+            return artRenderer;
+        }
+
+        private static Material GetOrCreateSpriteFlashMaterial()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(SpriteFlashMaterialPath);
+            if (material != null) return material;
+
+            if (!AssetDatabase.IsValidFolder("Assets/Art")) AssetDatabase.CreateFolder("Assets", "Art");
+            if (!AssetDatabase.IsValidFolder("Assets/Art/Units")) AssetDatabase.CreateFolder("Assets/Art", "Units");
+            material = new Material(Shader.Find("Game/SpriteFlash"));
+            AssetDatabase.CreateAsset(material, SpriteFlashMaterialPath);
+            return material;
+        }
+
         private static bool HasUpToDateHealthGauge(GameObject prefabRoot)
         {
             var gaugeView = prefabRoot.GetComponentInChildren<BattleHealthGaugeView>();

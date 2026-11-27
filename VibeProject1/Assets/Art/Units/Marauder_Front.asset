@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4eb5e589edd12d745936abfe3d351b20, type: 3}
+  m_Name: Marauder_Front
+  m_EditorClassIdentifier: Game.Core::Game.Core.UnitSpriteAnimationSet
+  clips:
+  - name: Idle
+    frames:
+    - {fileID: 21300000, guid: 40515c4d69c980348b9239170849bb7c, type: 3}
+    - {fileID: 21300000, guid: 22c71a7832a78204cabb629295e74ccd, type: 3}
+    - {fileID: 21300000, guid: 26b8479cf8b6e204eb6bafa328d915bc, type: 3}
+    - {fileID: 21300000, guid: 4f366f02d97a1804189858beaf71fd29, type: 3}
+    - {fileID: 21300000, guid: 3432ad59bab21cc49999257f7a839dc0, type: 3}
+    - {fileID: 21300000, guid: 65a630ff18929cd429f4f209e5054827, type: 3}
+    - {fileID: 21300000, guid: 0988b919d7db8e64885e460099a6d9f7, type: 3}
+    - {fileID: 21300000, guid: e722defadedc3a746bd033348856286c, type: 3}
+    frameSeconds:
+    - 0.22
+    - 0.06
+    - 0.06
+    - 0.06
+    - 0.3
+    - 0.06
+    - 0.07
+    - 0.08
+    loop: 1
+    eventFrames: 
+  - name: Walk
+    frames:
+    - {fileID: 21300000, guid: be2d000f7ce26f242b892a1c3bdf961f, type: 3}
+    - {fileID: 21300000, guid: 01fa4cd4d79ede7498dd373e93f0d6b6, type: 3}
+    - {fileID: 21300000, guid: 8f91a10549b653c4aad8d605947511d3, type: 3}
+    - {fileID: 21300000, guid: 9f9aa1e0d34c8164687d39375b14476c, type: 3}
+    frameSeconds:
+    - 0.067
+    - 0.133
+    - 0.067
+    - 0.133
+    loop: 1
+    eventFrames: 
+  - name: Attack
+    frames:
+    - {fileID: 21300000, guid: 99259be91518bde47829bd0e67a741c5, type: 3}
+    - {fileID: 21300000, guid: bbf5bf63b5308624785d053ce724027b, type: 3}
+    - {fileID: 21300000, guid: 884a1d9d372d99549a51b1554777976f, type: 3}
+    - {fileID: 21300000, guid: c60d5493eb162da488b19c3dfbdcf680, type: 3}
+    - {fileID: 21300000, guid: 387901153fbf65f4b8bf3851f211f8c2, type: 3}
+    frameSeconds:
+    - 0.083
+    - 0.083
+    - 0.25
+    - 0.083
+    - 0.167
+    loop: 0
+    eventFrames: 01000000

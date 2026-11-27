@@ -69,6 +69,12 @@ namespace Game.Core.Editor.DebugTools
             EditorUIBuilder.GetOrAddComponent<PlaceholderDefeatConsequenceRule>(battleManager.gameObject);
             WireRoleGroupMap(battleTestSimulation);
             EditorTableWiring.WireBattleStatTables(battleTestSimulation);
+            // 아군 전사 스프라이트 애니메이션 시험 적용(설계 123 §5.3) - Tools/Game/Art/Import Unit Animations를 먼저 실행해야 에셋이 있다.
+            var unitAnimationLibrary = Game.Core.Editor.Art.UnitAnimationImporter.LoadLibrary();
+            if (unitAnimationLibrary == null) Debug.LogWarning("유닛 애니메이션 라이브러리 없음 - Tools/Game/Art/Import Unit Animations를 먼저 실행하라.");
+            var simulationSo = new SerializedObject(battleTestSimulation);
+            simulationSo.FindProperty("unitAnimationLibrary").objectReferenceValue = unitAnimationLibrary;
+            simulationSo.ApplyModifiedPropertiesWithoutUndo();
 
             var tacticsRepository = EditorUIBuilder.GetOrCreateManager<InMemoryTacticsRepository>(managersRoot.transform, "InMemoryTacticsRepository");
             EditorTableWiring.WireRoleGroupCatalog(tacticsRepository);

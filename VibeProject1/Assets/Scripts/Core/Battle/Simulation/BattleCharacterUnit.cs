@@ -61,10 +61,15 @@ namespace Game.Core
         // 요청 범위 밖) 항상 null로 생성된다 - 뷰는 null이면 기존 단색 도형으로 대체한다. 적은
         // 타입 구분용 도형(약탈자/괴수/적대자)이 채워져 들어온다(LiveBattleSimulationRule 참고).
         public Sprite Icon => icon;
+        public UnitSpriteAnimationSet AnimationSet => animationSet;
         public event Action OnDied;
         public event Action OnFled;
         public event Action<float> OnDamaged;
         public event Action<IDamageable> OnAttacked;
+        // 공격 동작 시작(설계 124 §5.1) - 화면이 공격 클립을 재생하는 신호. 피해는 타격 지연 뒤 OnAttacked 시점에 들어간다.
+        public event Action<IDamageable> OnAttackStarted;
+        // 공격 중 도주로 예비 동작이 취소됨(설계 125 §5.1) - 화면이 공격 그림을 끊고 이동 그림으로 바꾸는 신호.
+        public event Action OnAttackCanceled;
 
         private readonly BattleUnitStats stats;
         private readonly IDamageFormula damageFormula;
@@ -73,6 +78,7 @@ namespace Game.Core
         private readonly MoraleWaveCoordinator waveCoordinator;
         private readonly IUnitSpatialQuery spatialQuery;
         private readonly Sprite icon;
+        private readonly UnitSpriteAnimationSet animationSet;
         // 대형 크기(스폰 반지름)에 연동되어 전투마다 달라진다 - BattleFieldLayout.ComputeFleeTravelDistance
         // 참고. 전투 시작 시점에 한 번 계산해 전달받고, 도주 중에는 값이 바뀌지 않는다.
         private readonly float fleeTravelDistance;
@@ -104,6 +110,22 @@ namespace Game.Core
         // 하나 더 열어준다.
         private bool retargetRequested;
         private float attackCooldown;
+        // 공격 시작부터 피해까지의 시간 = 공격 클립의 타격 프레임 전까지 시간(설계 124 §4 A안). 화면과 같은 데이터에서 계산해
+        // 칼이 닿는 프레임에 피해가 들어간다. 그림 없는 유닛은 0이라 기존처럼 같은 틱에 피해.
+        private readonly float attackHitDelay;
+        // 예비 동작 중인 타격 - 시작 시점 대상을 따로 들고 있어, 그사이 유닛이 대상을 바꿔도 원래 대상에 적용한다.
+        private IDamageable pendingHitTarget;
+        private float pendingHitRemaining;
+        // 이번 틱에 타격이 실제로 들어갔는지 - 타격은 틱 앞부분에서도 해소되므로 추격 판단(ShouldDisengage)에 틱 단위로 넘긴다.
+        private bool landedHitThisTick;
+        // 공격 클립 전체 길이와 남은 공격 시간(설계 125 §5.1) - 남은 시간이 있는 동안 AI 이동을 멈춘다. 그림 없는 유닛은 0이라 멈추지 않는다.
+        private readonly float attackDuration;
+        private float attackRemaining;
+        // 공격 중 도주가 결정됐을 때 모션 캔슬까지의 딜레이(기획 122 §8.7, 83ms 박자 × 3). 보류 중에는 제자리에서 공격 동작을 잇는다.
+        private const float FleeMotionCancelDelay = 0.25f;
+        private bool fleeHeld;
+        private float fleeHoldRemaining;
+        private bool IsAttacking => attackRemaining > 0f;
         // 활동 반경 밖에서 IPursuitPolicy가 트리거해 배치 위치로 복귀 중인 상태(Docs/설계/12번 §4) -
         // Fleeing보다는 낮고 통상 Engaging보다는 높은 우선순위.
         private bool isReturning;
@@ -112,7 +134,8 @@ namespace Game.Core
             Vector2 startPosition, bool isAlly, BattleUnitStats stats, IDamageFormula damageFormula,
             PartyMorale partyMorale, MoraleWaveCoordinator waveCoordinator, IUnitSpatialQuery spatialQuery, float fleeTravelDistance,
             UnitTacticsBehaviors tacticsBehaviors = null, Sprite icon = null, float? startingHp = null,
-            IObstacleNavigator obstacleNavigator = null)
+            IObstacleNavigator obstacleNavigator = null, UnitSpriteAnimationSet animationSet = null,
+            UnitAttackTiming attackTiming = default)
         {
             Position = startPosition;
             IsAlly = isAlly;
@@ -124,6 +147,10 @@ namespace Game.Core
             this.fleeTravelDistance = fleeTravelDistance;
             this.tacticsBehaviors = tacticsBehaviors;
             this.icon = icon;
+            this.animationSet = animationSet;
+            // 그림 세트(animationSet)는 화면 힌트로만 들고, 판정 타이밍은 값으로 따로 받는다(검진 #1).
+            attackHitDelay = attackTiming.HitDelay;
+            attackDuration = attackTiming.Duration;
             this.obstacleNavigator = obstacleNavigator ?? NullObstacleNavigator.Instance;
             // startingHp가 만피를 넘지 않게 방어적으로 clamp - 저장된 체력과 직업 기준 만피가
             // 항상 일치한다는 보장이 없다(설계 23번 §1, 기획 18번).
@@ -135,11 +162,15 @@ namespace Game.Core
             if (!IsAlive) return;
 
             currentTargets = targets;
+            landedHitThisTick = false;
+            if (attackRemaining > 0f) attackRemaining -= deltaTime;
+            AdvancePendingHit(deltaTime);
             ApplyRegen(deltaTime);
             TickMorale(deltaTime);
             if (isFleeing)
             {
-                TickFlee(deltaTime);
+                if (fleeHeld) TickFleeHold(deltaTime);
+                if (!fleeHeld) TickFlee(deltaTime);
                 ResolveOverlaps(sameSideUnits, deltaTime);
                 return;
             }
@@ -261,26 +292,59 @@ namespace Game.Core
             }
         }
 
-        // 사거리 안일 때만 공격하고 쿨다운을 소모한다 - 명중 여부(justLandedHit)를 반환해
-        // IPursuitPolicy.ShouldDisengage(OffensiveJudgment)가 참조할 수 있게 한다.
+        // 사거리 안일 때만 공격을 시작하고 쿨다운을 소모한다(간격은 공격 시작 기준, 설계 124 §5.1). 이번 틱에 타격이 들어갔는지
+        // (justLandedHit)를 반환해 IPursuitPolicy.ShouldDisengage(OffensiveJudgment)가 참조할 수 있게 한다.
         private bool TryAttack(float deltaTime, IDamageable currentTarget)
         {
             var distance = (currentTarget.Position - Position).magnitude;
-            if (distance > stats.Range) return false;
+            if (distance > stats.Range) return landedHitThisTick;
 
             attackCooldown -= deltaTime;
-            if (attackCooldown > 0f) return false;
+            // 앞 타격이 아직 예비 동작 중이면 새 공격을 시작하지 않는다(타격 지연이 간격보다 긴 데이터 오류 대비).
+            // 공격 동작이 끝나기 전에는 새 공격을 시작하지 않는다(클립 길이가 간격보다 긴 데이터 오류 대비, 설계 125 §5.1).
+            if (attackCooldown > 0f || pendingHitTarget != null || IsAttacking) return landedHitThisTick;
 
-            currentTarget.TakeDamage(damageFormula.ComputeDamage(stats.Attack, currentTarget.Defense), this);
-            OnAttacked?.Invoke(currentTarget);
             attackCooldown = stats.AttackInterval;
-            return true;
+            attackRemaining = attackDuration;
+            OnAttackStarted?.Invoke(currentTarget);
+            pendingHitTarget = currentTarget;
+            pendingHitRemaining = attackHitDelay;
+            if (attackHitDelay <= 0f) ResolvePendingHit();
+            return landedHitThisTick;
+        }
+
+        // 교전 분기(사거리 밖이면 TryAttack을 부르지 않는 경로 포함)와 무관하게 예비 동작 시간이 흐르도록 Tick 앞부분에서 진행한다.
+        // 도주 중에도 진행한다 - 도주 보류 중 타격 프레임에 도달하면 피해를 준다(설계 125 §5.1, 설계 124의 "도주 시 즉시 취소" 대체).
+        private void AdvancePendingHit(float deltaTime)
+        {
+            if (pendingHitTarget == null) return;
+            pendingHitRemaining -= deltaTime;
+            if (pendingHitRemaining <= 0f) ResolvePendingHit();
+        }
+
+        // 타격 시점에 대상이 죽었거나 사거리 밖이면 헛손질 - 쿨다운은 시작 때 이미 소모됐다(기획 122 §8.2).
+        private void ResolvePendingHit()
+        {
+            var hitTarget = pendingHitTarget;
+            pendingHitTarget = null;
+            if (hitTarget is not { IsAlive: true }) return;
+            if ((hitTarget.Position - Position).magnitude > stats.Range) return;
+
+            hitTarget.TakeDamage(damageFormula.ComputeDamage(stats.Attack, hitTarget.Defense), this);
+            OnAttacked?.Invoke(hitTarget);
+            landedHitThisTick = true;
         }
 
         // 교전·방향성 지시·복귀가 모두 이 한 곳을 지난다 - 장애물 회피를 여기 두면 포지셔닝 전략마다 따로 고치지
         // 않아도 된다(설계 72번 §9-2). 목적지가 장애물 안이면 바깥으로 보정하고(기획 71번 §4-14), 공격 대상은 피하지 않는다.
         private void MoveToward(Vector2 destination, float deltaTime)
         {
+            // 공격 동작 중에는 AI 이동(접근·포지셔닝·복귀)을 멈춘다(설계 125 §5.1) - 밀어내기·장애물 빼내기는 ResolveOverlaps라 영향 없음.
+            if (IsAttacking)
+            {
+                debugMoveTarget = null;
+                return;
+            }
             var corrected = obstacleNavigator.CorrectDestination(Position, destination);
             if (debugMoveTarget.HasValue) debugMoveTarget = corrected;
             if ((corrected - Position).sqrMagnitude <= 0.0001f) return;
@@ -364,9 +428,37 @@ namespace Game.Core
 
             if (UnityEngine.Random.value * 100f >= probability) return;
 
+            DecideFlee();
+        }
+
+        // 도주 결정 본체 - 확률 판정과 분리해 테스트가 직접 부를 수 있게 했다(설계 125 §6.1). 공격 동작 중이면 도주 이동을 보류한다(§5.1).
+        internal void DecideFlee()
+        {
+            if (isFleeing) return;
             isFleeing = true;
             fleeDirection = ComputeFleeDirection(currentTargets);
             fleeDecisionPosition = Position; // 이 순간 위치가 파동 중심(§7.6) - 도주 완료 시점이 아니다.
+            fleeHeld = IsAttacking;
+            fleeHoldRemaining = FleeMotionCancelDelay;
+        }
+
+        // 도주 보류(설계 125 §5.1): 제자리에서 공격 동작을 잇는다. 공격이 끝나면 해제(타격이 났거나 딜레이 전에 끝난 경우),
+        // 딜레이가 끝났는데 아직 타격 전이면 공격을 취소하고 해제한다. 타격이 이미 났으면 딜레이가 지나도 공격 끝까지 기다린다.
+        private void TickFleeHold(float deltaTime)
+        {
+            fleeHoldRemaining -= deltaTime;
+            if (!IsAttacking)
+            {
+                fleeHeld = false;
+                return;
+            }
+            if (fleeHoldRemaining <= 0f && pendingHitTarget != null)
+            {
+                pendingHitTarget = null;
+                attackRemaining = 0f;
+                fleeHeld = false;
+                OnAttackCanceled?.Invoke();
+            }
         }
 
         // "필드 중심(원점)→자기 위치" 방향과 "가장 가까운 적→자기 위치" 방향을 더해 도주 방향을 정한다.
