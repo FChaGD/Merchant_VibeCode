@@ -118,8 +118,7 @@ namespace Game.Core
         // 위함이자, 그 사이 패널에서 바뀐 예약을 그대로 반영하기 위함이다.
         private void SyncReservationsIntoRoster()
         {
-            foreach (var entryId in reservationEntryIds) enemySide.Roster.Remove(entryId);
-            reservationEntryIds.Clear();
+            RemoveReservationEntries();
 
             foreach (var reservation in spawnPointReservations.All)
             {
@@ -129,6 +128,12 @@ namespace Game.Core
                 AddReservedBatch("Monster", composition.Monster, position);
                 AddReservedBatch("Adversary", composition.Adversary, position);
             }
+        }
+
+        private void RemoveReservationEntries()
+        {
+            foreach (var entryId in reservationEntryIds) enemySide.Roster.Remove(entryId);
+            reservationEntryIds.Clear();
         }
 
         private void AddReservedBatch(string type, int count, Vector2 position)
@@ -150,6 +155,9 @@ namespace Game.Core
         // 남아있는데 화면만 텅 비어 보이는 버그가 된다(실전투 확인됨).
         public void ResetToSetup()
         {
+            // 예약에서 변환한 적은 "배치한 유닛"이 아니라 전투 시작 때만 생기는 항목이다 - 남겨 두면 아래 미리보기 복원이
+            // 스폰 포인트에 적을 미리 그린다(2026-11-27 버그). 다음 전투 시작 때 예약에서 다시 만든다.
+            RemoveReservationEntries();
             simulation = null;
             resultReported = false;
             paused = false;
