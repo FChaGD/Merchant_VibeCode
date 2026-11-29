@@ -133,8 +133,9 @@ namespace Game.Core.Editor
             // 체력 게이지바(사용자 요청) 추가 전 프리팹은 게이지 자식이 아예 없거나, 배경/채움 스케일이
             // 서로 간섭하던 구버전 구조일 수 있다(HasUpToDateHealthGauge 참고) - 그 경우도
             // UGUI→SpriteRenderer 전환 때와 같은 방식으로 통째로 재생성한다.
-            // 그림 전용 자식(ArtBody, 설계 123 §5.4)이 없는 옛 프리팹도 같은 방식으로 재생성한다.
-            if (existing != null && HasUpToDateHealthGauge(existing) && existing.transform.Find(ArtBodyName) != null)
+            // 그림 전용 자식(ArtBody, 설계 123 §5.4)이 없거나 Animator(설계 126 §5.3)가 없는 옛 프리팹도 같은 방식으로 재생성한다.
+            var existingArt = existing != null ? existing.transform.Find(ArtBodyName) : null;
+            if (existing != null && HasUpToDateHealthGauge(existing) && existingArt != null && existingArt.GetComponent<Animator>() != null)
             {
                 return existing.GetComponent<BattleCharacterUnitView>();
             }
@@ -154,6 +155,7 @@ namespace Game.Core.Editor
             so.FindProperty("bodyRenderer").objectReferenceValue = renderer;
             so.FindProperty("gaugeView").objectReferenceValue = gaugeView;
             so.FindProperty("artRenderer").objectReferenceValue = artRenderer;
+            so.FindProperty("artAnimator").objectReferenceValue = artRenderer.GetComponent<Animator>();
             so.ApplyModifiedProperties();
 
             var savedPrefab = PrefabUtility.SaveAsPrefabAsset(go, BattleCharacterViewPrefabPath);
@@ -241,6 +243,9 @@ namespace Game.Core.Editor
             var artRenderer = art.GetComponent<SpriteRenderer>();
             artRenderer.sharedMaterial = GetOrCreateSpriteFlashMaterial();
             artRenderer.enabled = false;
+            // 컨트롤러는 유닛마다 바인딩 때 끼운다(빈 상태로 둔다). Hit Event 수신자가 없으면 Animator가 실행 중 오류를 남긴다.
+            art.AddComponent<Animator>();
+            art.AddComponent<UnitAnimationEventReceiver>();
             return artRenderer;
         }
 

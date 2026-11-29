@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
 
 namespace Game.Core.Tests
@@ -25,7 +27,7 @@ namespace Game.Core.Tests
             public bool IsAlly { get; }
             public bool IsFleeing => false;
             public Vector2 FleeVelocity => Vector2.zero;
-            public UnitSpriteAnimationSet AnimationSet { get; set; }
+            public RuntimeAnimatorController AnimatorController { get; set; }
             public IDamageable CurrentTarget => null;
             public string RoleGroup => null;
             public string Positioning => null;
@@ -62,7 +64,12 @@ namespace Game.Core.Tests
         }
 
         [TearDown]
-        public void TearDown() => UnityEngine.Object.DestroyImmediate(go);
+        public void TearDown()
+        {
+            UnityEngine.Object.DestroyImmediate(go);
+            foreach (var o in created) if (o != null) UnityEngine.Object.DestroyImmediate(o);
+            created.Clear();
+        }
 
         [Test]
         public void Unbind_StopsReactingToUnitEvents()
@@ -95,165 +102,156 @@ namespace Game.Core.Tests
             Assert.AreEqual(Vector3.one * 0.6f, go.transform.localScale, "크기는 새 유닛 기준(MaxHp 100 → 0.6)");
         }
 
-        // 설계 123 §5.4 - 그림 세트가 있으면 그림 전용 자식 렌더러로 표시하고, 풀 재사용 시 그림 없는 유닛은 기존 도형으로 돌아와야 한다.
-        private SpriteRenderer AttachArt()
+        // ===== 설계 123 §5.4·126 §5.3 - 컨트롤러가 있으면 그림 전용 자식 렌더러(+Animator)로 표시, 없으면 기존 도형 =====
+
+        private readonly List<UnityEngine.Object> created = new();
+
+        private static void SetField(object target, string name, object value) =>
+            typeof(BattleCharacterUnitView).GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .SetValue(target, value);
+
+        private (SpriteRenderer art, Animator animator) AttachArt(bool withAnimator = true)
         {
-            var art = new GameObject("ArtBody", typeof(SpriteRenderer)).GetComponent<SpriteRenderer>();
-            art.transform.SetParent(go.transform, false);
-            typeof(BattleCharacterUnitView).GetField("artRenderer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .SetValue(view, art);
-            return art;
+            var artGo = new GameObject("ArtBody", typeof(SpriteRenderer));
+            artGo.transform.SetParent(go.transform, false);
+            var art = artGo.GetComponent<SpriteRenderer>();
+            SetField(view, "artRenderer", art);
+            Animator animator = null;
+            if (withAnimator)
+            {
+                animator = artGo.AddComponent<Animator>();
+                artGo.AddComponent<UnitAnimationEventReceiver>();
+                SetField(view, "artAnimator", animator);
+            }
+            return (art, animator);
         }
 
-        private static UnitSpriteAnimationSet MakeSet()
+        private AnimationClip Clip(string name, float length)
         {
-            var set = ScriptableObject.CreateInstance<UnitSpriteAnimationSet>();
-            set.SetClips(new List<UnitSpriteClip>
-            {
-                new UnitSpriteClip(UnitSpriteClipNames.Idle, new Sprite[2], new[] { 0.1f, 0.1f }, loop: true),
-                new UnitSpriteClip(UnitSpriteClipNames.Walk, new Sprite[2], new[] { 0.1f, 0.1f }, loop: true),
-            });
-            return set;
+            var clip = new AnimationClip { name = name, frameRate = 60f };
+            created.Add(clip);
+            if (length > 0f)
+                AnimationUtility.SetObjectReferenceCurve(clip, EditorCurveBinding.PPtrCurve("", typeof(SpriteRenderer), "m_Sprite"), new[]
+                {
+                    new ObjectReferenceKeyframe { time = 0f },
+                    new ObjectReferenceKeyframe { time = length - 1f / 60f },
+                });
+            return clip;
         }
+
+        // 공용 컨트롤러와 같은 모양(상태 3개, 자리표시 클립) + 캐릭터 Override. attackSeconds 0이면 공격 슬롯을 비워 둔다(공격 그림 없음).
+        private AnimatorOverrideController MakeController(float attackSeconds)
+        {
+            var baseController = new AnimatorController { name = "UnitBase" };
+            created.Add(baseController);
+            baseController.AddLayer("Base");
+            foreach (var state in new[] { UnitAnimatorNames.Idle, UnitAnimatorNames.Walk, UnitAnimatorNames.Attack })
+                baseController.layers[0].stateMachine.AddState(state).motion = Clip(UnitAnimatorNames.PlaceholderClipName(state), 0f);
+            var aoc = new AnimatorOverrideController(baseController);
+            created.Add(aoc);
+            aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.Idle)] = Clip("Idle", 0.5f);
+            if (attackSeconds > 0f) aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.Attack)] = Clip("Attack", attackSeconds);
+            return aoc;
+        }
+
+        private UnitAnimState AnimState =>
+            ((UnitAnimationStateTracker)typeof(BattleCharacterUnitView).GetField("animState", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .GetValue(view)).Current;
 
         [Test]
-        public void Bind_WithAnimationSet_EnablesArtAndDisablesRoot()
+        public void Bind_WithController_EnablesArtAndDisablesRoot()
         {
-            var art = AttachArt();
-            var set = MakeSet();
-            view.Bind(new FakeUnit(isAlly: true, maxHp: 100f) { AnimationSet = set }, null);
+            var (art, animator) = AttachArt();
+            var controller = MakeController(1f);
+            view.Bind(new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = controller }, null);
 
             Assert.IsFalse(body.enabled);
             Assert.IsTrue(art.enabled);
             Assert.AreEqual(Color.white, art.color, "진영 색을 곱하지 않는다(기획 122 5-1)");
             Assert.AreEqual(1f, art.transform.lossyScale.y, 1e-4f, "그림 높이 1m");
-            UnityEngine.Object.DestroyImmediate(set);
+            Assert.AreSame(controller, animator.runtimeAnimatorController);
+            Assert.IsTrue(animator.enabled);
+            Assert.AreEqual(1f, animator.speed);
+            Assert.AreEqual(UnitAnimState.Idle, AnimState);
         }
 
         [Test]
-        public void Rebind_WithoutSet_RestoresRoot()
+        public void Rebind_WithoutController_RestoresRoot()
         {
-            var art = AttachArt();
-            var set = MakeSet();
-            view.Bind(new FakeUnit(isAlly: true, maxHp: 100f) { AnimationSet = set }, null);
+            var (art, animator) = AttachArt();
+            view.Bind(new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f) }, null);
             view.Unbind();
             Assert.IsFalse(art.enabled, "반환 시 그림을 끈다");
+            Assert.AreEqual(0f, animator.speed, "반환 시 Animator 정지");
 
             view.Bind(new FakeUnit(isAlly: true, maxHp: 100f), null);
             Assert.IsTrue(body.enabled);
             Assert.IsFalse(art.enabled);
+            Assert.IsFalse(animator.enabled, "그림 없는 유닛에 재사용되면 Animator를 끈다");
             Assert.AreEqual(new Color(0.3f, 0.5f, 1f, 1f), body.color);
-            UnityEngine.Object.DestroyImmediate(set);
         }
 
         [Test]
-        public void Bind_WithSet_ButNoArtRenderer_FallsBackToRoot()
+        public void Bind_WithController_ButNoAnimator_FallsBackToRoot()
         {
-            var set = MakeSet();
-            view.Bind(new FakeUnit(isAlly: true, maxHp: 100f) { AnimationSet = set }, null);
-
-            Assert.IsTrue(body.enabled, "그림 렌더러가 없는 옛 프리팹이면 기존 표시");
-            UnityEngine.Object.DestroyImmediate(set);
+            AttachArt(withAnimator: false);
+            view.Bind(new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f) }, null);
+            Assert.IsTrue(body.enabled, "Animator가 없는 옛 프리팹이면 기존 표시");
         }
 
-        // ===== 설계 124 §5.3·125 §5.2 - 공격 재생·복귀·취소 (검진 #3) =====
-
-        private readonly List<UnityEngine.Object> created = new();
-
-        private Sprite MakeSprite(string name)
-        {
-            var tex = new Texture2D(2, 2);
-            var sprite = Sprite.Create(tex, new Rect(0, 0, 2, 2), Vector2.one * 0.5f);
-            sprite.name = name;
-            created.Add(tex);
-            created.Add(sprite);
-            return sprite;
-        }
-
-        // 대기·이동은 한 장짜리(0.5초)라 경과 시간과 무관하게 같은 그림 - 공격 시간 0이면 첫 갱신에서 바로 끝난다.
-        private UnitSpriteAnimationSet MakeAttackSet(float attackSeconds, out Sprite idle, out Sprite attack)
-        {
-            idle = MakeSprite("Idle");
-            attack = MakeSprite("Attack");
-            var set = ScriptableObject.CreateInstance<UnitSpriteAnimationSet>();
-            created.Add(set);
-            set.SetClips(new List<UnitSpriteClip>
-            {
-                new(UnitSpriteClipNames.Idle, new[] { idle }, new[] { 0.5f }, loop: true),
-                new(UnitSpriteClipNames.Walk, new[] { MakeSprite("Walk") }, new[] { 0.5f }, loop: true),
-                new(UnitSpriteClipNames.Attack, new[] { attack }, new[] { attackSeconds }, loop: false, new[] { 0 }),
-            });
-            return set;
-        }
-
-        private void TickAnimation() =>
-            typeof(BattleCharacterUnitView).GetMethod("TickAnimation", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .Invoke(view, null);
-
-        [TearDown]
-        public void DestroyCreated()
-        {
-            foreach (var o in created) if (o != null) UnityEngine.Object.DestroyImmediate(o);
-            created.Clear();
-        }
+        // ===== 설계 124 §5.3·125 §5.2 - 공격 재생·취소(재생 규칙 자체는 UnitAnimationStateTrackerTests) =====
 
         [Test]
-        public void AttackStarted_PlaysAttackClip()
+        public void AttackStarted_SwitchesToAttack()
         {
-            var art = AttachArt();
-            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimationSet = MakeAttackSet(1f, out var idle, out var attack) };
-            view.Bind(unit, null);
-            Assert.AreEqual(idle, art.sprite);
-
-            unit.RaiseAttackStarted();
-            Assert.AreEqual(attack, art.sprite);
-        }
-
-        [Test]
-        public void AttackFinished_ReturnsToIdle()
-        {
-            var art = AttachArt();
-            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimationSet = MakeAttackSet(0f, out var idle, out _) };
+            AttachArt();
+            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f) };
             view.Bind(unit, null);
 
             unit.RaiseAttackStarted();
-            TickAnimation();
-            Assert.AreEqual(idle, art.sprite, "한 번 재생 클립이 끝나면 대기로 돌아간다");
+            Assert.AreEqual(UnitAnimState.Attack, AnimState);
         }
 
         [Test]
         public void AttackCanceled_ReturnsToIdle()
         {
-            var art = AttachArt();
-            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimationSet = MakeAttackSet(1f, out var idle, out _) };
+            AttachArt();
+            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f) };
             view.Bind(unit, null);
 
             unit.RaiseAttackStarted();
             unit.RaiseAttackCanceled();
-            Assert.AreEqual(idle, art.sprite);
-            TickAnimation();
-            Assert.AreEqual(idle, art.sprite, "취소 후 공격 그림으로 되돌아가지 않는다");
+            Assert.AreEqual(UnitAnimState.Idle, AnimState);
         }
 
         [Test]
-        public void SetWithoutAttack_IgnoresAttackStarted()
+        public void ControllerWithoutAttack_IgnoresAttackStarted()
         {
-            var art = AttachArt();
-            var set = MakeSet();
-            created.Add(set);
-            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimationSet = set };
+            AttachArt();
+            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(0f) };
             view.Bind(unit, null);
-            var before = art.sprite;
 
             unit.RaiseAttackStarted();
-            Assert.AreEqual(before, art.sprite);
+            Assert.AreEqual(UnitAnimState.Idle, AnimState);
+        }
+
+        [Test]
+        public void Died_FreezesAnimator()
+        {
+            var (_, animator) = AttachArt();
+            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f) };
+            view.Bind(unit, null);
+
+            unit.RaiseDied();
+            Assert.AreEqual(0f, animator.speed, "사망 시 현재 프레임에서 정지(설계 124)");
         }
 
         [Test]
         public void Unbind_UnsubscribesAttackEvents_AndRebindStartsIdle()
         {
-            var art = AttachArt();
-            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimationSet = MakeAttackSet(1f, out var idle, out var attack) };
+            var (_, animator) = AttachArt();
+            var controller = MakeController(1f);
+            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = controller };
             view.Bind(unit, null);
             Assert.AreEqual(2, unit.AttackSubscribers);
             unit.RaiseAttackStarted();
@@ -261,11 +259,9 @@ namespace Game.Core.Tests
             view.Unbind();
             Assert.AreEqual(0, unit.AttackSubscribers);
 
-            var next = new FakeUnit(isAlly: true, maxHp: 100f) { AnimationSet = unit.AnimationSet };
-            view.Bind(next, null);
-            Assert.AreEqual(idle, art.sprite, "공격 재생 중 반환돼도 다음 바인딩은 대기부터");
-            TickAnimation();
-            Assert.AreEqual(idle, art.sprite);
+            view.Bind(new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = controller }, null);
+            Assert.AreEqual(UnitAnimState.Idle, AnimState, "공격 재생 중 반환돼도 다음 바인딩은 대기부터");
+            Assert.AreEqual(1f, animator.speed, "다시 바인딩하면 재생 재개");
         }
     }
 }

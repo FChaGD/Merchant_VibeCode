@@ -22,6 +22,9 @@ namespace Game.Core
         // 스프라이트 애니메이션 그림 전용 자식(설계 123 §5.4). 루트 렌더러에 그림을 넣으면 루트 크기(0.6m × 체력 비율)가 게이지와 함께
         // 곱해져 그림만 키울 수 없다 - 자식에 두고 크기를 보정한다. 그림 세트가 없는 유닛에서는 꺼 둔다.
         [SerializeField] private SpriteRenderer artRenderer;
+        // 그림 자식의 Animator(설계 126 §5.3) - 캐릭터 Override Controller를 바인딩 때 끼운다. 공용 컨트롤러에 전이가 없어
+        // 상태는 UnitAnimationStateTracker가 정하고 여기서는 재생 지시만 한다.
+        [SerializeField] private Animator artAnimator;
 
         private const float HitFlashSeconds = 0.1f;
         // 사망/도주 페이드아웃 공통 소요시간 - 보간(Lerp)으로 2초에 걸쳐 알파를 낮춘다.
@@ -55,16 +58,12 @@ namespace Game.Core
         private Color factionColor;
         // 지금 본체를 그리는 렌더러 - 그림 세트가 있으면 artRenderer, 없으면 루트 bodyRenderer. 틴트·페이드·정렬은 이쪽에 적용한다.
         private SpriteRenderer activeRenderer;
-        private UnitSpriteAnimationSet animationSet;
-        // 바인딩 때 한 번 찾아 둔 클립(검진 #7) - 대규모 전투에서 유닛마다 공격·이동 전환 때 클립 목록을 이름으로 검색하지 않는다.
-        // 이동 클립이 없으면 대기 클립, 공격 클립이 없으면 null(공격 그림 생략).
-        private UnitSpriteClip idleClip;
-        private UnitSpriteClip moveClip;
-        private UnitSpriteClip attackClip;
-        private readonly SpriteClipPlayer clipPlayer = new();
+        // 그림으로 표시 중인지 - 컨트롤러·그림 렌더러·Animator가 모두 있을 때만.
+        private bool usesArt;
+        // 바인딩 때 한 번 읽어 둔 공격 클립 길이(검진 #7과 같은 이유 - 공격마다 클립을 찾지 않는다). 0이면 공격 그림 생략.
+        private float attackClipSeconds;
+        private readonly UnitAnimationStateTracker animState = new();
         private readonly MovementStateTracker movement = new();
-        // 공격 클립 재생 중(설계 124 §5.3) - 끝날 때까지 이동/대기 판정 변화로 클립을 바꾸지 않는다. 공격하며 이동하는 아군(방향성 지시)도 공격 동작이 우선.
-        private bool playingAttack;
         private MaterialPropertyBlock flashBlock;
         // 이 유닛이 원거리 공격을 할 때마다 재사용하는 투사체 - 매 발사마다 Destroy+Instantiate하지
         // 않는다(CLAUDE.md 최적화 규칙). transform이 아니라 transform.parent의 자식이다 - 뷰 자식이면 유닛 크기 스케일을
@@ -118,10 +117,10 @@ namespace Game.Core
             unit = null;
             onFinished = null;
             StopAllCoroutines();
-            clipPlayer.Stop();
-            playingAttack = false;
-            animationSet = null;
-            idleClip = moveClip = attackClip = null;
+            animState.Reset();
+            FreezeArt();
+            usesArt = false;
+            attackClipSeconds = 0f;
             SetFlash(0f);
             if (artRenderer != null) artRenderer.enabled = false;
             gaugeView?.ResetVerticalOffset();
@@ -136,22 +135,21 @@ namespace Game.Core
             transform.position = ToWorld(unit.Position);
             UpdateSortingOrder();
             gaugeView?.Tick();
-            if (animationSet != null) TickAnimation();
+            if (usesArt) TickAnimation();
         }
 
-        // 그림 세트가 있고 그림 렌더러가 프리팹에 있을 때만 그림으로 표시한다 - 옛 프리팹(그림 자식 없음)이면 기존 도형으로 대체.
+        // 컨트롤러가 있고 그림 렌더러·Animator가 프리팹에 있을 때만 그림으로 표시한다 - 옛 프리팹(그림 자식·Animator 없음)이면 기존 도형으로 대체.
         private void BindBodyVisual(IBattleCombatant unit)
         {
-            var set = unit.AnimationSet;
-            var idle = set != null ? set.Find(UnitSpriteClipNames.Idle) : null;
-            var useArt = idle != null && artRenderer != null;
-            animationSet = useArt ? set : null;
-            idleClip = useArt ? idle : null;
-            moveClip = useArt ? set.Find(UnitSpriteClipNames.Walk) ?? idle : null;
-            attackClip = useArt ? set.Find(UnitSpriteClipNames.Attack) : null;
+            var controller = unit.AnimatorController;
+            var useArt = controller != null && artRenderer != null && artAnimator != null;
+            usesArt = useArt;
+            attackClipSeconds = useArt ? UnitAttackTimingReader.Read(controller).Duration : 0f;
             activeRenderer = useArt ? artRenderer : bodyRenderer;
             bodyRenderer.enabled = !useArt;
             if (artRenderer != null) artRenderer.enabled = useArt;
+            // 그림 없는 유닛에 재사용되면 옛 컨트롤러를 든 채 속도 0으로 남아도 매 프레임 평가 비용이 든다 - 컴포넌트째 끈다.
+            if (artAnimator != null) artAnimator.enabled = useArt;
 
             // 그림에는 진영 색을 곱하지 않는다(기획 122 5-1) - 곱하면 그림이 뭉개진다.
             baseColor = useArt ? Color.white : factionColor;
@@ -169,51 +167,50 @@ namespace Game.Core
             gaugeView?.SetVerticalOffset((ArtHeightMeters * 0.5f + GaugeGapAboveArt) / rootScale);
             SetFlash(0f);
             movement.Reset(unit.Position);
-            playingAttack = false;
-            PlayClip(idleClip);
+            animState.Reset();
+            artAnimator.runtimeAnimatorController = controller;
+            artAnimator.speed = 1f;
+            PlayState(UnitAnimState.Idle);
         }
 
         private void TickAnimation()
         {
-            var movementChanged = movement.Update(unit.Position, Time.deltaTime);
-            if (playingAttack)
-            {
-                if (clipPlayer.IsFinished)
-                {
-                    playingAttack = false;
-                    PlayMovementClip();
-                }
-            }
-            else if (movementChanged)
-            {
-                PlayMovementClip();
-            }
-            var sprite = clipPlayer.Advance(Time.deltaTime);
-            if (sprite != null) artRenderer.sprite = sprite;
+            var changed = false;
+            if (movement.Update(unit.Position, Time.deltaTime)) changed |= animState.SetMoving(movement.IsMoving);
+            changed |= animState.Tick(Time.deltaTime);
+            if (changed) PlayState(animState.Current);
         }
-
-        private void PlayMovementClip() => PlayClip(movement.IsMoving ? moveClip : idleClip);
 
         // 피해는 타격 프레임 시점(OnAttacked)에 따로 온다 - 여기서는 그림만 재생한다. 공격 클립이 없는 세트·그림 없는 유닛은 무시.
         private void HandleAttackStarted(IDamageable target)
         {
-            if (attackClip == null) return;
-            playingAttack = true;
-            PlayClip(attackClip);
+            if (attackClipSeconds <= 0f) return;
+            if (animState.StartAttack(attackClipSeconds)) PlayState(animState.Current);
         }
 
         // 공격 중 도주로 예비 동작이 취소되면(설계 125 §5.2) 공격 그림을 끊고 이동/대기 그림으로 바꾼다.
         private void HandleAttackCanceled()
         {
-            if (animationSet == null || !playingAttack) return;
-            playingAttack = false;
-            PlayMovementClip();
+            if (usesArt && animState.CancelAttack()) PlayState(animState.Current);
         }
 
-        private void PlayClip(UnitSpriteClip clip)
+        // 같은 상태여도 처음부터 - 공격을 연달아 시작하거나 이동↔대기 전환 때 동작 시작 포즈부터 보이게 하기 위함(설계 123 §5.4와 같은 규칙).
+        private void PlayState(UnitAnimState state)
         {
-            clipPlayer.Play(clip);
-            if (clip.FrameCount > 0) artRenderer.sprite = clip.Frames[0];
+            var hash = state switch
+            {
+                UnitAnimState.Walk => UnitAnimatorNames.WalkHash,
+                UnitAnimState.Attack => UnitAnimatorNames.AttackHash,
+                _ => UnitAnimatorNames.IdleHash,
+            };
+            artAnimator.Play(hash, 0, 0f);
+        }
+
+        // 사망·도주 이탈·반환 때 현재 프레임에서 멈춘다(설계 124 - 사망은 현재 프레임 정지). Update가 IsAlive로 멈춰도 Animator는
+        // 따로 돌아가므로 속도를 0으로 둔다 - 안 그러면 사망 틴트·페이드 중에 대기 동작이 계속 움직인다.
+        private void FreezeArt()
+        {
+            if (artAnimator != null) artAnimator.speed = 0f;
         }
 
         private void SetFlash(float amount)
@@ -254,6 +251,7 @@ namespace Game.Core
         // 색으로 덮고 1.1배로 키운 뒤(§11), 페이드아웃하며 제거해 도주(HandleFled)와 구분한다.
         private void HandleDied()
         {
+            FreezeArt();
             SetFlash(0f);
             activeRenderer.color = DeathTintColor;
             transform.localScale *= DeathGrowScale;
@@ -263,12 +261,17 @@ namespace Game.Core
         // 전장을 완전히 벗어난 시점(OnFled)에도 도주 방향으로 계속 이동하며 페이드아웃한다(§11) -
         // 타겟팅/생사 판정은 이미 이 시점 이전에 끝나 있으므로(IsAlive), 여기서부터는 시뮬레이션
         // Tick 없이 뷰가 마지막 도주 속도(FleeVelocity)를 그대로 이어받아 순수 연출로만 이동시킨다.
-        private void HandleFled() => StartCoroutine(FleeFadeOutAndDestroy(unit.FleeVelocity));
+        // 이탈 시점부터 IsAlive가 false라 Update가 멈추고, 그림도 마지막 프레임에서 정지한 채 페이드한다(현행 유지, 설계 126 §5.3).
+        private void HandleFled()
+        {
+            FreezeArt();
+            StartCoroutine(FleeFadeOutAndDestroy(unit.FleeVelocity));
+        }
 
         // 사망 연출(빨간 틴트)이 이미 시작됐다면 원래 색으로 되돌리지 않는다 - 킬링 블로우처럼
         // OnDamaged와 OnDied가 같은 프레임에 함께 발생하면, 이 지연 복원이 사망 틴트를 덮어써버린다.
         private IEnumerator FlashWhite() =>
-            animationSet != null ? FlashArt() : BattleHitFlash.Run(bodyRenderer, FlashColor, baseColor, HitFlashSeconds, () => unit.IsAlive);
+            usesArt ? FlashArt() : BattleHitFlash.Run(bodyRenderer, FlashColor, baseColor, HitFlashSeconds, () => unit.IsAlive);
 
         // 그림에는 흰색을 곱해도 변화가 없어(흰색 = 원래 색) 셰이더 _Flash로 흰색을 덮는다(설계 123 §5.4). 사망 중에는 덮지 않는다.
         private IEnumerator FlashArt()

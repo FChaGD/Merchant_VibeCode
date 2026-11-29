@@ -61,7 +61,7 @@ namespace Game.Core
         // 요청 범위 밖) 항상 null로 생성된다 - 뷰는 null이면 기존 단색 도형으로 대체한다. 적은
         // 타입 구분용 도형(약탈자/괴수/적대자)이 채워져 들어온다(LiveBattleSimulationRule 참고).
         public Sprite Icon => icon;
-        public UnitSpriteAnimationSet AnimationSet => animationSet;
+        public RuntimeAnimatorController AnimatorController => animatorController;
         public event Action OnDied;
         public event Action OnFled;
         public event Action<float> OnDamaged;
@@ -78,7 +78,7 @@ namespace Game.Core
         private readonly MoraleWaveCoordinator waveCoordinator;
         private readonly IUnitSpatialQuery spatialQuery;
         private readonly Sprite icon;
-        private readonly UnitSpriteAnimationSet animationSet;
+        private readonly RuntimeAnimatorController animatorController;
         // 대형 크기(스폰 반지름)에 연동되어 전투마다 달라진다 - BattleFieldLayout.ComputeFleeTravelDistance
         // 참고. 전투 시작 시점에 한 번 계산해 전달받고, 도주 중에는 값이 바뀌지 않는다.
         private readonly float fleeTravelDistance;
@@ -134,7 +134,7 @@ namespace Game.Core
             Vector2 startPosition, bool isAlly, BattleUnitStats stats, IDamageFormula damageFormula,
             PartyMorale partyMorale, MoraleWaveCoordinator waveCoordinator, IUnitSpatialQuery spatialQuery, float fleeTravelDistance,
             UnitTacticsBehaviors tacticsBehaviors = null, Sprite icon = null, float? startingHp = null,
-            IObstacleNavigator obstacleNavigator = null, UnitSpriteAnimationSet animationSet = null,
+            IObstacleNavigator obstacleNavigator = null, RuntimeAnimatorController animatorController = null,
             UnitAttackTiming attackTiming = default)
         {
             Position = startPosition;
@@ -147,8 +147,8 @@ namespace Game.Core
             this.fleeTravelDistance = fleeTravelDistance;
             this.tacticsBehaviors = tacticsBehaviors;
             this.icon = icon;
-            this.animationSet = animationSet;
-            // 그림 세트(animationSet)는 화면 힌트로만 들고, 판정 타이밍은 값으로 따로 받는다(검진 #1).
+            this.animatorController = animatorController;
+            // 그림(animatorController)은 화면 힌트로만 들고, 판정 타이밍은 값으로 따로 받는다(검진 #1).
             attackHitDelay = attackTiming.HitDelay;
             attackDuration = attackTiming.Duration;
             this.obstacleNavigator = obstacleNavigator ?? NullObstacleNavigator.Instance;

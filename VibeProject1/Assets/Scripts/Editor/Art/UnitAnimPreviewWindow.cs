@@ -11,7 +11,8 @@ namespace Game.Core.Editor.Art
     /// 유닛 애니메이션 시험 생성본(Ludo)을 원래 타이밍·카툰 타이밍으로 나란히 재생하는 에디터 전용 미리보기 창(기획 122 §7).
     /// GIF 뷰어는 20ms 미만 지연을 100ms로 바꿔 재생해 프레임별 길이가 다른 카툰 타이밍이 깨져 보이므로, 에디터 시간으로 직접 재생한다.
     /// 프레임 PNG는 Assets로 들여오지 않고 저장소 루트의 ArtSource/UnitAnim/&lt;날짜&gt;/에서 바로 읽는다 - 채택 전 시안을 임포트하면
-    /// 프로젝트에 미사용 에셋이 남기 때문. 게임 씬·런타임 코드와 무관하며, 시안 판단이 끝나면 이 파일을 지워도 된다.
+    /// 프로젝트에 미사용 에셋이 남기 때문. 작업 공간(ArtSource)과 채택 공간(Assets)의 경계이기도 하다 - 카툰 칸의 "채택 내보내기"가
+    /// 그 칸의 클립·타이밍을 Unity 에셋으로 한 번 변환한다(설계 126 §5.2). 게임 런타임 코드와는 무관하다.
     /// </summary>
     public sealed class UnitAnimPreviewWindow : EditorWindow
     {
@@ -44,6 +45,8 @@ namespace Game.Core.Editor.Art
         private double lastTick;
         private Color background = new Color(0.47f, 0.56f, 0.32f);
         private readonly List<string> timingNames = new List<string>();
+        // 행(카툰 타이밍)별 파일 전체 경로 - 내보내기 입력.
+        private readonly List<string> timingPaths = new List<string>();
         private string status = "";
 
         [MenuItem("Tools/Game/Art/Unit Anim Preview")]
@@ -106,6 +109,8 @@ namespace Game.Core.Editor.Art
             var timingFiles = Directory.GetFiles(dir, TimingFilePattern).OrderBy(f => f).ToArray();
             var timings = timingFiles.Select(ReadTiming).ToList();
             timingNames.Clear();
+            timingPaths.Clear();
+            timingPaths.AddRange(timingFiles);
             timingNames.AddRange(timingFiles.Select(f => Path.GetFileNameWithoutExtension(f).Replace("cartoon_timing_", "카툰 ")));
             var labels = ReadLabels(Path.Combine(dir, LabelFileName));
             foreach (string clipDir in Directory.GetDirectories(dir).OrderBy(d => d))
@@ -189,6 +194,8 @@ namespace Game.Core.Editor.Art
                     string label = frame < 0 ? $"{clip.Label}\n{rowNames[row]}: 타이밍 없음" : $"{clip.Label}  #{frame + 1}\n{rowNames[row]}";
                     GUI.Label(new Rect(cell.x + 4f, cell.y + 1f, cell.width, labelH), label, labelStyle);
                     if (frame < 0) continue;
+                    if (row > 0 && GUI.Button(new Rect(cell.xMax - 62f, cell.y + 2f, 58f, 16f), "채택", EditorStyles.miniButton))
+                        UnitAnimExportDialog.Open($"{dateFolders[dateIndex]}/{clip.Name}", timingPaths[row - 1]);
 
                     var tex = clip.Frames[frame];
                     var area = new Rect(cell.x + (colW - size) * 0.5f, cell.y + labelH, size, size);

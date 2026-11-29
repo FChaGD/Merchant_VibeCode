@@ -30,7 +30,7 @@ namespace Game.Core
         // TableEnemyTypeCompositionProvider 생성자 시그니처를 두 씬이 공유하므로 함께 배선한다.
         [SerializeField] private CharacterStatsTableAsset characterStatsTable;
         // 아군 직업별 스프라이트 애니메이션(설계 123 §5.3, 시험 적용) - BattleTestSceneInstaller가 연결한다. 비어 있으면 기존 도형 표시.
-        [SerializeField] private UnitSpriteAnimationLibrary unitAnimationLibrary;
+        [SerializeField] private UnitAnimatorLibrary unitAnimationLibrary;
         [SerializeField] private EnemyStatsTableAsset enemyStatsTable;
         [SerializeField] private EnemyEncounterCompositionTableAsset enemyEncounterCompositionTable;
 

@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb1e85ddeaa5b1241946c2d2e2dac711, type: 3}
+  m_Name: UnitAnimatorLibrary
+  m_EditorClassIdentifier: Game.Core::Game.Core.UnitAnimatorLibrary
+  entries:
+  - unitKind: Marauder
+    front: {fileID: 22100000, guid: 610e1457171dfc34aa78c22a1d44590c, type: 2}
+  - unitKind: Warrior
+    front: {fileID: 22100000, guid: ad94eae3c9e94a9449229bbbc25247ec, type: 2}

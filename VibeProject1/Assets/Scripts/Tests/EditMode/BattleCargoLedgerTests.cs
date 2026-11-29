@@ -33,7 +33,7 @@ namespace Game.Core.Tests
             public bool IsAlly => false;
             public bool IsFleeing => false;
             public Vector2 FleeVelocity => Vector2.zero;
-            public UnitSpriteAnimationSet AnimationSet => null;
+            public RuntimeAnimatorController AnimatorController => null;
             public IDamageable CurrentTarget => null;
             public string RoleGroup => null;
             public string Positioning => null;

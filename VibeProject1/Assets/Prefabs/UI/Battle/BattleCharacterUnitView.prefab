@@ -10,6 +10,8 @@ GameObject:
   m_Component:
   - component: {fileID: 8100489016129774811}
   - component: {fileID: 635022292655965563}
+  - component: {fileID: 5045024471959915166}
+  - component: {fileID: 7311648580760504961}
   m_Layer: 6
   m_Name: ArtBody
   m_TagString: Untagged
@@ -91,6 +93,40 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 0
   m_SpriteSortPoint: 0
+--- !u!95 &5045024471959915166
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 85577112167525709}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &7311648580760504961
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 85577112167525709}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a91766b0ed64fa3498359a893aad90e5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Core::Game.Core.UnitAnimationEventReceiver
 --- !u!1 &175528588201055238
 GameObject:
   m_ObjectHideFlags: 0
@@ -200,6 +236,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 7241056088276806774}
   gaugeView: {fileID: 736993211372674797}
   artRenderer: {fileID: 635022292655965563}
+  artAnimator: {fileID: 5045024471959915166}
 --- !u!1 &799834816990391931
 GameObject:
   m_ObjectHideFlags: 0

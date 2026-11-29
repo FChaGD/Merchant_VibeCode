@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace Game.Core
 {
     /// <summary>아군 진영 정의 - 직업 대표 캐릭터 스탯(테이블 첫 행, 설계 54번 §6.3)을 기본 스탯으로 쓰고, 전투 유닛에는 방향성 지시 전술 행동을 부여한다.</summary>
@@ -6,8 +8,8 @@ namespace Game.Core
         private readonly IClassRepresentativeStatProvider statProvider;
         private readonly IDamageFormula damageFormula;
         private readonly IUnitSpatialQuery spatialQuery;
-        // 직업별 스프라이트 애니메이션(설계 123 §5.3) - 시험 적용이라 배틀 테스트 씬에서만 넘긴다. null이면 전부 기존 도형 표시.
-        private readonly UnitSpriteAnimationLibrary animationLibrary;
+        // 직업별 캐릭터 애니메이션(설계 123 §5.3, 126 Animator 전환) - 시험 적용이라 배틀 테스트 씬에서만 넘긴다. null이면 전부 기존 도형 표시.
+        private readonly UnitAnimatorLibrary animationLibrary;
 
         public bool IsAlly => true;
         public BattleTestRoster Roster { get; } = new();
@@ -15,7 +17,7 @@ namespace Game.Core
         public MoraleWaveCoordinator WaveCoordinator { get; private set; }
 
         public BattleTestAllySide(IClassRepresentativeStatProvider statProvider, IDamageFormula damageFormula, IUnitSpatialQuery spatialQuery,
-            UnitSpriteAnimationLibrary animationLibrary = null)
+            UnitAnimatorLibrary animationLibrary = null)
         {
             this.statProvider = statProvider;
             this.damageFormula = damageFormula;
@@ -35,19 +37,19 @@ namespace Game.Core
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
             return new BattleCharacterUnit(entry.Position, isAlly: true, stats, damageFormula, new PartyMorale(), new MoraleWaveCoordinator(0f), spatialQuery, 0f,
-                animationSet: FindAnimationSet(entry.Kind));
+                animatorController: FindAnimatorController(entry.Kind));
         }
 
         public BattleCharacterUnit CreateBattleUnit(BattleTestRoster.Entry entry, BattleTestBattleContext context)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
-            var set = FindAnimationSet(entry.Kind);
+            var controller = FindAnimatorController(entry.Kind);
             var tacticsBehaviors = BuildTacticsBehaviors(entry, context);
             return new BattleCharacterUnit(entry.Position, isAlly: true, stats, damageFormula, Morale, WaveCoordinator, spatialQuery, context.FleeTravelDistance, tacticsBehaviors,
-                animationSet: set, attackTiming: UnitSpriteAnimationSet.AttackTimingOf(set));
+                animatorController: controller, attackTiming: UnitAttackTimingReader.Read(controller));
         }
 
-        private UnitSpriteAnimationSet FindAnimationSet(BattleTestUnitKind kind) =>
+        private AnimatorOverrideController FindAnimatorController(BattleTestUnitKind kind) =>
             animationLibrary != null ? animationLibrary.Find(kind.ToMercenaryClass()) : null;
 
         // 배치 슬롯 좌표 대신 드롭 좌표를 그대로 HomePosition으로 쓴다 - 자유 배치라 "슬롯"이라는

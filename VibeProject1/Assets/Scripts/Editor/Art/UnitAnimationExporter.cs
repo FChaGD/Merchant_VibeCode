@@ -1,0 +1,310 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+
+namespace Game.Core.Editor.Art
+{
+    public sealed class UnitAnimExportRequest
+    {
+        public string UnitKind;
+        // UnitAnimState 이름(Idle·Walk·Attack).
+        public string Action;
+        // ArtSource/UnitAnim 기준 "날짜/클립폴더".
+        public string SourceFolder;
+        // 카툰 타이밍 파일 전체 경로.
+        public string TimingFile;
+        // 타격 원본 프레임 번호(1부터), Attack만. 0 = 없음.
+        public int HitSourceFrame;
+    }
+
+    public sealed class UnitAnimExportResult
+    {
+        public bool Ok;
+        public string Error;
+        public string ClipPath;
+        public string ScaleWarning;
+    }
+
+    /// <summary>
+    /// 작업 공간(ArtSource/UnitAnim)의 채택 시안을 채택 공간(Assets/Art/Units)의 Unity 표준 에셋으로 한 번 변환한다(설계 126 §5.2).
+    /// 채택 뒤에는 Unity 클립이 재생 구성의 정본이라, 이미 있는 클립을 다시 내보내면 Unity에서 고친 내용이 덮어써진다 - 덮어쓰기 확인은
+    /// 호출부(UnitAnimExportDialog) 책임. Animation 창에서 다른 프레임으로 바꿀 수 있도록 원본 클립 폴더의 프레임을 전부 복사한다.
+    /// 공용 컨트롤러·Override·라이브러리는 get-or-create라 재실행 안전.
+    /// </summary>
+    public static class UnitAnimationExporter
+    {
+        public const string OutputRoot = "Assets/Art/Units";
+        public const string View = "Front";
+        private const string BaseControllerPath = OutputRoot + "/UnitBase.controller";
+        private const string LibraryPath = OutputRoot + "/UnitAnimatorLibrary.asset";
+        private const string ExportRecordName = "export.txt";
+        private const float FrameRate = 60f;
+        private const byte AlphaThreshold = 128;
+        // 같은 캐릭터 대기 클립과 머리 폭(유닛 환산)이 이만큼 넘게 다르면 첫 프레임이 서 있는 자세가 아니라고 보고 경고한다(§5.5).
+        private const float ScaleTolerance = 0.05f;
+
+        private static readonly string[] States = { UnitAnimatorNames.Idle, UnitAnimatorNames.Walk, UnitAnimatorNames.Attack };
+
+        public static string ClipFolder(string unitKind, string action) => $"{OutputRoot}/{unitKind}/{View}/{action}";
+        public static string ClipAssetPath(string unitKind, string action) => $"{ClipFolder(unitKind, action)}/{unitKind}_{View}_{action}.anim";
+        private static string OverridePath(string unitKind) => $"{OutputRoot}/{unitKind}/{unitKind}_{View}.overrideController";
+
+        public static UnitAnimatorLibrary LoadLibrary() => AssetDatabase.LoadAssetAtPath<UnitAnimatorLibrary>(LibraryPath);
+
+        public static UnitAnimExportResult Export(UnitAnimExportRequest req)
+        {
+            var error = Validate(req, out var sourceFrames, out var timeline);
+            if (error != null) return new UnitAnimExportResult { Error = error };
+
+            var baseController = GetOrCreateBaseController();
+            var folder = ClipFolder(req.UnitKind, req.Action);
+            EnsureFolder(folder);
+            var sprites = CopyFrames(sourceFrames, folder, out var headWidthUnits);
+
+            var clipPath = ClipAssetPath(req.UnitKind, req.Action);
+            var clip = BuildClip(clipPath, sprites, timeline, req.Action != UnitAnimatorNames.Attack);
+            var aoc = GetOrCreateOverride(req.UnitKind, baseController);
+            aoc[UnitAnimatorNames.PlaceholderClipName(req.Action)] = clip;
+            EditorUtility.SetDirty(aoc);
+            RegisterInLibrary(req.UnitKind, aoc);
+            WriteRecord(folder, req, timeline);
+            AssetDatabase.SaveAssets();
+
+            return new UnitAnimExportResult { Ok = true, ClipPath = clipPath, ScaleWarning = CheckScale(req, headWidthUnits) };
+        }
+
+        private static string Validate(UnitAnimExportRequest req, out string[] sourceFrames, out UnitClipTimeline timeline)
+        {
+            sourceFrames = Array.Empty<string>();
+            timeline = null;
+            if (string.IsNullOrWhiteSpace(req.UnitKind) || req.UnitKind.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || req.UnitKind.Contains(' '))
+                return "유닛 종류 이름이 비었거나 파일 이름에 쓸 수 없는 문자가 있다";
+            if (!States.Contains(req.Action)) return "동작은 Idle·Walk·Attack 중 하나";
+            if (req.Action == UnitAnimatorNames.Attack && req.HitSourceFrame <= 0) return "공격은 타격 프레임이 필요하다";
+
+            var framesDir = Path.Combine(UnitAnimTimingFile.RootPath, req.SourceFolder, "frames_png");
+            sourceFrames = Directory.Exists(framesDir) ? Directory.GetFiles(framesDir, "*.png").OrderBy(f => f).ToArray() : Array.Empty<string>();
+            if (sourceFrames.Length == 0) return "프레임 없음: " + framesDir;
+
+            var clipName = Path.GetFileName(req.SourceFolder);
+            if (!UnitAnimTimingFile.ReadTiming(req.TimingFile).TryGetValue(clipName, out var seq))
+                return $"{Path.GetFileName(req.TimingFile)}에 {clipName} 타이밍이 없다";
+            var frameCount = sourceFrames.Length;
+            var outOfRange = seq.FirstOrDefault(s => s.frame < 1 || s.frame > frameCount);
+            if (outOfRange.frame != 0) return $"타이밍의 프레임 {outOfRange.frame}이 원본 프레임 수({sourceFrames.Length})를 벗어난다";
+
+            try
+            {
+                timeline = UnitClipTimeline.Build(seq, req.Action == UnitAnimatorNames.Attack ? req.HitSourceFrame : 0, FrameRate);
+            }
+            catch (ArgumentException e)
+            {
+                return e.Message;
+            }
+            return null;
+        }
+
+        // 공용 컨트롤러 - 상태 3개, 전이 없음(상태는 코드가 정한다, §5.1). 각 상태 Motion은 자리표시 빈 클립.
+        private static AnimatorController GetOrCreateBaseController()
+        {
+            EnsureFolder(OutputRoot);
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(BaseControllerPath) ?? AnimatorController.CreateAnimatorControllerAtPath(BaseControllerPath);
+            var machine = controller.layers[0].stateMachine;
+            foreach (var state in States)
+            {
+                var placeholderPath = $"{OutputRoot}/{UnitAnimatorNames.PlaceholderClipName(state)}.anim";
+                var placeholder = AssetDatabase.LoadAssetAtPath<AnimationClip>(placeholderPath);
+                if (placeholder == null)
+                {
+                    placeholder = new AnimationClip { name = UnitAnimatorNames.PlaceholderClipName(state) };
+                    AssetDatabase.CreateAsset(placeholder, placeholderPath);
+                }
+                var existing = machine.states.Select(s => s.state).FirstOrDefault(s => s.name == state);
+                (existing ?? machine.AddState(state)).motion = placeholder;
+            }
+            machine.defaultState = machine.states.Select(s => s.state).First(s => s.name == UnitAnimatorNames.Idle);
+            EditorUtility.SetDirty(controller);
+            return controller;
+        }
+
+        // 원본 번호 그대로 f##.png - 원본 폴더에 없는 옛 프레임(이전 가져오기 잔재 등)은 지운다.
+        private static Dictionary<int, Sprite> CopyFrames(string[] sourceFrames, string folder, out float headWidthUnits)
+        {
+            var (pivot, ppu, headWidth) = MeasureFirstFrame(sourceFrames[0]);
+            headWidthUnits = headWidth / ppu;
+            var keep = new HashSet<string>();
+            for (var i = 0; i < sourceFrames.Length; i++)
+            {
+                var dest = $"{folder}/f{i + 1:00}.png";
+                keep.Add(dest);
+                File.Copy(sourceFrames[i], dest, true);
+                AssetDatabase.ImportAsset(dest, ImportAssetOptions.ForceSynchronousImport);
+                ApplySpriteSettings(dest, pivot, ppu);
+            }
+            foreach (var stale in Directory.GetFiles(folder, "*.png").Select(p => p.Replace('\\', '/')))
+                if (!keep.Contains(stale)) AssetDatabase.DeleteAsset(stale);
+
+            var sprites = new Dictionary<int, Sprite>();
+            for (var i = 0; i < sourceFrames.Length; i++)
+                sprites[i + 1] = AssetDatabase.LoadAssetAtPath<Sprite>($"{folder}/f{i + 1:00}.png");
+            return sprites;
+        }
+
+        private static AnimationClip BuildClip(string path, Dictionary<int, Sprite> sprites, UnitClipTimeline timeline, bool loop)
+        {
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+            if (clip == null)
+            {
+                clip = new AnimationClip();
+                AssetDatabase.CreateAsset(clip, path);
+            }
+            clip.ClearCurves();
+            clip.frameRate = FrameRate;
+            var binding = EditorCurveBinding.PPtrCurve("", typeof(SpriteRenderer), "m_Sprite");
+            AnimationUtility.SetObjectReferenceCurve(clip, binding,
+                timeline.Keys.Select(k => new ObjectReferenceKeyframe { time = k.Time, value = sprites[k.SourceFrame] }).ToArray());
+
+            var settings = AnimationUtility.GetAnimationClipSettings(clip);
+            settings.loopTime = loop;
+            AnimationUtility.SetAnimationClipSettings(clip, settings);
+            AnimationUtility.SetAnimationEvents(clip, timeline.HitTime >= 0f
+                ? new[] { new AnimationEvent { functionName = UnitAnimatorNames.HitEvent, time = timeline.HitTime } }
+                : Array.Empty<AnimationEvent>());
+            EditorUtility.SetDirty(clip);
+            return clip;
+        }
+
+        private static AnimatorOverrideController GetOrCreateOverride(string unitKind, AnimatorController baseController)
+        {
+            var path = OverridePath(unitKind);
+            var aoc = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(path);
+            if (aoc != null) return aoc;
+            aoc = new AnimatorOverrideController(baseController);
+            AssetDatabase.CreateAsset(aoc, path);
+            return aoc;
+        }
+
+        private static void RegisterInLibrary(string unitKind, AnimatorOverrideController aoc)
+        {
+            var library = LoadLibrary();
+            if (library == null)
+            {
+                library = ScriptableObject.CreateInstance<UnitAnimatorLibrary>();
+                AssetDatabase.CreateAsset(library, LibraryPath);
+            }
+            var entries = library.Entries.Where(e => e != null && e.UnitKind != unitKind).ToList();
+            entries.Add(new UnitAnimatorLibrary.Entry(unitKind, aoc));
+            library.SetEntries(entries.OrderBy(e => e.UnitKind, StringComparer.Ordinal).ToList());
+            EditorUtility.SetDirty(library);
+        }
+
+        // 정본이 Unity로 넘어간 뒤에도 "어느 시안에서 왔나"를 찾을 수 있게 채택 당시 근거를 남긴다(§5.2).
+        private static void WriteRecord(string folder, UnitAnimExportRequest req, UnitClipTimeline timeline)
+        {
+            var lines = new[]
+            {
+                "# 채택 내보내기 기록(설계 126 §5.2) - 재생 구성의 정본은 이 폴더의 .anim, 아래는 채택 당시 근거",
+                $"exported: {DateTime.Now:yyyy-MM-dd HH:mm}",
+                $"source: ArtSource/UnitAnim/{req.SourceFolder}",
+                $"timing: {Path.GetFileName(req.TimingFile)}",
+                $"hit: {(req.HitSourceFrame > 0 ? req.HitSourceFrame.ToString() : "-")}",
+                $"length: {timeline.Length:0.000}",
+            };
+            var path = $"{folder}/{ExportRecordName}";
+            File.WriteAllLines(path, lines);
+            AssetDatabase.ImportAsset(path);
+        }
+
+        // 클립마다 첫 프레임 몸 높이를 1유닛으로 맞추므로 몸 높이는 항상 같다 - 대신 머리 폭(유닛 환산)을 같은 캐릭터 대기 클립과 비교해
+        // 첫 프레임이 서 있는 자세가 아니어서 크기가 잘못 잡힌 경우를 드러낸다(§5.5).
+        private static string CheckScale(UnitAnimExportRequest req, float headWidthUnits)
+        {
+            if (req.Action == UnitAnimatorNames.Idle) return null;
+            var idleFirst = $"{ClipFolder(req.UnitKind, UnitAnimatorNames.Idle)}/f01.png";
+            if (!File.Exists(idleFirst)) return null;
+            var (_, idlePpu, idleHead) = MeasureFirstFrame(idleFirst);
+            var idleHeadUnits = idleHead / idlePpu;
+            var diff = Mathf.Abs(headWidthUnits / idleHeadUnits - 1f);
+            return diff > ScaleTolerance
+                ? $"머리 폭이 대기 클립과 {diff:P0} 다르다 - 첫 프레임이 서 있는 자세인지 확인(대기 {idleHeadUnits:0.000}, 이번 {headWidthUnits:0.000} 유닛)"
+                : null;
+        }
+
+        // 무기를 뺀 몸("머리 위~발")으로 크기·피벗을 맞춘다(설계 123 이후 규칙, 설계 126에서 옛 가져오기 메뉴로부터 옮김) - 전체 그림 영역으로 맞추면
+        // 칼끝이 발보다 아래로 내려온 클립(검사 대기)만 몸이 작게·위로 치우쳐 나와 대기↔이동 전환 때 크기가 바뀌어 보였다(기획 122 §7.1).
+        // 발 = 캐릭터 폭 가운데 35~75% 세로 띠의 최저점, 가로 피벗 = 머리(위 40%) 폭의 중심, 세로 피벗 = 몸 가운데.
+        private static (Vector2 pivot, float ppu, float headWidth) MeasureFirstFrame(string path)
+        {
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            try
+            {
+                tex.LoadImage(File.ReadAllBytes(path));
+                var px = tex.GetPixels32();
+                int w = tex.width, h = tex.height, minX = w, maxX = -1, minY = h, maxY = -1;
+                for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                {
+                    if (px[y * w + x].a < AlphaThreshold) continue;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+                if (maxX < 0) return (new Vector2(0.5f, 0.5f), h, w);
+
+                // GetPixels32는 아래쪽 행부터 - y가 작을수록 아래(발), maxY가 머리 위.
+                int bandL = minX + (maxX - minX) * 35 / 100, bandR = minX + (maxX - minX) * 75 / 100, feet = maxY;
+                for (var y = minY; y <= maxY && feet == maxY; y++)
+                for (var x = bandL; x <= bandR; x++)
+                    if (px[y * w + x].a >= AlphaThreshold) { feet = y; break; }
+
+                int headBottom = maxY - (maxY - feet) * 40 / 100, headL = w, headR = -1;
+                for (var y = headBottom; y <= maxY; y++)
+                for (var x = minX; x <= maxX; x++)
+                {
+                    if (px[y * w + x].a < AlphaThreshold) continue;
+                    if (x < headL) headL = x;
+                    if (x > headR) headR = x;
+                }
+
+                var bodyHeight = maxY - feet + 1;
+                var pivot = new Vector2((headL + headR + 1) * 0.5f / w, (feet + maxY + 1) * 0.5f / h);
+                return (pivot, bodyHeight, headR - headL + 1);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(tex);
+            }
+        }
+
+        private static void ApplySpriteSettings(string path, Vector2 pivot, float ppu)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.mipmapEnabled = false;
+            importer.alphaIsTransparency = true;
+            importer.filterMode = FilterMode.Bilinear;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.spritePixelsPerUnit = ppu;
+            var settings = new TextureImporterSettings();
+            importer.ReadTextureSettings(settings);
+            settings.spriteAlignment = (int)SpriteAlignment.Custom;
+            settings.spritePivot = pivot;
+            importer.SetTextureSettings(settings);
+            importer.SaveAndReimport();
+        }
+
+        private static void EnsureFolder(string folder)
+        {
+            if (AssetDatabase.IsValidFolder(folder)) return;
+            var parent = Path.GetDirectoryName(folder)?.Replace('\\', '/');
+            if (!string.IsNullOrEmpty(parent)) EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(folder));
+        }
+    }
+}
