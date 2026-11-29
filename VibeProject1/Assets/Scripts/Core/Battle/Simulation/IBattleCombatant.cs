@@ -15,6 +15,8 @@ namespace Game.Core
         // 캐릭터 Override Controller(설계 126 §5.4) - Icon과 같은 뷰 전용 힌트. 그림이 없는 유닛(Field 전체, 아직 그림 없는 직업·적)은 null이고,
         // 뷰는 null이면 기존 도형 표시를 쓴다. 판정 타이밍은 이 참조가 아니라 UnitAttackTiming 값으로 따로 받는다.
         RuntimeAnimatorController AnimatorController { get; }
+        // 기본 공격 클립의 그림 방향(설계 127 §5.1) - 뷰가 공격 방향 반전을 고를 때만 쓰는 힌트. 그림이 없으면 Front.
+        UnitArtFacing AttackArtFacing { get; }
         // 방진 형성 로직(Docs/기획/시스템/12번 §3.2)이 "이 적이 지금 보호대상을 타겟팅 중인지" 판정해야 해서
         // 추가 - IsFleeing과 같은 성격의 전투 행동 상태 노출(IDamageable이 아니라 여기 두는 이유: 오직
         // Tick/공격 능력이 있는 대상만 타겟 개념이 있다). 타겟이 없으면 null.

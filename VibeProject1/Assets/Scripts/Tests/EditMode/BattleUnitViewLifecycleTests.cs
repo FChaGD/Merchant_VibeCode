@@ -16,7 +16,7 @@ namespace Game.Core.Tests
         private sealed class FakeUnit : IBattleCombatant
         {
             public FakeUnit(bool isAlly, float maxHp) { IsAlly = isAlly; MaxHp = maxHp; CurrentHp = maxHp; }
-            public Vector2 Position => Vector2.zero;
+            public Vector2 Position { get; set; }
             public bool IsAlive { get; set; } = true;
             public float Defense => 0f;
             public float MaxHp { get; }
@@ -28,6 +28,7 @@ namespace Game.Core.Tests
             public bool IsFleeing => false;
             public Vector2 FleeVelocity => Vector2.zero;
             public RuntimeAnimatorController AnimatorController { get; set; }
+            public UnitArtFacing AttackArtFacing { get; set; }
             public IDamageable CurrentTarget => null;
             public string RoleGroup => null;
             public string Positioning => null;
@@ -45,7 +46,7 @@ namespace Game.Core.Tests
             public void Tick(float deltaTime, IReadOnlyList<IDamageable> targets, IReadOnlyList<IBattleCombatant> sameSideUnits) { }
             public void RaiseDied() { IsAlive = false; OnDied?.Invoke(); }
             public void RaiseDamaged() => OnDamaged?.Invoke(1f);
-            public void RaiseAttackStarted() => OnAttackStarted?.Invoke(null);
+            public void RaiseAttackStarted(IDamageable target = null) => OnAttackStarted?.Invoke(target);
             public void RaiseAttackCanceled() => OnAttackCanceled?.Invoke();
             public int AttackSubscribers => (OnAttackStarted?.GetInvocationList().Length ?? 0) + (OnAttackCanceled?.GetInvocationList().Length ?? 0);
             public int Subscribers => (OnDied?.GetInvocationList().Length ?? 0) + (OnDamaged?.GetInvocationList().Length ?? 0) + (OnFled?.GetInvocationList().Length ?? 0);
@@ -139,18 +140,21 @@ namespace Game.Core.Tests
             return clip;
         }
 
-        // 공용 컨트롤러와 같은 모양(상태 3개, 자리표시 클립) + 캐릭터 Override. attackSeconds 0이면 공격 슬롯을 비워 둔다(공격 그림 없음).
-        private AnimatorOverrideController MakeController(float attackSeconds)
+        // 공용 컨트롤러와 같은 모양(상태 5개, 자리표시 클립) + 캐릭터 Override. attackSeconds 0이면 공격 슬롯을 비워 둔다(공격 그림 없음).
+        // left/right = 방향별 전용 공격 클립 유무(설계 127).
+        private AnimatorOverrideController MakeController(float attackSeconds, bool left = false, bool right = false)
         {
             var baseController = new AnimatorController { name = "UnitBase" };
             created.Add(baseController);
             baseController.AddLayer("Base");
-            foreach (var state in new[] { UnitAnimatorNames.Idle, UnitAnimatorNames.Walk, UnitAnimatorNames.Attack })
+            foreach (var state in UnitAnimatorNames.States)
                 baseController.layers[0].stateMachine.AddState(state).motion = Clip(UnitAnimatorNames.PlaceholderClipName(state), 0f);
             var aoc = new AnimatorOverrideController(baseController);
             created.Add(aoc);
             aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.Idle)] = Clip("Idle", 0.5f);
             if (attackSeconds > 0f) aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.Attack)] = Clip("Attack", attackSeconds);
+            if (left) aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.AttackLeft)] = Clip("AttackLeft", attackSeconds);
+            if (right) aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.AttackRight)] = Clip("AttackRight", attackSeconds);
             return aoc;
         }
 
@@ -262,6 +266,86 @@ namespace Game.Core.Tests
             view.Bind(new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = controller }, null);
             Assert.AreEqual(UnitAnimState.Idle, AnimState, "공격 재생 중 반환돼도 다음 바인딩은 대기부터");
             Assert.AreEqual(1f, animator.speed, "다시 바인딩하면 재생 재개");
+        }
+    
+        // ===== 설계 127 §5.3 - 공격 방향 반전(선택 규칙 자체는 UnitAttackDirectionTests) =====
+
+        private (FakeUnit unit, SpriteRenderer art) BindArcherLike(UnitArtFacing facing, bool left = false, bool right = false)
+        {
+            var (art, _) = AttachArt();
+            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f, left, right), AttackArtFacing = facing, Position = Vector2.zero };
+            view.Bind(unit, null);
+            return (unit, art);
+        }
+
+        private static FakeUnit TargetAt(float x) => new(isAlly: false, maxHp: 100f) { Position = new Vector2(x, 1f) };
+
+        [Test]
+        public void Attack_LeftFacingBase_RightTarget_Flips()
+        {
+            var (unit, art) = BindArcherLike(UnitArtFacing.Left);
+            unit.RaiseAttackStarted(TargetAt(2f));
+            Assert.IsTrue(art.flipX, "왼쪽으로 쏘는 그림 + 오른쪽 대상 = 반전(궁수)");
+            Assert.AreEqual(UnitAttackSide.Right, view.LastAttackSide);
+            Assert.IsTrue(view.LastAttackFlipped);
+        }
+
+        [Test]
+        public void Attack_LeftFacingBase_LeftTarget_NoFlip()
+        {
+            var (unit, art) = BindArcherLike(UnitArtFacing.Left);
+            unit.RaiseAttackStarted(TargetAt(-2f));
+            Assert.IsFalse(art.flipX);
+            Assert.AreEqual(UnitAttackSide.Left, view.LastAttackSide);
+        }
+
+        [Test]
+        public void Attack_FrontFacingBase_NeverFlips()
+        {
+            var (unit, art) = BindArcherLike(UnitArtFacing.Front);
+            unit.RaiseAttackStarted(TargetAt(2f));
+            Assert.IsFalse(art.flipX, "검사·도적 현행 유지");
+            unit.RaiseAttackStarted(TargetAt(-2f));
+            Assert.IsFalse(art.flipX);
+        }
+
+        [Test]
+        public void Attack_OppositeDedicatedClip_Flips()
+        {
+            var (unit, art) = BindArcherLike(UnitArtFacing.Front, left: true);
+            unit.RaiseAttackStarted(TargetAt(2f));
+            Assert.IsTrue(art.flipX, "오른쪽 전용 없음 → 왼쪽 전용 반전");
+        }
+
+        [Test]
+        public void Attack_NullTarget_TreatedAsRight()
+        {
+            var (unit, art) = BindArcherLike(UnitArtFacing.Left);
+            unit.RaiseAttackStarted();
+            Assert.AreEqual(UnitAttackSide.Right, view.LastAttackSide);
+            Assert.IsTrue(art.flipX);
+        }
+
+        [Test]
+        public void AttackCanceled_ClearsFlip()
+        {
+            var (unit, art) = BindArcherLike(UnitArtFacing.Left);
+            unit.RaiseAttackStarted(TargetAt(2f));
+            unit.RaiseAttackCanceled();
+            Assert.IsFalse(art.flipX, "대기·이동은 반전하지 않는다");
+        }
+
+        [Test]
+        public void Unbind_ClearsFlip_AndRebindStartsUnflipped()
+        {
+            var (unit, art) = BindArcherLike(UnitArtFacing.Left);
+            unit.RaiseAttackStarted(TargetAt(2f));
+            view.Unbind();
+            Assert.IsFalse(art.flipX);
+            Assert.IsFalse(view.LastAttackFlipped);
+
+            view.Bind(new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f), AttackArtFacing = UnitArtFacing.Left }, null);
+            Assert.IsFalse(art.flipX);
         }
     }
 }

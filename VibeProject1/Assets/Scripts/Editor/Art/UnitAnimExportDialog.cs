@@ -11,13 +11,17 @@ namespace Game.Core.Editor.Art
     /// </summary>
     public sealed class UnitAnimExportDialog : EditorWindow
     {
-        private static readonly string[] Actions = { UnitAnimatorNames.Idle, UnitAnimatorNames.Walk, UnitAnimatorNames.Attack };
+        private static readonly string[] Actions = UnitAnimatorNames.States;
 
         private string sourceFolder;
         private string timingFile;
         private string unitKind = "";
         private int actionIndex;
         private int hitFrame;
+        // 기본 공격(Attack)의 그림 방향(설계 127) - 이미 있는 종류면 라이브러리 값으로 채운다.
+        private UnitArtFacing attackFacing;
+        // 그림 방향을 마지막으로 맞춘 종류 이름 - 목록 선택이든 직접 입력이든 이름이 바뀔 때 한 번만 라이브러리를 본다.
+        private string facingSyncedKind;
         private string[] knownKinds = System.Array.Empty<string>();
 
         public static void Open(string sourceFolder, string timingFile)
@@ -28,7 +32,7 @@ namespace Game.Core.Editor.Art
             dialog.timingFile = timingFile;
             var library = UnitAnimationExporter.LoadLibrary();
             dialog.knownKinds = library != null ? library.Entries.Where(e => e != null).Select(e => e.UnitKind).ToArray() : System.Array.Empty<string>();
-            dialog.minSize = dialog.maxSize = new Vector2(380, 190);
+            dialog.minSize = dialog.maxSize = new Vector2(380, 210);
             dialog.ShowUtility();
         }
 
@@ -47,14 +51,29 @@ namespace Game.Core.Editor.Art
                     if (picked >= 0) unitKind = knownKinds[picked];
                 }
             }
+            SyncFacingWithKind();
             EditorGUILayout.LabelField("모습", UnitAnimationExporter.View);
             actionIndex = EditorGUILayout.Popup("동작", actionIndex, Actions);
-            var isAttack = Actions[actionIndex] == UnitAnimatorNames.Attack;
+            var isAttack = UnitAnimatorNames.IsAttack(Actions[actionIndex]);
             using (new EditorGUI.DisabledScope(!isAttack))
                 hitFrame = EditorGUILayout.IntField("타격 프레임(원본 번호)", isAttack ? hitFrame : 0);
+            using (new EditorGUI.DisabledScope(Actions[actionIndex] != UnitAnimatorNames.Attack))
+                attackFacing = (UnitArtFacing)EditorGUILayout.EnumPopup("기본 공격 그림 방향", attackFacing);
 
             EditorGUILayout.Space();
             if (GUILayout.Button("내보내기")) Export();
+        }
+
+        // 검진(2026-11-29) 권장 1 - 목록에서 고를 때만 채우면 이름을 직접 입력한 재내보내기가 기존 그림 방향(궁수 = 왼쪽)을
+        // 기본값(정면)으로 조용히 덮어써 반전이 사라졌다. 기존 종류와 이름이 같아지면 입력 방식과 관계없이 저장된 값을 채운다.
+        private void SyncFacingWithKind()
+        {
+            var kind = unitKind.Trim();
+            if (kind == facingSyncedKind) return;
+            facingSyncedKind = kind;
+            var library = UnitAnimationExporter.LoadLibrary();
+            var entry = library != null ? library.FindEntry(kind) : null;
+            if (entry != null) attackFacing = entry.AttackFacing;
         }
 
         private void Export()
@@ -69,7 +88,8 @@ namespace Game.Core.Editor.Art
             var result = UnitAnimationExporter.Export(new UnitAnimExportRequest
             {
                 UnitKind = kind, Action = action, SourceFolder = sourceFolder, TimingFile = timingFile,
-                HitSourceFrame = action == UnitAnimatorNames.Attack ? hitFrame : 0,
+                HitSourceFrame = UnitAnimatorNames.IsAttack(action) ? hitFrame : 0,
+                AttackFacing = attackFacing,
             });
             if (!result.Ok)
             {

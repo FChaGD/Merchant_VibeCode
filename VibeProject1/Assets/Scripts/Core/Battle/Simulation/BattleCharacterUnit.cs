@@ -62,6 +62,7 @@ namespace Game.Core
         // 타입 구분용 도형(약탈자/괴수/적대자)이 채워져 들어온다(LiveBattleSimulationRule 참고).
         public Sprite Icon => icon;
         public RuntimeAnimatorController AnimatorController => animatorController;
+        public UnitArtFacing AttackArtFacing { get; }
         public event Action OnDied;
         public event Action OnFled;
         public event Action<float> OnDamaged;
@@ -135,7 +136,7 @@ namespace Game.Core
             PartyMorale partyMorale, MoraleWaveCoordinator waveCoordinator, IUnitSpatialQuery spatialQuery, float fleeTravelDistance,
             UnitTacticsBehaviors tacticsBehaviors = null, Sprite icon = null, float? startingHp = null,
             IObstacleNavigator obstacleNavigator = null, RuntimeAnimatorController animatorController = null,
-            UnitAttackTiming attackTiming = default)
+            UnitAttackTiming attackTiming = default, UnitArtFacing attackArtFacing = UnitArtFacing.Front)
         {
             Position = startPosition;
             IsAlly = isAlly;
@@ -148,6 +149,7 @@ namespace Game.Core
             this.tacticsBehaviors = tacticsBehaviors;
             this.icon = icon;
             this.animatorController = animatorController;
+            AttackArtFacing = attackArtFacing;
             // 그림(animatorController)은 화면 힌트로만 들고, 판정 타이밍은 값으로 따로 받는다(검진 #1).
             attackHitDelay = attackTiming.HitDelay;
             attackDuration = attackTiming.Duration;

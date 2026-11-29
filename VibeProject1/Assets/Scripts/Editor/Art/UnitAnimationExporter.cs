@@ -17,8 +17,10 @@ namespace Game.Core.Editor.Art
         public string SourceFolder;
         // 카툰 타이밍 파일 전체 경로.
         public string TimingFile;
-        // 타격 원본 프레임 번호(1부터), Attack만. 0 = 없음.
+        // 타격 원본 프레임 번호(1부터), 공격 계열만. 0 = 없음.
         public int HitSourceFrame;
+        // 기본 공격 클립(Attack)의 그림 방향(설계 127) - Attack 내보내기 때만 라이브러리에 저장, 다른 동작은 기존 값 유지.
+        public UnitArtFacing AttackFacing;
     }
 
     public sealed class UnitAnimExportResult
@@ -47,8 +49,6 @@ namespace Game.Core.Editor.Art
         // 같은 캐릭터 대기 클립과 머리 폭(유닛 환산)이 이만큼 넘게 다르면 첫 프레임이 서 있는 자세가 아니라고 보고 경고한다(§5.5).
         private const float ScaleTolerance = 0.05f;
 
-        private static readonly string[] States = { UnitAnimatorNames.Idle, UnitAnimatorNames.Walk, UnitAnimatorNames.Attack };
-
         public static string ClipFolder(string unitKind, string action) => $"{OutputRoot}/{unitKind}/{View}/{action}";
         public static string ClipAssetPath(string unitKind, string action) => $"{ClipFolder(unitKind, action)}/{unitKind}_{View}_{action}.anim";
         private static string OverridePath(string unitKind) => $"{OutputRoot}/{unitKind}/{unitKind}_{View}.overrideController";
@@ -66,11 +66,11 @@ namespace Game.Core.Editor.Art
             var sprites = CopyFrames(sourceFrames, folder, out var headWidthUnits);
 
             var clipPath = ClipAssetPath(req.UnitKind, req.Action);
-            var clip = BuildClip(clipPath, sprites, timeline, req.Action != UnitAnimatorNames.Attack);
+            var clip = BuildClip(clipPath, sprites, timeline, !UnitAnimatorNames.IsAttack(req.Action));
             var aoc = GetOrCreateOverride(req.UnitKind, baseController);
             aoc[UnitAnimatorNames.PlaceholderClipName(req.Action)] = clip;
             EditorUtility.SetDirty(aoc);
-            RegisterInLibrary(req.UnitKind, aoc);
+            RegisterInLibrary(req, aoc);
             WriteRecord(folder, req, timeline);
             AssetDatabase.SaveAssets();
 
@@ -83,8 +83,8 @@ namespace Game.Core.Editor.Art
             timeline = null;
             if (string.IsNullOrWhiteSpace(req.UnitKind) || req.UnitKind.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || req.UnitKind.Contains(' '))
                 return "유닛 종류 이름이 비었거나 파일 이름에 쓸 수 없는 문자가 있다";
-            if (!States.Contains(req.Action)) return "동작은 Idle·Walk·Attack 중 하나";
-            if (req.Action == UnitAnimatorNames.Attack && req.HitSourceFrame <= 0) return "공격은 타격 프레임이 필요하다";
+            if (!UnitAnimatorNames.States.Contains(req.Action)) return "동작은 " + string.Join("·", UnitAnimatorNames.States) + " 중 하나";
+            if (UnitAnimatorNames.IsAttack(req.Action) && req.HitSourceFrame <= 0) return "공격은 타격 프레임이 필요하다";
 
             var framesDir = Path.Combine(UnitAnimTimingFile.RootPath, req.SourceFolder, "frames_png");
             sourceFrames = Directory.Exists(framesDir) ? Directory.GetFiles(framesDir, "*.png").OrderBy(f => f).ToArray() : Array.Empty<string>();
@@ -99,11 +99,33 @@ namespace Game.Core.Editor.Art
 
             try
             {
-                timeline = UnitClipTimeline.Build(seq, req.Action == UnitAnimatorNames.Attack ? req.HitSourceFrame : 0, FrameRate);
+                timeline = UnitClipTimeline.Build(seq, UnitAnimatorNames.IsAttack(req.Action) ? req.HitSourceFrame : 0, FrameRate);
             }
             catch (ArgumentException e)
             {
                 return e.Message;
+            }
+            return ValidateAttackTiming(req, timeline);
+        }
+
+        // 설계 127 §5.4 - 시뮬레이션은 유닛당 타격 값 하나(기본 클립)만 받으므로 방향별 클립은 기본과 타이밍이 같아야 한다.
+        // 전용 클립은 기본 클립이 먼저 있어야 하고, 기본을 다시 내보낼 때도 이미 있는 전용 클립과 맞아야 한다.
+        private static string ValidateAttackTiming(UnitAnimExportRequest req, UnitClipTimeline timeline)
+        {
+            if (!UnitAnimatorNames.IsAttack(req.Action)) return null;
+            var aoc = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(OverridePath(req.UnitKind));
+            var timing = new UnitAttackTiming(timeline.HitTime, timeline.Length);
+            if (req.Action != UnitAnimatorNames.Attack)
+            {
+                if (!UnitAttackTimingReader.HasClip(aoc, UnitAnimatorNames.Attack))
+                    return $"{req.UnitKind}에 기본 공격(Attack) 클립이 없다 - 기본 공격을 먼저 내보내라";
+                return UnitAttackTimingReader.Describe(req.Action, UnitAttackTimingReader.Read(aoc), timing);
+            }
+            foreach (var side in new[] { UnitAnimatorNames.AttackLeft, UnitAnimatorNames.AttackRight })
+            {
+                if (!UnitAttackTimingReader.HasClip(aoc, side)) continue;
+                var mismatch = UnitAttackTimingReader.Describe(side, timing, UnitAttackTimingReader.Read(aoc, side));
+                if (mismatch != null) return "기본 공격을 이 타이밍으로 바꾸면 " + mismatch;
             }
             return null;
         }
@@ -114,7 +136,7 @@ namespace Game.Core.Editor.Art
             EnsureFolder(OutputRoot);
             var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(BaseControllerPath) ?? AnimatorController.CreateAnimatorControllerAtPath(BaseControllerPath);
             var machine = controller.layers[0].stateMachine;
-            foreach (var state in States)
+            foreach (var state in UnitAnimatorNames.States)
             {
                 var placeholderPath = $"{OutputRoot}/{UnitAnimatorNames.PlaceholderClipName(state)}.anim";
                 var placeholder = AssetDatabase.LoadAssetAtPath<AnimationClip>(placeholderPath);
@@ -188,7 +210,7 @@ namespace Game.Core.Editor.Art
             return aoc;
         }
 
-        private static void RegisterInLibrary(string unitKind, AnimatorOverrideController aoc)
+        private static void RegisterInLibrary(UnitAnimExportRequest req, AnimatorOverrideController aoc)
         {
             var library = LoadLibrary();
             if (library == null)
@@ -196,8 +218,10 @@ namespace Game.Core.Editor.Art
                 library = ScriptableObject.CreateInstance<UnitAnimatorLibrary>();
                 AssetDatabase.CreateAsset(library, LibraryPath);
             }
+            var unitKind = req.UnitKind;
+            var facing = req.Action == UnitAnimatorNames.Attack ? req.AttackFacing : library.FindEntry(unitKind)?.AttackFacing ?? UnitArtFacing.Front;
             var entries = library.Entries.Where(e => e != null && e.UnitKind != unitKind).ToList();
-            entries.Add(new UnitAnimatorLibrary.Entry(unitKind, aoc));
+            entries.Add(new UnitAnimatorLibrary.Entry(unitKind, aoc, facing));
             library.SetEntries(entries.OrderBy(e => e.UnitKind, StringComparer.Ordinal).ToList());
             EditorUtility.SetDirty(library);
         }
@@ -212,6 +236,7 @@ namespace Game.Core.Editor.Art
                 $"source: ArtSource/UnitAnim/{req.SourceFolder}",
                 $"timing: {Path.GetFileName(req.TimingFile)}",
                 $"hit: {(req.HitSourceFrame > 0 ? req.HitSourceFrame.ToString() : "-")}",
+                $"facing: {(req.Action == UnitAnimatorNames.Attack ? req.AttackFacing.ToString() : "-")}",
                 $"length: {timeline.Length:0.000}",
             };
             var path = $"{folder}/{ExportRecordName}";

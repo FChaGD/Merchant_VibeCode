@@ -9,7 +9,7 @@ namespace Game.Core
         private readonly IDamageFormula damageFormula;
         private readonly IUnitSpatialQuery spatialQuery;
         // 직업별 캐릭터 애니메이션(설계 123 §5.3, 126 Animator 전환) - 시험 적용이라 배틀 테스트 씬에서만 넘긴다. null이면 전부 기존 도형 표시.
-        private readonly UnitAnimatorLibrary animationLibrary;
+        private readonly BattleTestUnitArtSource art;
 
         public bool IsAlly => true;
         public BattleTestRoster Roster { get; } = new();
@@ -22,7 +22,7 @@ namespace Game.Core
             this.statProvider = statProvider;
             this.damageFormula = damageFormula;
             this.spatialQuery = spatialQuery;
-            this.animationLibrary = animationLibrary;
+            art = new BattleTestUnitArtSource(animationLibrary);
         }
 
         public void BeginBattle(float fieldRadius)
@@ -36,21 +36,23 @@ namespace Game.Core
         public BattleCharacterUnit CreatePreviewUnit(BattleTestRoster.Entry entry)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
+            var (controller, attackFacing) = FindArt(entry.Kind);
             return new BattleCharacterUnit(entry.Position, isAlly: true, stats, damageFormula, new PartyMorale(), new MoraleWaveCoordinator(0f), spatialQuery, 0f,
-                animatorController: FindAnimatorController(entry.Kind));
+                animatorController: controller, attackArtFacing: attackFacing);
         }
 
         public BattleCharacterUnit CreateBattleUnit(BattleTestRoster.Entry entry, BattleTestBattleContext context)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
-            var controller = FindAnimatorController(entry.Kind);
+            var (controller, attackFacing) = FindArt(entry.Kind);
             var tacticsBehaviors = BuildTacticsBehaviors(entry, context);
             return new BattleCharacterUnit(entry.Position, isAlly: true, stats, damageFormula, Morale, WaveCoordinator, spatialQuery, context.FleeTravelDistance, tacticsBehaviors,
-                animatorController: controller, attackTiming: UnitAttackTimingReader.Read(controller));
+                animatorController: controller, attackTiming: art.ReadTiming(UnitKindKey(entry.Kind), controller), attackArtFacing: attackFacing);
         }
 
-        private AnimatorOverrideController FindAnimatorController(BattleTestUnitKind kind) =>
-            animationLibrary != null ? animationLibrary.Find(kind.ToMercenaryClass()) : null;
+        private (AnimatorOverrideController controller, UnitArtFacing attackFacing) FindArt(BattleTestUnitKind kind) => art.Find(UnitKindKey(kind));
+
+        private static string UnitKindKey(BattleTestUnitKind kind) => kind.ToMercenaryClass();
 
         // 배치 슬롯 좌표 대신 드롭 좌표를 그대로 HomePosition으로 쓴다 - 자유 배치라 "슬롯"이라는
         // 개념이 없을 뿐, 방향성 지시가 참조하는 의미(그 유닛이 원래 있어야 할 자리)는 동일하다.

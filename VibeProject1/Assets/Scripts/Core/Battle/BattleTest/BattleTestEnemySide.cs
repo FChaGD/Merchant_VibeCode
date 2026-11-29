@@ -11,7 +11,7 @@ namespace Game.Core
         private readonly TableEnemyTypeCompositionProvider enemyProvider;
         private readonly IDamageFormula damageFormula;
         private readonly IUnitSpatialQuery spatialQuery;
-        private readonly UnitAnimatorLibrary animationLibrary;
+        private readonly BattleTestUnitArtSource art;
 
         public bool IsAlly => false;
         public BattleTestRoster Roster { get; } = new();
@@ -21,7 +21,7 @@ namespace Game.Core
         public BattleTestEnemySide(TableEnemyTypeCompositionProvider enemyProvider, IDamageFormula damageFormula, IUnitSpatialQuery spatialQuery,
             UnitAnimatorLibrary animationLibrary = null)
         {
-            this.animationLibrary = animationLibrary;
+            art = new BattleTestUnitArtSource(animationLibrary);
             this.enemyProvider = enemyProvider;
             this.damageFormula = damageFormula;
             this.spatialQuery = spatialQuery;
@@ -38,18 +38,21 @@ namespace Game.Core
         public BattleCharacterUnit CreatePreviewUnit(BattleTestRoster.Entry entry)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
+            var (controller, attackFacing) = FindArt(entry.Kind);
             return new BattleCharacterUnit(entry.Position, isAlly: false, stats, damageFormula, new PartyMorale(), new MoraleWaveCoordinator(0f), spatialQuery, 0f, icon: BattlePlaceholderSprite.ForEnemyType(entry.Kind.ToEnemyType()),
-                animatorController: FindAnimatorController(entry.Kind));
+                animatorController: controller, attackArtFacing: attackFacing);
         }
 
         public BattleCharacterUnit CreateBattleUnit(BattleTestRoster.Entry entry, BattleTestBattleContext context)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
-            var controller = FindAnimatorController(entry.Kind);
+            var (controller, attackFacing) = FindArt(entry.Kind);
             return new BattleCharacterUnit(entry.Position, isAlly: false, stats, damageFormula, Morale, WaveCoordinator, spatialQuery, context.FleeTravelDistance, icon: BattlePlaceholderSprite.ForEnemyType(entry.Kind.ToEnemyType()),
-                animatorController: controller, attackTiming: UnitAttackTimingReader.Read(controller));
+                animatorController: controller, attackTiming: art.ReadTiming(UnitKindKey(entry.Kind), controller), attackArtFacing: attackFacing);
         }
 
-        private AnimatorOverrideController FindAnimatorController(BattleTestUnitKind kind) => animationLibrary != null ? animationLibrary.Find(kind.ToEnemyType()) : null;
+        private (AnimatorOverrideController controller, UnitArtFacing attackFacing) FindArt(BattleTestUnitKind kind) => art.Find(UnitKindKey(kind));
+
+        private static string UnitKindKey(BattleTestUnitKind kind) => kind.ToEnemyType();
     }
 }

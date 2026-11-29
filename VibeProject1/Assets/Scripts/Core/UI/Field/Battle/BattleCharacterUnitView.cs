@@ -63,6 +63,10 @@ namespace Game.Core
         // 바인딩 때 한 번 읽어 둔 공격 클립 길이(검진 #7과 같은 이유 - 공격마다 클립을 찾지 않는다). 0이면 공격 그림 생략.
         private float attackClipSeconds;
         private readonly UnitAnimationStateTracker animState = new();
+        // 공격 방향(설계 127 §5.3) - 바인딩 때 한 번 확인해 둔 방향별 전용 공격 클립 유무와 기본 클립 그림 방향. 공격마다 Override를 훑지 않는다.
+        private bool hasLeftAttack;
+        private bool hasRightAttack;
+        private UnitArtFacing attackFacing;
         private readonly MovementStateTracker movement = new();
         private MaterialPropertyBlock flashBlock;
         // 이 유닛이 원거리 공격을 할 때마다 재사용하는 투사체 - 매 발사마다 Destroy+Instantiate하지
@@ -70,6 +74,10 @@ namespace Game.Core
         // 물려받는다. 뷰가 풀에서 재사용되므로 투사체도 뷰마다 하나로 유지되고 쌓이지 않는다(FO-5).
         private SpriteRenderer projectileRenderer;
         private Action<BattleCharacterUnitView> onFinished;
+
+        // 마지막 공격의 대상 방향과 그림 반전 여부 - 투사체(설계 128)가 발사 위치를 활 쪽에 맞출 때 읽는다.
+        public UnitAttackSide LastAttackSide { get; private set; } = UnitAttackSide.Right;
+        public bool LastAttackFlipped { get; private set; }
 
         private void Awake()
         {
@@ -121,6 +129,9 @@ namespace Game.Core
             FreezeArt();
             usesArt = false;
             attackClipSeconds = 0f;
+            SetArtFlip(false);
+            LastAttackSide = UnitAttackSide.Right;
+            LastAttackFlipped = false;
             SetFlash(0f);
             if (artRenderer != null) artRenderer.enabled = false;
             gaugeView?.ResetVerticalOffset();
@@ -168,6 +179,9 @@ namespace Game.Core
             SetFlash(0f);
             movement.Reset(unit.Position);
             animState.Reset();
+            hasLeftAttack = UnitAttackTimingReader.HasClip(controller, UnitAnimatorNames.AttackLeft);
+            hasRightAttack = UnitAttackTimingReader.HasClip(controller, UnitAnimatorNames.AttackRight);
+            attackFacing = unit.AttackArtFacing;
             artAnimator.runtimeAnimatorController = controller;
             artAnimator.speed = 1f;
             PlayState(UnitAnimState.Idle);
@@ -182,10 +196,17 @@ namespace Game.Core
         }
 
         // 피해는 타격 프레임 시점(OnAttacked)에 따로 온다 - 여기서는 그림만 재생한다. 공격 클립이 없는 세트·그림 없는 유닛은 무시.
+        // 방향은 공격 시작 때 한 번 정하고 그 공격이 끝날 때까지 유지한다(설계 127 §3) - 재생 중 대상이 넘어가도 그림이 뒤집히지 않게.
         private void HandleAttackStarted(IDamageable target)
         {
             if (attackClipSeconds <= 0f) return;
-            if (animState.StartAttack(attackClipSeconds)) PlayState(animState.Current);
+            if (!animState.StartAttack(attackClipSeconds)) return;
+            // 대상 없음(시험 가짜 유닛 등)은 오른쪽으로 본다 - 판정 규칙의 x 같음과 같은 쪽.
+            LastAttackSide = target != null ? UnitAttackDirection.SideOf(unit.Position, target.Position) : UnitAttackSide.Right;
+            var (clip, flip) = UnitAttackDirection.Choose(LastAttackSide, attackFacing, hasLeftAttack, hasRightAttack);
+            LastAttackFlipped = flip;
+            SetArtFlip(flip);
+            artAnimator.Play(UnitAnimatorNames.HashOf(clip), 0, 0f);
         }
 
         // 공격 중 도주로 예비 동작이 취소되면(설계 125 §5.2) 공격 그림을 끊고 이동/대기 그림으로 바꾼다.
@@ -194,16 +215,17 @@ namespace Game.Core
             if (usesArt && animState.CancelAttack()) PlayState(animState.Current);
         }
 
-        // 같은 상태여도 처음부터 - 공격을 연달아 시작하거나 이동↔대기 전환 때 동작 시작 포즈부터 보이게 하기 위함(설계 123 §5.4와 같은 규칙).
+        // 대기·이동 재생 - 같은 상태여도 처음부터(이동↔대기 전환 때 동작 시작 포즈부터, 설계 123 §5.4와 같은 규칙).
+        // 공격은 방향 선택이 필요해 HandleAttackStarted가 직접 재생한다. 대기·이동은 반전하지 않으므로 공격 끝·취소 뒤 여기서 반전을 푼다(설계 127 §3).
         private void PlayState(UnitAnimState state)
         {
-            var hash = state switch
-            {
-                UnitAnimState.Walk => UnitAnimatorNames.WalkHash,
-                UnitAnimState.Attack => UnitAnimatorNames.AttackHash,
-                _ => UnitAnimatorNames.IdleHash,
-            };
-            artAnimator.Play(hash, 0, 0f);
+            SetArtFlip(false);
+            artAnimator.Play(state == UnitAnimState.Walk ? UnitAnimatorNames.WalkHash : UnitAnimatorNames.IdleHash, 0, 0f);
+        }
+
+        private void SetArtFlip(bool flip)
+        {
+            if (artRenderer != null) artRenderer.flipX = flip;
         }
 
         // 사망·도주 이탈·반환 때 현재 프레임에서 멈춘다(설계 124 - 사망은 현재 프레임 정지). Update가 IsAlive로 멈춰도 Animator는

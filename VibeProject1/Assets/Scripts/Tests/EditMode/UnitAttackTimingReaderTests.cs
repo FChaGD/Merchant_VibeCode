@@ -39,13 +39,13 @@ namespace Game.Core.Tests
 
         private static AnimationEvent Event(string function, float time) => new() { functionName = function, time = time };
 
-        // 공용 컨트롤러와 같은 모양 - 상태 3개, 각 상태 Motion은 자리표시 클립(이름 UnitBase_<상태>).
-        private AnimatorController BaseController()
+        // 공용 컨트롤러와 같은 모양 - 상태 5개(설계 127), 각 상태 Motion은 자리표시 클립(이름 UnitBase_<상태>).
+        private AnimatorController BaseController(string[] states = null)
         {
             var controller = new AnimatorController { name = "UnitBase" };
             created.Add(controller);
             controller.AddLayer("Base");
-            foreach (var state in new[] { UnitAnimatorNames.Idle, UnitAnimatorNames.Walk, UnitAnimatorNames.Attack })
+            foreach (var state in states ?? UnitAnimatorNames.States)
                 controller.layers[0].stateMachine.AddState(state).motion = Clip(UnitAnimatorNames.PlaceholderClipName(state), 0f);
             return controller;
         }
@@ -88,6 +88,50 @@ namespace Game.Core.Tests
             var timing = UnitAttackTimingReader.Read(Override(null));
             Assert.AreEqual(0f, timing.HitDelay);
             Assert.AreEqual(0f, timing.Duration, "자리표시 클립은 그림 없는 유닛과 같다");
+        }
+
+        // ===== 설계 127 §5.4 - 방향별 전용 슬롯과 타이밍 일치 =====
+
+        [Test]
+        public void HasClip_OnlyOverriddenSlots()
+        {
+            var aoc = Override(Clip("Attack", 1f, Event("Hit", 0.5f)));
+            aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.AttackLeft)] = Clip("AttackLeft", 1f, Event("Hit", 0.5f));
+            Assert.IsTrue(UnitAttackTimingReader.HasClip(aoc, UnitAnimatorNames.Attack));
+            Assert.IsTrue(UnitAttackTimingReader.HasClip(aoc, UnitAnimatorNames.AttackLeft));
+            Assert.IsFalse(UnitAttackTimingReader.HasClip(aoc, UnitAnimatorNames.AttackRight), "자리표시 그대로 = 없음");
+        }
+
+        [Test]
+        public void HasClip_StateMissingFromBase_False()
+        {
+            var aoc = new AnimatorOverrideController(BaseController(new[] { UnitAnimatorNames.Idle, UnitAnimatorNames.Attack }));
+            created.Add(aoc);
+            Assert.IsFalse(UnitAttackTimingReader.HasClip(aoc, UnitAnimatorNames.AttackRight), "설계 126 시절 3상태 컨트롤러도 오류 없이 없음");
+        }
+
+        [Test]
+        public void FindMismatch_SameTiming_Null()
+        {
+            var aoc = Override(Clip("Attack", 1.164f, Event("Hit", 0.5f)));
+            aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.AttackRight)] = Clip("AttackRight", 1.164f, Event("Hit", 0.5f));
+            Assert.IsNull(UnitAttackTimingReader.FindMismatch(aoc));
+        }
+
+        [Test]
+        public void FindMismatch_DifferentHit_Describes()
+        {
+            var aoc = Override(Clip("Attack", 1.164f, Event("Hit", 0.5f)));
+            aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.AttackRight)] = Clip("AttackRight", 1.164f, Event("Hit", 0.6f));
+            StringAssert.Contains(UnitAnimatorNames.AttackRight, UnitAttackTimingReader.FindMismatch(aoc));
+        }
+
+        [Test]
+        public void Read_UsesBaseClipOnly()
+        {
+            var aoc = Override(Clip("Attack", 1f, Event("Hit", 0.3f)));
+            aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.AttackLeft)] = Clip("AttackLeft", 2f, Event("Hit", 0.9f));
+            Assert.AreEqual(0.3f, UnitAttackTimingReader.Read(aoc).HitDelay, 1e-4f, "시뮬레이션 값은 기본 공격 클립");
         }
 
         [Test]

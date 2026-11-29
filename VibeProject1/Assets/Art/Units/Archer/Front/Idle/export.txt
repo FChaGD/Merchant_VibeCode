@@ -1,0 +1,7 @@
+# 채택 내보내기 기록(설계 126 §5.2) - 재생 구성의 정본은 이 폴더의 .anim, 아래는 채택 당시 근거
+exported: 2026-11-29 21:36
+source: ArtSource/UnitAnim/2026-11-29/archer_idle_hydra
+timing: cartoon_timing_확정.txt
+hit: -
+facing: -
+length: 2.375

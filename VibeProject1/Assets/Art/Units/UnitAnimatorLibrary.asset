@@ -13,7 +13,12 @@ MonoBehaviour:
   m_Name: UnitAnimatorLibrary
   m_EditorClassIdentifier: Game.Core::Game.Core.UnitAnimatorLibrary
   entries:
+  - unitKind: Archer
+    front: {fileID: 22100000, guid: 69b490dcc30a232459c39b5ea6bf3b39, type: 2}
+    attackFacing: 1
   - unitKind: Marauder
     front: {fileID: 22100000, guid: 610e1457171dfc34aa78c22a1d44590c, type: 2}
+    attackFacing: 0
   - unitKind: Warrior
     front: {fileID: 22100000, guid: ad94eae3c9e94a9449229bbbc25247ec, type: 2}
+    attackFacing: 0
