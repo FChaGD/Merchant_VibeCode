@@ -38,6 +38,9 @@ namespace Game.Core.Editor
             UIArtSkin.ApplyIcon(FindImage(sceneUIRoot, HubUIElementIds.CurrencyWagonIcon), UIArtAssets.WagonIcon);
             UIArtSkin.ApplyIcon(FindImage(sceneUIRoot, HubUIElementIds.CurrencyUnitIcon), UIArtAssets.MercenaryFacilityIcon);
             UIArtSkin.ApplyIcon(FindImage(sceneUIRoot, HubUIElementIds.CurrencyReputationIcon), UIArtAssets.ReputationIcon);
+
+            // 시설 화면·상행 준비·골드 환전·인벤토리 팝업(기획 131).
+            TownScreenArtSkin.Apply(sceneUIRoot);
         }
 
         private static IEnumerable<string> PanelIds()

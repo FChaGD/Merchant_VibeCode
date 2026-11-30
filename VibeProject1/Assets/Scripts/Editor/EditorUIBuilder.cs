@@ -36,6 +36,21 @@ namespace Game.Core.Editor
         }
 
         /// <summary>
+        /// 게이지 안 채움 영역(FillArea) get-or-create - 게이지 전체를 채운다(여백은 아트 적용이 준다, 설계 132 §2). 채움이 가로 앵커 끝으로 진행률을
+        /// 나타내는 게이지는 채움에 여백을 직접 주면 진행 초반에 폭이 음수가 되므로 영역을 한 겹 둔다. 옛 구조(게이지 바로 아래 Fill)는 영역 안으로 옮긴다.
+        /// </summary>
+        public static RectTransform EnsureGaugeFillArea(Transform gauge)
+        {
+            var area = (RectTransform)GetOrCreateUIObject(gauge, "FillArea").transform;
+            area.anchorMin = Vector2.zero;
+            area.anchorMax = Vector2.one;
+            area.pivot = new Vector2(0.5f, 0.5f);
+            var oldFill = gauge.Find("Fill");
+            if (oldFill != null) Undo.SetTransformParent(oldFill, area, "Move gauge fill into FillArea");
+            return area;
+        }
+
+        /// <summary>
         /// UI가 아닌 월드 오브젝트(전장 라인렌더러/마커 등) 버전의 get-or-create. 이름이 같은 자식이
         /// 이미 여럿 있으면(과거 `new GameObject(...)`를 그대로 호출하던 코드가 재실행마다 중복
         /// 생성해 실제로 발생했던 문제 - BattleTestExtentGizmoView의 "ExtentBox"가 재실행 8회 만에

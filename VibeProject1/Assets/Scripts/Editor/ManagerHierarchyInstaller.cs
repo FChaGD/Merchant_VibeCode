@@ -579,13 +579,19 @@ namespace Game.Core.Editor
 
             var gauge = EditorUIBuilder.GetOrCreateUIObject(bar.transform, "Gauge");
             EditorUIBuilder.SetAnchors(gauge.GetComponent<RectTransform>(), new Vector2(0f, 0.4f), new Vector2(1f, 0.58f));
-            EditorUIBuilder.EnsureImage(gauge, new Color(0.25f, 0.25f, 0.25f, 1f)).raycastTarget = false;
-            var fill = EditorUIBuilder.GetOrCreateUIObject(gauge.transform, "Fill");
+            var gaugeImage = EditorUIBuilder.EnsureImage(gauge, new Color(0.25f, 0.25f, 0.25f, 1f));
+            gaugeImage.raycastTarget = false;
+            // 채움은 채움 영역 안에 둔다 - 게이지 아트의 안쪽 여백(설계 132 §2).
+            var fillArea = EditorUIBuilder.EnsureGaugeFillArea(gauge.transform);
+            var fill = EditorUIBuilder.GetOrCreateUIObject(fillArea, "Fill");
             var fillRect = fill.GetComponent<RectTransform>();
             EditorUIBuilder.SetAnchors(fillRect, Vector2.zero, new Vector2(0f, 1f));
             fillRect.offsetMin = Vector2.zero;
             fillRect.offsetMax = Vector2.zero;
-            EditorUIBuilder.EnsureImage(fill, new Color(0.9f, 0.8f, 0.45f, 1f)).raycastTarget = false;
+            var fillImage = EditorUIBuilder.EnsureImage(fill, new Color(0.9f, 0.8f, 0.45f, 1f));
+            fillImage.raycastTarget = false;
+            // 게이지 아트(기획 131) - 단색을 덮어쓴다.
+            UIArtSkin.ApplyAnchoredGauge(gaugeImage, fillArea, fillImage);
 
             var step = EditorUIBuilder.GetOrCreateUIObject(bar.transform, "Step");
             EditorUIBuilder.SetAnchors(step.GetComponent<RectTransform>(), Vector2.zero, new Vector2(0.8f, 0.34f));

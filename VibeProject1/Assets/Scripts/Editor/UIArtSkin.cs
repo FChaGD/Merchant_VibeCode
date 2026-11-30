@@ -50,13 +50,17 @@ namespace Game.Core.Editor
         /// root 아래 글자 버튼 전체에 버튼 프레임을 입힌다(비활성 템플릿 포함). 제외: 배경 Image가 없거나 거의 투명한 버튼(클릭 영역),
         /// 아이콘 스프라이트를 쓰는 버튼, 글자가 없는 버튼. 재실행 시 이미 프레임이 입혀진 버튼도 다시 대상이 된다(결과 동일).
         /// </summary>
-        public static int ApplyButtonFramesUnder(Transform root)
+        public static int ApplyButtonFramesUnder(Transform root) => ApplyButtonFramesUnder(root, null);
+
+        /// <param name="skip">참이면 건너뛸 버튼(디버그 버튼 등, 기획 131 §2).</param>
+        public static int ApplyButtonFramesUnder(Transform root, System.Func<Button, bool> skip)
         {
             if (root == null) return 0;
             var count = 0;
             var frame = UIArtAssets.LoadFrame(UIArtAssets.ButtonFrame);
             foreach (var button in root.GetComponentsInChildren<Button>(true))
             {
+                if (skip != null && skip(button)) continue;
                 var image = button.GetComponent<Image>();
                 if (image == null || image.color.a < 0.1f) continue;
                 if (image.sprite != null && image.sprite != frame && image.sprite.name != SolidSpriteName && image.sprite.name != BuiltinButtonSpriteName) continue;
@@ -91,6 +95,42 @@ namespace Game.Core.Editor
                 var owner = text.transform.parent != null ? text.transform.parent.GetComponentInParent<Image>(true) : null;
                 if (owner == panel) text.color = color;
             }
+        }
+
+        // 칸 테두리(기획 131 §3 - 인벤토리 칸에 정비창 배치 칸 그림 재사용). 칸 색(빈 칸·아이템 모양 강조)은 런타임이 Image.color로 곱하므로 색은 두지 않는다.
+        private const float CellBorderScale = 2f;
+        // 게이지 틀 9-slice 기본 배율(Field 진행 게이지와 같은 값). 틀 테두리 저장본 24/16px(좌우/상하, UIArtAssets.FrameBorder).
+        private const float GaugeBorderScale = 1.5f;
+        private const float GaugeFrameBorderX = 24f;
+        private const float GaugeFrameBorderY = 16f;
+        // 얇은 게이지(로딩 바 약 18px)에서 테두리가 높이를 다 덮지 않게, 위아래 테두리를 합쳐 높이의 이 비율 이하로 줄인다(2026-11-30 캡처 - 채움이 2px로 보임).
+        private const float GaugeMaxBorderRatio = 0.5f;
+
+        public static void ApplyCellFrame(Image image)
+        {
+            var sprite = UIArtAssets.LoadFrame(UIArtAssets.FormationSlot);
+            if (image == null || sprite == null) return;
+            image.sprite = sprite;
+            image.type = Image.Type.Sliced;
+            image.fillCenter = true;
+            image.pixelsPerUnitMultiplier = CellBorderScale;
+        }
+
+        /// <summary>
+        /// 채움 영역(FillArea) 구조 게이지 - 채움이 가로 앵커 끝(anchorMax.x)으로 진행률을 나타내는 게이지(숙소 휴식 진행·로딩 바, 설계 132 §2).
+        /// 여백은 채움 영역에 준다 - 채움 자체에 주면 진행 초반에 폭이 음수가 된다.
+        /// </summary>
+        public static void ApplyAnchoredGauge(Image gauge, RectTransform fillArea, Image fill)
+        {
+            // 테두리 두께(=채움 여백)를 게이지 높이에 맞춘다 - 높이를 모르면(레이아웃 미계산) 기본 배율.
+            var height = gauge != null ? gauge.rectTransform.rect.height : 0f;
+            var scale = height > 0f ? Mathf.Max(GaugeBorderScale, GaugeFrameBorderY * 2f / (height * GaugeMaxBorderRatio)) : GaugeBorderScale;
+            ApplySlicedFrame(gauge, UIArtAssets.GaugeFrame, scale);
+            ApplyFillSprite(fill, UIArtAssets.GaugeFill);
+            if (fillArea == null) return;
+            var inset = new Vector2(GaugeFrameBorderX, GaugeFrameBorderY) / scale;
+            fillArea.offsetMin = inset;
+            fillArea.offsetMax = -inset;
         }
 
         public static void ApplyIcon(Image image, string iconName)

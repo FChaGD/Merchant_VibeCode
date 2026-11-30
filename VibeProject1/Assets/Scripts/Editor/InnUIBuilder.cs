@@ -104,7 +104,8 @@ namespace Game.Core.Editor
             var gauge = EditorUIBuilder.GetOrCreateUIObject(panelRect, "Gauge");
             EditorUIBuilder.SetAnchors(gauge.GetComponent<RectTransform>(), new Vector2(0.05f, 0.74f), new Vector2(0.95f, 0.82f));
             EditorUIBuilder.EnsureImage(gauge, GaugeBackColor).raycastTarget = false;
-            var fill = EditorUIBuilder.GetOrCreateUIObject(gauge.transform, "Fill");
+            // 채움은 채움 영역 안에 둔다 - 게이지 아트의 안쪽 여백(설계 132 §2).
+            var fill = EditorUIBuilder.GetOrCreateUIObject(EditorUIBuilder.EnsureGaugeFillArea(gauge.transform), "Fill");
             // 런타임이 anchorMax.x를 진행 비율로 바꾼다.
             EditorUIBuilder.SetAnchors(fill.GetComponent<RectTransform>(), Vector2.zero, new Vector2(0f, 1f));
             EditorUIBuilder.EnsureImage(fill, GaugeFillColor).raycastTarget = false;

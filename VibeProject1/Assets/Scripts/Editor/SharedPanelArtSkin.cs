@@ -85,6 +85,13 @@ namespace Game.Core.Editor
         public static void SmallPanel(Transform root, string path) => Panel(root, path, UIArtAssets.PanelFrame, SmallPanelBorderScale);
         public static void LargePanel(Transform root, string path) => Panel(root, path, UIArtAssets.LargePanelFrame, LargePanelBorderScale);
 
+        /// <summary>root 자신이 큰 패널일 때(인벤토리 팝업 본체 등) - 경로 대신 Image를 직접 받는다.</summary>
+        public static void LargePanel(Image image)
+        {
+            UIArtSkin.ApplySlicedFrame(image, UIArtAssets.LargePanelFrame, LargePanelBorderScale);
+            UIArtSkin.RecolorOwnTexts(image, UIArtAssets.TextOnParchment);
+        }
+
         private static void Panel(Transform root, string path, string frame, float scale)
         {
             var target = root.Find(path);
@@ -95,7 +102,7 @@ namespace Game.Core.Editor
         }
 
         // 드롭다운: 상자 = 버튼 프레임, 펼침 목록 = 작은 패널 프레임, 화살표·선택 체크 = 아이콘. 목록 항목의 선택 강조 바탕(Item Background)은 유지.
-        private static void ApplyDropdown(TMP_Dropdown dropdown)
+        public static void ApplyDropdown(TMP_Dropdown dropdown)
         {
             UIArtSkin.ApplySlicedFrame(dropdown.GetComponent<Image>(), UIArtAssets.ButtonFrame, DropdownBorderScale);
             if (dropdown.captionText != null) dropdown.captionText.color = UIArtAssets.TextOnParchment;
