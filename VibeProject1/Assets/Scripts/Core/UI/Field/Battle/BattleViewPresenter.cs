@@ -31,6 +31,15 @@ namespace Game.Core
         // 파괴 후 재생성하면 낭비가 크다).
         private readonly List<BattlePendingReinforcementView> activeReinforcementViews = new();
 
+        // 투사체 표시(설계 128 §5.5) - 시뮬레이션 투사체의 발사·소멸 이벤트로 화살 뷰를 풀에서 꺼내고 돌려놓는다.
+        // 프리팹 없이 이번 씬 컨테이너에 비활성 원본을 하나 만들어 복제한다(인스톨러·씬 편집 불필요).
+        private BattleProjectileSystem projectiles;
+        private BattleProjectileView projectileTemplate;
+        private ComponentPool<BattleProjectileView> projectilePool = new();
+        private readonly Dictionary<BattleProjectile, BattleProjectileView> projectileViews = new();
+        // 발사자 뷰 - 이번 공격 그림이 반전됐는지(설계 127)를 읽어 화살이 반대쪽 활에서 나가게 한다.
+        private readonly Dictionary<IBattleCombatant, BattleCharacterUnitView> characterViews = new();
+
         public void Bind(IBattleSimulationEvents simulationEvents)
         {
             if (eventsBound) return;
@@ -60,11 +69,16 @@ namespace Game.Core
             characterPool = new ComponentPool<BattleCharacterUnitView>();
             protectedPool = new ComponentPool<BattleProtectedUnitView>();
             activeReinforcementViews.Clear();
+            projectilePool = new ComponentPool<BattleProjectileView>();
+            projectileTemplate = null;
+            projectileViews.Clear();
+            characterViews.Clear();
         }
 
         private void Present(BattleSimulationLoop simulation)
         {
             ClearAll();
+            BindProjectiles(simulation.Projectiles);
             // 유닛을 스폰하기 전에 이번 전투의 전장 크기로 카메라/배경을 먼저 리셋한다(기획 §5) -
             // 리셋 시점을 스폰 직전으로 맞춰야 이전 전투의 확대 상태/타일 배치가 새 유닛에 잠깐이라도
             // 안 맞게 겹쳐 보이지 않는다.
@@ -82,6 +96,7 @@ namespace Game.Core
             if (characterViewPrefab == null || parent == null) return null;
             var view = characterPool.Rent(characterViewPrefab, parent);
             view.Bind(unit, Release);
+            characterViews[unit] = view;
             return view;
         }
 
@@ -95,6 +110,7 @@ namespace Game.Core
         public void Release(BattleCharacterUnitView view)
         {
             if (view == null) return;
+            RemoveCharacterView(view);
             view.Unbind();
             characterPool.Return(view);
         }
@@ -141,9 +157,60 @@ namespace Game.Core
         /// </summary>
         public void ClearAll()
         {
+            characterViews.Clear();
+            projectileViews.Clear();
+            projectilePool.ReturnAll(view => view.Unbind());
             characterPool.ReturnAll(view => view.Unbind());
             protectedPool.ReturnAll(view => view.Unbind());
             foreach (var view in activeReinforcementViews) { if (view != null) view.gameObject.SetActive(false); }
+        }
+    
+        // 전투가 바뀌면 이전 전투 투사체 구독을 끊는다 - 루프와 함께 버려진 투사체가 다시 이벤트를 내지 않지만, 참조를 남기지 않기 위함.
+        private void BindProjectiles(BattleProjectileSystem next)
+        {
+            if (projectiles != null)
+            {
+                projectiles.OnLaunched -= HandleProjectileLaunched;
+                projectiles.OnFinished -= HandleProjectileFinished;
+            }
+            projectiles = next;
+            if (projectiles == null) return;
+            projectiles.OnLaunched += HandleProjectileLaunched;
+            projectiles.OnFinished += HandleProjectileFinished;
+        }
+
+        private void HandleProjectileLaunched(BattleProjectile projectile)
+        {
+            if (allyContainer == null) return;
+            if (projectileTemplate == null)
+            {
+                var templateGo = new GameObject("ProjectileTemplate", typeof(SpriteRenderer), typeof(BattleProjectileView));
+                templateGo.layer = allyContainer.gameObject.layer;
+                templateGo.transform.SetParent(allyContainer, false);
+                templateGo.SetActive(false);
+                projectileTemplate = templateGo.GetComponent<BattleProjectileView>();
+            }
+            var view = projectilePool.Rent(projectileTemplate, allyContainer);
+            var flipped = characterViews.TryGetValue(projectile.Shooter, out var shooterView) && shooterView.LastAttackFlipped;
+            view.Bind(projectile, projectile.Shooter.ProjectileArt, flipped, projectile.Shooter.IsAlly);
+            projectileViews[projectile] = view;
+        }
+
+        private void HandleProjectileFinished(BattleProjectile projectile, bool hit)
+        {
+            if (!projectileViews.Remove(projectile, out var view)) return;
+            view.Unbind();
+            projectilePool.Return(view);
+        }
+
+        private void RemoveCharacterView(BattleCharacterUnitView view)
+        {
+            foreach (var pair in characterViews)
+            {
+                if (pair.Value != view) continue;
+                characterViews.Remove(pair.Key);
+                return;
+            }
         }
     }
 }

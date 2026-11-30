@@ -16,9 +16,15 @@ MonoBehaviour:
   - unitKind: Archer
     front: {fileID: 22100000, guid: 69b490dcc30a232459c39b5ea6bf3b39, type: 2}
     attackFacing: 1
+    projectileSprite: {fileID: 21300000, guid: e6f2671cd975e2a4088eae99c612fd89, type: 3}
+    projectileLaunchOffset: {x: -0.52, y: -0.16}
   - unitKind: Marauder
     front: {fileID: 22100000, guid: 610e1457171dfc34aa78c22a1d44590c, type: 2}
     attackFacing: 0
+    projectileSprite: {fileID: 0}
+    projectileLaunchOffset: {x: 0, y: 0}
   - unitKind: Warrior
     front: {fileID: 22100000, guid: ad94eae3c9e94a9449229bbbc25247ec, type: 2}
     attackFacing: 0
+    projectileSprite: {fileID: 0}
+    projectileLaunchOffset: {x: 0, y: 0}

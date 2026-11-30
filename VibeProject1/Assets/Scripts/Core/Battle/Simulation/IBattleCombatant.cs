@@ -17,6 +17,10 @@ namespace Game.Core
         RuntimeAnimatorController AnimatorController { get; }
         // 기본 공격 클립의 그림 방향(설계 127 §5.1) - 뷰가 공격 방향 반전을 고를 때만 쓰는 힌트. 그림이 없으면 Front.
         UnitArtFacing AttackArtFacing { get; }
+        // 원거리 유닛인지(사거리 > ProjectileTuning 기준, 설계 128 §5.1) - 화면이 근접 찌르기 대상을 고를 때 쓴다.
+        bool IsRanged { get; }
+        // 투사체 그림 힌트(설계 128 §5.5) - 그림 없는 원거리 유닛·근거리 유닛은 null.
+        UnitProjectileArt ProjectileArt { get; }
         // 방진 형성 로직(Docs/기획/시스템/12번 §3.2)이 "이 적이 지금 보호대상을 타겟팅 중인지" 판정해야 해서
         // 추가 - IsFleeing과 같은 성격의 전투 행동 상태 노출(IDamageable이 아니라 여기 두는 이유: 오직
         // Tick/공격 능력이 있는 대상만 타겟 개념이 있다). 타겟이 없으면 null.

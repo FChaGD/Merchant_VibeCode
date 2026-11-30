@@ -220,8 +220,12 @@ namespace Game.Core.Editor.Art
             }
             var unitKind = req.UnitKind;
             var facing = req.Action == UnitAnimatorNames.Attack ? req.AttackFacing : library.FindEntry(unitKind)?.AttackFacing ?? UnitArtFacing.Front;
+            var existing = library.FindEntry(unitKind);
             var entries = library.Entries.Where(e => e != null && e.UnitKind != unitKind).ToList();
-            entries.Add(new UnitAnimatorLibrary.Entry(unitKind, aoc, facing));
+            var entry = new UnitAnimatorLibrary.Entry(unitKind, aoc, facing);
+            // 투사체 그림은 별도 메뉴(UnitProjectileImporter)가 채운다 - 동작 내보내기가 지우지 않게 옮겨 담는다(설계 128).
+            if (existing != null) entry.SetProjectile(existing.ProjectileSprite, existing.ProjectileLaunchOffset);
+            entries.Add(entry);
             library.SetEntries(entries.OrderBy(e => e.UnitKind, StringComparer.Ordinal).ToList());
             EditorUtility.SetDirty(library);
         }
@@ -324,7 +328,7 @@ namespace Game.Core.Editor.Art
             importer.SaveAndReimport();
         }
 
-        private static void EnsureFolder(string folder)
+        internal static void EnsureFolder(string folder)
         {
             if (AssetDatabase.IsValidFolder(folder)) return;
             var parent = Path.GetDirectoryName(folder)?.Replace('\\', '/');

@@ -63,6 +63,8 @@ namespace Game.Core
         public Sprite Icon => icon;
         public RuntimeAnimatorController AnimatorController => animatorController;
         public UnitArtFacing AttackArtFacing { get; }
+        public bool IsRanged { get; }
+        public UnitProjectileArt ProjectileArt { get; }
         public event Action OnDied;
         public event Action OnFled;
         public event Action<float> OnDamaged;
@@ -87,6 +89,8 @@ namespace Game.Core
         private readonly UnitTacticsBehaviors tacticsBehaviors;
         // 마차·시설 회피(Docs/설계/72번) - 장애물 없는 전투(배틀 테스트 등)는 NullObstacleNavigator라 기존 직선 이동 그대로.
         private readonly IObstacleNavigator obstacleNavigator;
+        // 원거리 타격을 투사체로 쏘는 창구(설계 128 §5.3). null이면 원거리여도 즉시 피해 - 배치 미리보기 유닛·기존 테스트. 실제 전투는 두 전투 규칙이 항상 넘긴다.
+        private readonly IProjectileLauncher projectileLauncher;
         // 장애물을 지날 때까지 같은 쪽으로 돌기 위한 좌우 결정(기획 71번 §4-5).
         private ObstacleAvoidanceState avoidanceState;
 
@@ -136,7 +140,8 @@ namespace Game.Core
             PartyMorale partyMorale, MoraleWaveCoordinator waveCoordinator, IUnitSpatialQuery spatialQuery, float fleeTravelDistance,
             UnitTacticsBehaviors tacticsBehaviors = null, Sprite icon = null, float? startingHp = null,
             IObstacleNavigator obstacleNavigator = null, RuntimeAnimatorController animatorController = null,
-            UnitAttackTiming attackTiming = default, UnitArtFacing attackArtFacing = UnitArtFacing.Front)
+            UnitAttackTiming attackTiming = default, UnitArtFacing attackArtFacing = UnitArtFacing.Front,
+            IProjectileLauncher projectileLauncher = null, UnitProjectileArt projectileArt = null)
         {
             Position = startPosition;
             IsAlly = isAlly;
@@ -150,6 +155,10 @@ namespace Game.Core
             this.icon = icon;
             this.animatorController = animatorController;
             AttackArtFacing = attackArtFacing;
+            // 사거리는 전투 중 바뀌지 않아 생성 때 한 번 판별한다.
+            IsRanged = ProjectileTuning.IsRanged(stats.Range);
+            this.projectileLauncher = projectileLauncher;
+            ProjectileArt = projectileArt;
             // 그림(animatorController)은 화면 힌트로만 들고, 판정 타이밍은 값으로 따로 받는다(검진 #1).
             attackHitDelay = attackTiming.HitDelay;
             attackDuration = attackTiming.Duration;
@@ -332,7 +341,9 @@ namespace Game.Core
             if (hitTarget is not { IsAlive: true }) return;
             if ((hitTarget.Position - Position).magnitude > stats.Range) return;
 
-            hitTarget.TakeDamage(damageFormula.ComputeDamage(stats.Attack, hitTarget.Defense), this);
+            // 원거리는 피해 대신 화살을 쏜다 - 피해는 도착 때 투사체 시스템이 준다(설계 128 §5.3). OnAttacked·추격용 타격 신호는 발사 시점 그대로.
+            if (IsRanged && projectileLauncher != null) projectileLauncher.Launch(this, hitTarget, stats.Attack);
+            else hitTarget.TakeDamage(damageFormula.ComputeDamage(stats.Attack, hitTarget.Defense), this);
             OnAttacked?.Invoke(hitTarget);
             landedHitThisTick = true;
         }

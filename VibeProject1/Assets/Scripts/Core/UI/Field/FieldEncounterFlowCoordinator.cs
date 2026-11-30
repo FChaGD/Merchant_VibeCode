@@ -100,7 +100,7 @@ namespace Game.Core
                 new CargoRecoveryStep(uiManager, cargoSettlement, cargoRecoveryPanel),
                 new FormationRepairStep(uiManager, repairMode),
             };
-            flow = new BattleAftermathFlow(steps, new FinishStep(fieldUIController, tripFinisher, cameraController, fieldActivityRepository, sessionState, gameManager, dayRout, tripSignals));
+            flow = new BattleAftermathFlow(steps, new FinishStep(fieldUIController, tripFinisher, cameraController, fieldActivityRepository, sessionState, gameManager, dayRout, tripSignals, battleController));
             return flow;
         }
 

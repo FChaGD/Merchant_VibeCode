@@ -122,6 +122,8 @@ namespace Game.Core
 
         public void ResumeSimulation() => pausableSimulation?.ResumeSimulation();
 
+        public void StopSimulation() => pausableSimulation?.StopSimulation();
+
         public DefeatConsequence ResolveDefeatConsequence() => consequenceRule.Resolve();
 
         private void EndBattle(BattleResult result)

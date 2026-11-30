@@ -11,14 +11,24 @@ namespace Game.Core
     {
         private readonly UnitAnimatorLibrary library;
         private readonly HashSet<string> warnedKinds = new();
+        // 종류별 투사체 그림 힌트 - 유닛마다 새로 만들지 않는다.
+        private readonly Dictionary<string, UnitProjectileArt> projectileArts = new();
 
         // library null이면 전부 그림 없음(기존 도형).
         public BattleTestUnitArtSource(UnitAnimatorLibrary library) => this.library = library;
 
-        public (AnimatorOverrideController controller, UnitArtFacing attackFacing) Find(string unitKind)
+        public (AnimatorOverrideController controller, UnitArtFacing attackFacing, UnitProjectileArt projectileArt) Find(string unitKind)
         {
             var entry = library != null ? library.FindEntry(unitKind) : null;
-            return entry != null ? (entry.Front, entry.AttackFacing) : (null, UnitArtFacing.Front);
+            return entry != null ? (entry.Front, entry.AttackFacing, ProjectileArtOf(unitKind, entry)) : (null, UnitArtFacing.Front, null);
+        }
+
+        private UnitProjectileArt ProjectileArtOf(string unitKind, UnitAnimatorLibrary.Entry entry)
+        {
+            if (entry.ProjectileSprite == null) return null;
+            if (!projectileArts.TryGetValue(unitKind, out var art))
+                projectileArts[unitKind] = art = new UnitProjectileArt(entry.ProjectileSprite, entry.ProjectileLaunchOffset);
+            return art;
         }
 
         public UnitAttackTiming ReadTiming(string unitKind, RuntimeAnimatorController controller)

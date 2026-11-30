@@ -33,10 +33,6 @@ namespace Game.Core
         // 1차 UGUI 버전은 20px(CoordinateToPixelScale=40 기준)였다 - 0.5 월드유닛으로 환산.
         private const float LungeDistance = 0.5f;
         private const float LungeSeconds = 0.1f;
-        private const float ProjectileSeconds = 0.15f;
-        // 이 거리 이상이면 원거리(투사체)로 간주한다 - 기획 §12 사거리를 감안한 연출 전용 임계치라
-        // 애초에 픽셀 변환과 무관한 시뮬레이션 좌표 값이었다(전환 영향 없음).
-        private const float RangedVisualThreshold = 2.5f;
         // 기존 UGUI 버전의 24px(=0.6 월드유닛, CoordinateToPixelScale=40 기준) 체감 크기를 그대로 유지.
         private const float BaseBodySize = 0.6f;
         // Y좌표 기반 정렬(Docs/설계/13번 §6 B안) - 화면 아래쪽(Y가 작은) 유닛이 위에 그려지도록.
@@ -69,10 +65,6 @@ namespace Game.Core
         private UnitArtFacing attackFacing;
         private readonly MovementStateTracker movement = new();
         private MaterialPropertyBlock flashBlock;
-        // 이 유닛이 원거리 공격을 할 때마다 재사용하는 투사체 - 매 발사마다 Destroy+Instantiate하지
-        // 않는다(CLAUDE.md 최적화 규칙). transform이 아니라 transform.parent의 자식이다 - 뷰 자식이면 유닛 크기 스케일을
-        // 물려받는다. 뷰가 풀에서 재사용되므로 투사체도 뷰마다 하나로 유지되고 쌓이지 않는다(FO-5).
-        private SpriteRenderer projectileRenderer;
         private Action<BattleCharacterUnitView> onFinished;
 
         // 마지막 공격의 대상 방향과 그림 반전 여부 - 투사체(설계 128)가 발사 위치를 활 쪽에 맞출 때 읽는다.
@@ -135,7 +127,6 @@ namespace Game.Core
             SetFlash(0f);
             if (artRenderer != null) artRenderer.enabled = false;
             gaugeView?.ResetVerticalOffset();
-            if (projectileRenderer != null) projectileRenderer.gameObject.SetActive(false);
             gaugeView?.Unbind();
         }
 
@@ -246,7 +237,10 @@ namespace Game.Core
 
         private void UpdateSortingOrder() => activeRenderer.sortingOrder = -Mathf.RoundToInt(transform.position.y * SortingOrderYScale);
 
-        private static Vector3 ToWorld(Vector2 position) => new(position.x, position.y, 0f);
+        internal static Vector3 ToWorld(Vector2 position) => new(position.x, position.y, 0f);
+
+        // 그림 없는 투사체(도형)도 유닛과 같은 진영 색을 쓴다(BattleProjectileView).
+        internal static Color FactionColorOf(bool isAlly) => isAlly ? AllyColor : EnemyColor;
 
         // 피격마다 게이지도 갱신한다 - 마지막 일격은 HP 차감 뒤 사망해 Update가 더는 돌지 않으므로, 여기서 0을 반영해야 빈 게이지로 사라진다.
         private void HandleDamaged(float amount)
@@ -255,17 +249,11 @@ namespace Game.Core
             StartCoroutine(FlashWhite());
         }
 
+        // 근거리만 찌르기 - 원거리의 화살은 투사체 시스템 이벤트로 BattleViewPresenter가 그린다(설계 128 §5.5).
+        // 판별은 거리 대신 유닛의 원거리 여부(ProjectileTuning) - 근거리가 우연히 먼 대상을 쳐도 화살처럼 보이지 않게.
         private void HandleAttacked(IDamageable target)
         {
-            var distance = Vector2.Distance(unit.Position, target.Position);
-            if (distance < RangedVisualThreshold)
-            {
-                StartCoroutine(Lunge((target.Position - unit.Position).normalized));
-            }
-            else
-            {
-                StartCoroutine(FireProjectile(ToWorld(target.Position)));
-            }
+            if (!unit.IsRanged) StartCoroutine(Lunge((target.Position - unit.Position).normalized));
         }
 
         // 사망 처리 시점(HP 0 도달) 자체는 BattleCharacterUnit.TakeDamage에서 이 이벤트보다 먼저
@@ -326,32 +314,6 @@ namespace Game.Core
             }
         }
 
-        private IEnumerator FireProjectile(Vector3 targetWorldPosition)
-        {
-            if (projectileRenderer == null)
-            {
-                var projectileGo = new GameObject("Projectile", typeof(SpriteRenderer));
-                projectileGo.transform.SetParent(transform.parent, true);
-                projectileGo.layer = gameObject.layer;
-                projectileRenderer = projectileGo.GetComponent<SpriteRenderer>();
-                projectileRenderer.sprite = BattlePlaceholderSprite.WhiteSquare;
-                projectileGo.transform.localScale = Vector3.one * 0.15f;
-            }
-
-            projectileRenderer.color = factionColor;
-            projectileRenderer.sortingOrder = short.MaxValue; // 투사체는 정렬 대상이 아니라 항상 최상단.
-            projectileRenderer.gameObject.SetActive(true);
-
-            var origin = transform.position;
-            var elapsed = 0f;
-            while (elapsed < ProjectileSeconds)
-            {
-                elapsed += Time.deltaTime;
-                projectileRenderer.transform.position = Vector3.Lerp(origin, targetWorldPosition, elapsed / ProjectileSeconds);
-                yield return null;
-            }
-            projectileRenderer.gameObject.SetActive(false);
-        }
 
         private void Finish()
         {

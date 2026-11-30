@@ -149,6 +149,9 @@ namespace Game.Core
 
         public void Pause() => paused = true;
 
+        // 이동 뷰가 없는 씬이라 결과 정리 마무리에서 불리지 않는다 - 루프는 리셋(ResetToSetup)·다음 전투가 교체한다.
+        public void StopSimulation() => simulation = null;
+
         // 리셋은 "세팅 상태로 복귀"다(계획 확인 사항) - 로스터(진영별 BattleTestRoster)는
         // 지우지 않고 그대로 두므로, 컨트롤러가 OnReset으로 뷰를 비운 직후 로스터 내용을 미리보기로
         // 다시 그려줘야 "배치했던 유닛이 그대로 보인다"는 기대와 맞는다 - 안 그러면 데이터는
@@ -254,9 +257,11 @@ namespace Game.Core
 
         private void Update()
         {
-            if (simulation == null || resultReported || paused) return;
+            if (simulation == null || paused) return;
 
+            // 결과 확정 뒤에도 리셋·다음 전투(이 씬에는 이동 뷰가 없다)까지 돈다 - 캐릭터는 멈추고 투사체만 피해 없이 날아간다(EndCombat).
             simulation.Tick(Time.deltaTime);
+            if (resultReported) return;
 
             if (simulation.IsEnemyWiped) Report(BattleOutcome.Victory);
             else if (simulation.IsAllyWiped) Report(BattleOutcome.Defeat);
@@ -265,6 +270,7 @@ namespace Game.Core
         private void Report(BattleOutcome outcome)
         {
             resultReported = true;
+            simulation.EndCombat();
             onResult(new BattleResult(outcome));
         }
 
@@ -286,14 +292,15 @@ namespace Game.Core
             var frontlineCoordinator = new FrontlineFormationCoordinator(standardActivityRadius, partyPursuitPreset);
             var rangedSurroundCoordinator = new RangedSurroundCoordinator(standardActivityRadius, frontlineCoordinator);
 
+            var projectiles = new BattleProjectileSystem(damageFormula);
             battleContext = new BattleTestBattleContext(
-                fleeTravelDistance, standardActivityRadius, fieldRadius, frontlineCoordinator, rangedSurroundCoordinator, tacticsProfileResolver);
+                fleeTravelDistance, standardActivityRadius, fieldRadius, frontlineCoordinator, rangedSurroundCoordinator, tacticsProfileResolver, projectiles);
 
             var allies = BuildCombatants(allySide);
             var enemies = BuildCombatants(enemySide);
             var protectedUnits = new List<BattleProtectedUnit>(); // 이 씬의 검증 범위 밖(보호 목표 없음).
 
-            return new BattleSimulationLoop(allies, enemies, protectedUnits, fieldRadius, spawnRadius, frontlineCoordinator, rangedSurroundCoordinator, allySide.WaveCoordinator, enemySide.WaveCoordinator);
+            return new BattleSimulationLoop(allies, enemies, protectedUnits, fieldRadius, spawnRadius, frontlineCoordinator, rangedSurroundCoordinator, allySide.WaveCoordinator, enemySide.WaveCoordinator, projectiles: projectiles);
         }
 
         private List<IBattleCombatant> BuildCombatants(IBattleTestSide side)

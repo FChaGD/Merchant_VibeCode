@@ -14,12 +14,15 @@ namespace Game.Core
         public RangedSurroundCoordinator RangedSurroundCoordinator { get; }
         // 방향성 지시 리더가 없으면 null - 아군 전술 행동을 부여하지 않는다.
         public IUnitTacticsProfileResolver TacticsProfileResolver { get; }
+        // 이번 전투 투사체 발사 창구(설계 128 §5.4).
+        public IProjectileLauncher ProjectileLauncher { get; }
 
         public BattleTestBattleContext(
             float fleeTravelDistance, float standardActivityRadius, float fieldRadius,
             FrontlineFormationCoordinator frontlineCoordinator, RangedSurroundCoordinator rangedSurroundCoordinator,
-            IUnitTacticsProfileResolver tacticsProfileResolver)
+            IUnitTacticsProfileResolver tacticsProfileResolver, IProjectileLauncher projectileLauncher = null)
         {
+            ProjectileLauncher = projectileLauncher;
             FleeTravelDistance = fleeTravelDistance;
             StandardActivityRadius = standardActivityRadius;
             FieldRadius = fieldRadius;

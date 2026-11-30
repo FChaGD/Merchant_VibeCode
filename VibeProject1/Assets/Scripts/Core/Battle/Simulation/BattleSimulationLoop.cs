@@ -37,6 +37,21 @@ namespace Game.Core
         // 시야 경계를 잡을 때 쓴다(Docs/설계/13-2026-08-29-전투뷰_월드오브젝트_전환_아키텍처.md). 시뮬레이션
         // 로직 자체는 이 값을 쓰지 않는다 - 렌더링 소비자를 위해 그대로 들고만 있는다.
         public float FieldRadius { get; }
+        // 이번 전투의 투사체(설계 128 §5.4) - 유닛과 같은 전투 규칙이 만든 인스턴스. 화면이 발사·소멸 이벤트를 구독한다. 없으면 null(원거리도 즉시 피해).
+        public BattleProjectileSystem Projectiles { get; }
+        // 전투 결과가 확정됐는지(EndCombat) - 이후 Tick은 캐릭터 행동(이동·공격·사기·재생)을 멈추고 투사체만 피해 없이 날린다.
+        public bool CombatEnded { get; private set; }
+
+        /// <summary>
+        /// 전투 결과 확정 순간 규칙이 부른다. 결과 정산(체력 저장·화물·마차 기록)은 이 순간 값으로 끝나므로, 이후 결과 정리 화면 동안
+        /// 캐릭터가 계속 싸우면 화면과 정산이 어긋난다 - 모든 명령 동작을 멈추고 피해를 받지 않게 한다. 루프 자체는 이동 뷰 전환 때까지
+        /// 계속 돌아 비행 중이던 화살이 공중에 멈추지 않고 끝까지 날아가 사라진다(사용자 확정, 2026-11-29).
+        /// </summary>
+        public void EndCombat()
+        {
+            CombatEnded = true;
+            Projectiles?.DisableDamage();
+        }
         // 이번 전투의 스폰 반지름(FieldRadius보다 항상 더 바깥, BattleFieldLayout.ComputeSpawnRadius
         // 기준) - BattleBackgroundGridView가 적 스폰 링을 전부 감싸는 배경 타일 그리드 크기를 잡을 때
         // 쓴다(Docs/설계/13번, FieldRadius와 같은 자리·같은 이유로 추가).
@@ -46,8 +61,9 @@ namespace Game.Core
             List<IBattleCombatant> allies, List<IBattleCombatant> enemies, List<BattleProtectedUnit> protectedUnits,
             float fieldRadius, float spawnRadius, FrontlineFormationCoordinator frontlineCoordinator, RangedSurroundCoordinator rangedSurroundCoordinator,
             MoraleWaveCoordinator allyWaveCoordinator, MoraleWaveCoordinator enemyWaveCoordinator,
-            IReadOnlyList<IDamageable> extraEnemyTargets = null)
+            IReadOnlyList<IDamageable> extraEnemyTargets = null, BattleProjectileSystem projectiles = null)
         {
+            Projectiles = projectiles;
             this.extraEnemyTargets = extraEnemyTargets ?? System.Array.Empty<IDamageable>();
             this.allies = allies;
             this.enemies = enemies;
@@ -137,6 +153,12 @@ namespace Game.Core
 
         public void Tick(float deltaTime)
         {
+            if (CombatEnded)
+            {
+                Projectiles?.Tick(deltaTime);
+                return;
+            }
+
             // 방진선 재편성은 각 유닛 Tick 전에 실행돼야 한다(Docs/설계/12번 §12.2/§12.4) - 이번 틱
             // BlockingPositioningStrategy가 참조할 슬롯 위치를 유닛이 움직이기 전에 먼저 확정해둔다.
             frontlineCoordinator.Update(deltaTime, allies, protectedUnits);
@@ -167,6 +189,9 @@ namespace Game.Core
                 if (unit.IsAlive) unit.Tick(deltaTime, enemyTargets, enemies);
             }
             // protectedUnits 자신은 Tick하지 않는다 - 이동/공격하지 않으므로(IDamageable, IBattleCombatant 아님).
+
+            // 유닛 갱신 뒤 - 이번 틱에 쏜 화살도 같은 틱부터 날아간다. 발사자 생사와 무관하게 갱신(궁수 사망 후에도 도착, 기획 122 §9.3).
+            Projectiles?.Tick(deltaTime);
         }
     }
 }

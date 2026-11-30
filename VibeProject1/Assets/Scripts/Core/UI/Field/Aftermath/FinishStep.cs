@@ -17,9 +17,12 @@ namespace Game.Core
         private readonly IGameManager gameManager;
         private readonly ITripDayRout dayRout; // 선택적 - 없으면 날짜 없이 진행(FieldManager 미설치)
         private readonly FieldTripSignals tripSignals; // 정지 조율·계기 신호(설계 87 §6) - 없으면 예전처럼 직접 재개
+        // 전투 루프 종료 - 결과 확정 뒤에도 화살 표시를 위해 돌던 루프를 이동 뷰 전환 때 끝낸다(설계 128 검진 후속). 없으면 건너뜀.
+        private readonly IBattleController battleController;
 
-        public FinishStep(IFieldTopButtons fieldUIController, ITripFinisher tripFinisher, FieldCameraController cameraController, IFieldFormationActivityRepository fieldActivityRepository, ISessionState sessionState, IGameManager gameManager, ITripDayRout dayRout, FieldTripSignals tripSignals)
+        public FinishStep(IFieldTopButtons fieldUIController, ITripFinisher tripFinisher, FieldCameraController cameraController, IFieldFormationActivityRepository fieldActivityRepository, ISessionState sessionState, IGameManager gameManager, ITripDayRout dayRout, FieldTripSignals tripSignals, IBattleController battleController = null)
         {
+            this.battleController = battleController;
             this.dayRout = dayRout;
             this.tripSignals = tripSignals ?? new FieldTripSignals(null, null);
             this.fieldUIController = fieldUIController;
@@ -41,6 +44,7 @@ namespace Game.Core
                 // 어색해진다(사용자 확정). 이벤트 전투면 켜지 않는다 - 이벤트가 아직 진행 중이고, 진행자가 종료 때 되돌린다(설계 89 §4.2).
                 if (!IsInEvent(tripSignals)) fieldUIController.SetTopLevelButtonsInteractable(true);
                 var outcome = context.IsVictory ? EventBattleOutcome.Victory : EventBattleOutcome.Flee;
+                battleController?.StopSimulation();
                 cameraController.TransitionToMovement(onComplete: () =>
                 {
                     ResumeTrip(tripSignals, () =>
@@ -63,6 +67,7 @@ namespace Game.Core
             {
                 // 상행 종료(FinishTrip)·씬 전환 전에 정산한다 - 나머지 + 직전 도시부터 실제 이동 초 × 0.5(기획 92 §3-4).
                 dayRout?.SettleRout();
+                battleController?.StopSimulation();
                 // 전투 유닛은 월드 오브젝트라 씬 전환 슬라이드로 함께 밀어낼 수 없다 - 이동 뷰로 먼저 돌아온 뒤 전환해야 "씬 전환은 항상
                 // 이동 뷰에서 시작한다"는 전제가 성립한다(Docs/설계/38번 §10.4 A안). 상행을 재개하지 않으므로 버튼 활성/세션 재개는 없다.
                 cameraController.TransitionToMovement(onComplete: () =>

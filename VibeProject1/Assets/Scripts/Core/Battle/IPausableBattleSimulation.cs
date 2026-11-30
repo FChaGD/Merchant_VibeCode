@@ -8,5 +8,10 @@ namespace Game.Core
     public interface IPausableBattleSimulation
     {
         void ResumeSimulation();
+
+        /// <summary>
+        /// 루프 종료 - 이동 뷰 전환 때 부른다. 결과 확정 뒤에도 루프는 투사체 표시를 위해 돌고 있다(BattleSimulationLoop.EndCombat).
+        /// </summary>
+        void StopSimulation();
     }
 }

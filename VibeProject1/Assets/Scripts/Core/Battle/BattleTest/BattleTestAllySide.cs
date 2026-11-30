@@ -36,21 +36,22 @@ namespace Game.Core
         public BattleCharacterUnit CreatePreviewUnit(BattleTestRoster.Entry entry)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
-            var (controller, attackFacing) = FindArt(entry.Kind);
+            var (controller, attackFacing, projectileArt) = FindArt(entry.Kind);
             return new BattleCharacterUnit(entry.Position, isAlly: true, stats, damageFormula, new PartyMorale(), new MoraleWaveCoordinator(0f), spatialQuery, 0f,
-                animatorController: controller, attackArtFacing: attackFacing);
+                animatorController: controller, attackArtFacing: attackFacing, projectileArt: projectileArt);
         }
 
         public BattleCharacterUnit CreateBattleUnit(BattleTestRoster.Entry entry, BattleTestBattleContext context)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
-            var (controller, attackFacing) = FindArt(entry.Kind);
+            var (controller, attackFacing, projectileArt) = FindArt(entry.Kind);
             var tacticsBehaviors = BuildTacticsBehaviors(entry, context);
             return new BattleCharacterUnit(entry.Position, isAlly: true, stats, damageFormula, Morale, WaveCoordinator, spatialQuery, context.FleeTravelDistance, tacticsBehaviors,
-                animatorController: controller, attackTiming: art.ReadTiming(UnitKindKey(entry.Kind), controller), attackArtFacing: attackFacing);
+                animatorController: controller, attackTiming: art.ReadTiming(UnitKindKey(entry.Kind), controller), attackArtFacing: attackFacing,
+                projectileLauncher: context.ProjectileLauncher, projectileArt: projectileArt);
         }
 
-        private (AnimatorOverrideController controller, UnitArtFacing attackFacing) FindArt(BattleTestUnitKind kind) => art.Find(UnitKindKey(kind));
+        private (AnimatorOverrideController controller, UnitArtFacing attackFacing, UnitProjectileArt projectileArt) FindArt(BattleTestUnitKind kind) => art.Find(UnitKindKey(kind));
 
         private static string UnitKindKey(BattleTestUnitKind kind) => kind.ToMercenaryClass();
 

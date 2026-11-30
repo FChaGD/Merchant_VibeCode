@@ -71,6 +71,8 @@ namespace Game.Core
         private RangedSurroundCoordinator midBattleRangedSurroundCoordinator;
         // 마차·시설 장애물(Docs/설계/72번 §5) - 증원 캐릭터도 이번 전투와 같은 장애물 정보를 받아야 해서 필드로 둔다.
         private IObstacleNavigator midBattleObstacleNavigator = NullObstacleNavigator.Instance;
+        // 이번 전투 투사체(설계 128 §5.4) - 장애물과 같은 이유로 필드에 둔다(전투 중 증원 유닛이 같은 인스턴스를 받아야 함).
+        private BattleProjectileSystem midBattleProjectiles;
 
         // 디버깅 전용(BattleObstacleGizmoView) - 장애물이 없는 전투면 null.
         public BattleObstacleField DebugObstacleField => midBattleObstacleNavigator as BattleObstacleField;
@@ -131,11 +133,16 @@ namespace Game.Core
             fieldActivityRepository?.ResumeAdding();
         }
 
+        // 결과 정리 마무리에서 이동 뷰로 전환할 때(FinishStep). 다음 전투는 Evaluate가 새 루프를 만든다.
+        public void StopSimulation() => simulation = null;
+
         private void Update()
         {
-            if (simulation == null || resultReported || paused) return;
+            if (simulation == null || paused) return;
 
+            // 결과 확정 뒤에도 이동 뷰 전환(StopSimulation)까지 돈다 - 루프가 캐릭터 행동을 멈추고 투사체만 피해 없이 날린다(EndCombat).
             simulation.Tick(Time.deltaTime);
+            if (resultReported) return;
             NotifyPendingReinforcements();
 
             if (simulation.IsEnemyWiped) Report(BattleOutcome.Victory);
@@ -173,6 +180,7 @@ namespace Game.Core
         private void Report(BattleOutcome outcome)
         {
             resultReported = true;
+            simulation.EndCombat();
             SyncRosterConditionFromBattle();
             // 전투가 끝나는 순간 Adding도 다시 일시정지한다(기획 20번 §3.2 "전투 종료 시 타이머 재중단") -
             // 이후 결과 정리 플로우의 마무리 단계(FinishStep)가 승리/도주는 ResumeAll()로, 패배(도주
@@ -278,6 +286,8 @@ namespace Game.Core
             // 장애물은 캐릭터보다 먼저 있어야 생성자에 넘길 수 있다(설계 72번 §5) - 그래서 마차·시설을 아군·적보다 먼저 만든다.
             var protectedPlacements = hasLayout ? BuildProtectedPlacements(layout) : new List<ProtectedPlacement>();
             midBattleObstacleNavigator = BattleObstacleField.Create(protectedPlacements);
+            // 투사체도 유닛 생성자에 넘겨야 해서 아군·적보다 먼저 만든다(설계 128 §5.4). 전투 중 증원도 같은 인스턴스를 쓴다.
+            midBattleProjectiles = new BattleProjectileSystem(damageFormula);
 
             var allies = hasLayout ? BuildAllies(layout) : new List<IBattleCombatant>();
             var enemies = BuildEnemies(spawnCenter, enemyMorale, enemyWaveCoordinator, midBattleFleeTravelDistance);
@@ -290,7 +300,7 @@ namespace Game.Core
             cargoLedger = new BattleCargoLedger(tradeGoodsReader?.Items ?? (IEnumerable<InventoryItemInstance>)Array.Empty<InventoryItemInstance>(), () => UnityEngine.Random.value);
             foreach (var unit in protectedUnits) cargoLedger.RegisterWagon(unit);
 
-            return new BattleSimulationLoop(allies, enemies, protectedUnits, midBattleFieldRadius, spawnRadius, midBattleFrontlineCoordinator, midBattleRangedSurroundCoordinator, midBattleAllyWaveCoordinator, enemyWaveCoordinator, cargoLedger.WreckTargets);
+            return new BattleSimulationLoop(allies, enemies, protectedUnits, midBattleFieldRadius, spawnRadius, midBattleFrontlineCoordinator, midBattleRangedSurroundCoordinator, midBattleAllyWaveCoordinator, enemyWaveCoordinator, cargoLedger.WreckTargets, midBattleProjectiles);
         }
 
         private List<IBattleCombatant> BuildAllies(FormationLayout layout)
@@ -353,7 +363,7 @@ namespace Game.Core
                 tacticsBehaviors = UnitTacticsBehaviorsFactory.Build(profile, midBattleStandardActivityRadius, midBattleFieldRadius, spatialQuery, midBattleFrontlineCoordinator, midBattleRangedSurroundCoordinator);
             }
 
-            var characterUnit = new BattleCharacterUnit(position, isAlly: true, stats, damageFormula, midBattleAllyMorale, midBattleAllyWaveCoordinator, spatialQuery, midBattleFleeTravelDistance, tacticsBehaviors, startingHp: startingHp, obstacleNavigator: midBattleObstacleNavigator);
+            var characterUnit = new BattleCharacterUnit(position, isAlly: true, stats, damageFormula, midBattleAllyMorale, midBattleAllyWaveCoordinator, spatialQuery, midBattleFleeTravelDistance, tacticsBehaviors, startingHp: startingHp, obstacleNavigator: midBattleObstacleNavigator, projectileLauncher: midBattleProjectiles);
             allyUnitIds.Add((unitId, characterUnit));
             return characterUnit;
         }
@@ -398,7 +408,7 @@ namespace Game.Core
             return composition
                 .Select(enemyStats => (IBattleCombatant)new BattleCharacterUnit(
                     spawnCenter, isAlly: false, enemyStats, damageFormula, enemyMorale, enemyWaveCoordinator, spatialQuery, fleeTravelDistance,
-                    icon: BattlePlaceholderSprite.ForEnemyType(enemyStats.EnemyType), obstacleNavigator: midBattleObstacleNavigator))
+                    icon: BattlePlaceholderSprite.ForEnemyType(enemyStats.EnemyType), obstacleNavigator: midBattleObstacleNavigator, projectileLauncher: midBattleProjectiles))
                 .ToList();
         }
 

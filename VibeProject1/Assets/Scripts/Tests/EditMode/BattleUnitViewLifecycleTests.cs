@@ -29,6 +29,8 @@ namespace Game.Core.Tests
             public Vector2 FleeVelocity => Vector2.zero;
             public RuntimeAnimatorController AnimatorController { get; set; }
             public UnitArtFacing AttackArtFacing { get; set; }
+            public bool IsRanged { get; set; }
+            public UnitProjectileArt ProjectileArt => null;
             public IDamageable CurrentTarget => null;
             public string RoleGroup => null;
             public string Positioning => null;
