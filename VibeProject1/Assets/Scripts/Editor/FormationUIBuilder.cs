@@ -79,7 +79,9 @@ namespace Game.Core.Editor
             var existing = AssetDatabase.LoadAssetAtPath<GameObject>(IconPrefabPath);
             if (existing != null)
             {
-                return existing.GetComponent<FormationUnitIconView>();
+                // 옛 프리팹(그림 자식 없음)도 같은 에셋을 고쳐 갱신한다 - 경로·GUID가 그대로라 패널의 드래그 고스트 연결이 유지된다.
+                ModifyPrefab(IconPrefabPath, root => WireIconArt(root.GetComponent<FormationUnitIconView>(), EditorUIBuilder.EnsureUnitArtChild(root)));
+                return AssetDatabase.LoadAssetAtPath<GameObject>(IconPrefabPath).GetComponent<FormationUnitIconView>();
             }
 
             var go = new GameObject("FormationUnitIcon", typeof(RectTransform));
@@ -92,6 +94,7 @@ namespace Game.Core.Editor
             var so = new SerializedObject(iconView);
             so.FindProperty("iconImage").objectReferenceValue = image;
             so.ApplyModifiedProperties();
+            WireIconArt(iconView, EditorUIBuilder.EnsureUnitArtChild(go));
 
             var savedPrefab = PrefabUtility.SaveAsPrefabAsset(go, IconPrefabPath);
             Object.DestroyImmediate(go);
@@ -172,9 +175,15 @@ namespace Game.Core.Editor
             var layoutElement = EditorUIBuilder.GetOrAddComponent<LayoutElement>(row);
             layoutElement.preferredHeight = RowHeight;
 
-            var aspectFitter = EditorUIBuilder.GetOrAddComponent<AspectRatioFitter>(row);
-            aspectFitter.aspectMode = AspectRatioFitter.AspectMode.HeightControlsWidth;
-            aspectFitter.aspectRatio = RowWidth / RowHeight;
+            // 높이 비율 맞춤(AspectRatioFitter)은 폭을 나중에 바꿔 가로 배치가 다시 계산되지 않았다(해상도 변경 시 겹침, 2026-11-30) -
+            // 선호 폭을 알리는 레이아웃 요소로 바꿔 가로 배치가 폭·위치를 함께 정하게 한다.
+            var oldFitter = row.GetComponent<AspectRatioFitter>();
+            if (oldFitter != null) Object.DestroyImmediate(oldFitter, true);
+            var widthElement = EditorUIBuilder.GetOrAddComponent<HeightRatioLayoutElement>(row);
+            var widthSo = new SerializedObject(widthElement);
+            widthSo.FindProperty("maxHeight").floatValue = RowHeight;
+            widthSo.FindProperty("widthPerHeight").floatValue = RowWidth / RowHeight;
+            widthSo.ApplyModifiedProperties();
 
             var countLabel = row.transform.Find("CountLabel")?.GetComponent<TMP_Text>();
             if (countLabel == null) return;
@@ -226,7 +235,9 @@ namespace Game.Core.Editor
             var existing = AssetDatabase.LoadAssetAtPath<GameObject>(ActivityOverlayPrefabPath);
             if (existing != null && HasUpToDateAnchor(existing))
             {
-                return existing.GetComponent<FormationActivityOverlayView>();
+                // 도착 표시 유닛 그림(설계 129 후속, 2026-11-30) 자식이 없는 옛 프리팹은 같은 에셋을 고쳐 붙인다.
+                ModifyPrefab(ActivityOverlayPrefabPath, root => WireOverlayArt(root.GetComponent<FormationActivityOverlayView>(), root));
+                return AssetDatabase.LoadAssetAtPath<GameObject>(ActivityOverlayPrefabPath).GetComponent<FormationActivityOverlayView>();
             }
 
             var go = new GameObject("FormationActivityOverlay", typeof(RectTransform));
@@ -262,6 +273,7 @@ namespace Game.Core.Editor
             so.FindProperty("iconImage").objectReferenceValue = iconImage;
             so.FindProperty("remainingSecondsText").objectReferenceValue = text;
             so.ApplyModifiedProperties();
+            WireOverlayArt(overlay, go);
 
             go.SetActive(false); // 프리팹 자체는 비활성 원본 - Instantiate 후 SetActivityOverlays가 켠다
 
@@ -329,7 +341,9 @@ namespace Game.Core.Editor
             var existing = AssetDatabase.LoadAssetAtPath<GameObject>(TravelerIconPrefabPath);
             if (existing != null && HasUpToDateAnchor(existing))
             {
-                return existing.GetComponent<Image>();
+                // 걷기 그림(설계 129 §5.4) 자식이 없는 옛 프리팹은 같은 에셋을 고쳐 붙인다.
+                ModifyPrefab(TravelerIconPrefabPath, root => EditorUIBuilder.EnsureUnitArtChild(root));
+                return AssetDatabase.LoadAssetAtPath<GameObject>(TravelerIconPrefabPath).GetComponent<Image>();
             }
 
             var go = new GameObject("FormationTravelerIcon", typeof(RectTransform), typeof(Image));
@@ -342,6 +356,7 @@ namespace Game.Core.Editor
             var image = go.GetComponent<Image>();
             image.color = Color.white; // 불투명(사용자 확정) - 유닛 아이콘 스프라이트를 그대로 보여준다
             image.raycastTarget = false;
+            EditorUIBuilder.EnsureUnitArtChild(go);
             go.SetActive(false); // 프리팹 자체는 비활성 원본 - Instantiate 후 SetMovePaths가 켠다
 
             var savedPrefab = PrefabUtility.SaveAsPrefabAsset(go, TravelerIconPrefabPath);
@@ -350,6 +365,39 @@ namespace Game.Core.Editor
             return savedPrefab.GetComponent<Image>();
         }
 
+        private static void ModifyPrefab(string path, System.Action<GameObject> modify)
+        {
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                modify(root);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        // 그림은 아이콘 위·남은 시간 글자 아래에 둔다.
+        private static void WireOverlayArt(FormationActivityOverlayView overlay, GameObject root)
+        {
+            var artView = EditorUIBuilder.EnsureUnitArtChild(root);
+            root.transform.Find("RemainingSecondsText")?.SetAsLastSibling();
+            var so = new SerializedObject(overlay);
+            so.FindProperty("artView").objectReferenceValue = artView;
+            so.ApplyModifiedProperties();
+        }
+
+        private static void WireIconArt(FormationUnitIconView iconView, UnitArtImageView artView)
+        {
+            var so = new SerializedObject(iconView);
+            so.FindProperty("artView").objectReferenceValue = artView;
+            so.ApplyModifiedProperties();
+        }
+
+        // 정비창 유닛 그림(설계 129 §5.4) - 루트 아래 "UnitArt"(UnitArtImageView, 루트를 꽉 채움) + 그림 Image(입력 안 받음) + 숨긴 SpriteRenderer·Animator.
+        // 루트 Image(아이콘·원)가 클릭·드래그를 받고, 그림은 그 위에 그려지기만 한다. get-or-create라 재실행 안전.
         // 설계 25번 §5 구버전(GridLayoutGroup에 의해 화면 밖으로 밀려나던 LayoutElement 누락 버전,
         // 또는 루트 앵커가 slotContent 좌상단 기준과 안 맞아 자식 좌표가 어긋나던 버전)인지 판별 -
         // 있으면 통째로 재생성한다. 피벗은 검사하지 않는다 - 경로선(위치 컨테이너, pivot=(0,1))과
@@ -433,6 +481,7 @@ namespace Game.Core.Editor
             so.FindProperty("pathLinePrefab").objectReferenceValue = pathLinePrefab;
             so.FindProperty("travelerIconPrefab").objectReferenceValue = travelerIconPrefab;
             so.FindProperty("activityOverlayPrefab").objectReferenceValue = activityOverlayPrefab;
+            // 유닛 그림 조회는 Bootstrap의 UnitVisualCatalogProvider가 DI로 넘긴다(설계 130 검진 8번) - 여기서는 연결하지 않는다.
             so.ApplyModifiedProperties();
         }
 
@@ -447,6 +496,8 @@ namespace Game.Core.Editor
             EditorUIBuilder.SetAnchors(iconGo.GetComponent<RectTransform>(), new Vector2(0.25f, 0.55f), new Vector2(0.75f, 0.92f));
             var iconImage = EditorUIBuilder.EnsureImage(iconGo, Color.white);
             iconImage.preserveAspect = true;
+            // 정보 패널 유닛 표시 = 그림 자리(설계 130 §6.4) - 그림 자식을 아이콘 상자에 겹친다.
+            var artView = EditorUIBuilder.EnsureUnitArtChild(iconGo);
 
             var nameLabel = EditorUIBuilder.EnsureLabel(root.transform, string.Empty);
             EditorUIBuilder.SetAnchors(nameLabel.rectTransform, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.45f));
@@ -455,6 +506,7 @@ namespace Game.Core.Editor
             var so = new SerializedObject(infoView);
             so.FindProperty("iconImage").objectReferenceValue = iconImage;
             so.FindProperty("nameText").objectReferenceValue = nameLabel;
+            so.FindProperty("artView").objectReferenceValue = artView;
             so.ApplyModifiedProperties();
         }
 
@@ -637,9 +689,9 @@ namespace Game.Core.Editor
 
             var layoutGroup = EditorUIBuilder.GetOrAddComponent<HorizontalLayoutGroup>(contentGo);
             layoutGroup.childForceExpandWidth = false;
-            // 높이만 레이아웃이 제어해 행을 칸 높이에 맞춘다(ApplyRowFitToPalette). 가로는 행의 비율 맞춤이 정한 폭을 그대로 쓴다.
+            // 높이·폭 모두 레이아웃이 제어한다 - 폭은 행의 HeightRatioLayoutElement가 알리는 "부모 높이 × 비율"(ApplyRowFitToPalette).
             layoutGroup.childForceExpandHeight = false;
-            layoutGroup.childControlWidth = false;
+            layoutGroup.childControlWidth = true;
             layoutGroup.childControlHeight = true;
             layoutGroup.spacing = 8;
             layoutGroup.padding = new RectOffset(8, 8, 4, 4);

@@ -69,12 +69,11 @@ namespace Game.Core.Editor.DebugTools
             EditorUIBuilder.GetOrAddComponent<PlaceholderDefeatConsequenceRule>(battleManager.gameObject);
             WireRoleGroupMap(battleTestSimulation);
             EditorTableWiring.WireBattleStatTables(battleTestSimulation);
-            // 유닛 캐릭터 애니메이션(설계 123 §5.3, 126 Animator 전환) - Unit Anim Preview 창의 "채택" 내보내기를 먼저 해야 라이브러리가 있다.
-            var unitAnimationLibrary = Game.Core.Editor.Art.UnitAnimationExporter.LoadLibrary();
-            if (unitAnimationLibrary == null) Debug.LogWarning("유닛 애니메이션 라이브러리 없음 - Tools/Game/Art/Unit Anim Preview에서 클립을 채택 내보내기하라.");
-            var simulationSo = new SerializedObject(battleTestSimulation);
-            simulationSo.FindProperty("unitAnimationLibrary").objectReferenceValue = unitAnimationLibrary;
-            simulationSo.ApplyModifiedPropertiesWithoutUndo();
+            // 유닛 시각 정의(설계 130 검진 8번) - 이 씬의 DI에 조회 서비스를 등록한다. 시뮬레이션 규칙은 BattleManager가, 팔레트는 컨트롤러가 넘긴다.
+            var unitVisualCatalogProvider = EditorUIBuilder.GetOrCreateManager<UnitVisualCatalogProvider>(managersRoot.transform, nameof(UnitVisualCatalogProvider));
+            var catalogSo = new SerializedObject(unitVisualCatalogProvider);
+            catalogSo.FindProperty("library").objectReferenceValue = Game.Core.Editor.Art.UnitVisualDefaultsFiller.Fill();
+            catalogSo.ApplyModifiedPropertiesWithoutUndo();
 
             var tacticsRepository = EditorUIBuilder.GetOrCreateManager<InMemoryTacticsRepository>(managersRoot.transform, "InMemoryTacticsRepository");
             EditorTableWiring.WireRoleGroupCatalog(tacticsRepository);
@@ -118,6 +117,7 @@ namespace Game.Core.Editor.DebugTools
 
             SyncManagedComponents(dependencyManager, new MonoBehaviour[]
             {
+                unitVisualCatalogProvider,
                 battleManager,
                 tacticsRepository,
                 panelHost,
@@ -296,31 +296,26 @@ namespace Game.Core.Editor.DebugTools
             EditorUIBuilder.SetAnchors(enemyRoot.GetComponent<RectTransform>(), new Vector2(0.79f, 0.88f), new Vector2(0.98f, 0.99f));
             EditorUIBuilder.EnsureImage(enemyRoot, new Color(0f, 0f, 0f, 0.15f));
 
-            // 아군 3종(전사=사각형/궁수=오각형/방패병=육각형) - PlaceholderCaravanRosterProvider와
-            // 같은 도형 매핑을 재사용한다(FormationPlaceholderIcons, 에디터 어셈블리에서 접근 가능).
+            // 아군 3종·적 3종 - 종류만 직렬화한다. 그림·대체 도형은 Play 때 유닛 시각 정의 항목에서 읽는다(설계 130 - 도형 대응을 여기 다시 적지 않는다).
             var allyIcons = new[]
             {
                 BuildPaletteIcon(allyRoot.transform, "AllyWarrior", 0, new Color(0.75f, 0.87f, 1f, 1f)),
                 BuildPaletteIcon(allyRoot.transform, "AllyArcher", 1, new Color(0.75f, 0.87f, 1f, 1f)),
                 BuildPaletteIcon(allyRoot.transform, "AllyShieldBearer", 2, new Color(0.75f, 0.87f, 1f, 1f)),
             };
-            allyIcons[0].BindAlly("Warrior", FormationPlaceholderIcons.GetOrCreateSquare());
-            allyIcons[1].BindAlly("Archer", FormationPlaceholderIcons.GetOrCreatePentagon());
-            allyIcons[2].BindAlly("ShieldBearer", FormationPlaceholderIcons.GetOrCreateHexagon());
+            allyIcons[0].BindAlly("Warrior");
+            allyIcons[1].BindAlly("Archer");
+            allyIcons[2].BindAlly("ShieldBearer");
 
-            // 적 3종(약탈자=사각형/괴수=삼각형/적대자=원) - BattlePlaceholderSprite.ForEnemyType과 같은
-            // 도형 매핑이지만, 그 클래스는 런타임 전용(internal, Core.asmdef)이라 에디터 어셈블리에서
-            // 접근할 수 없다(BattlePlaceholderSprite 요약 주석 - FormationPlaceholderIcons와 로직이
-            // 겹쳐도 의도적으로 분리돼 있음) - 대신 FormationPlaceholderIcons의 같은 도형을 재사용한다.
             var enemyIcons = new[]
             {
                 BuildPaletteIcon(enemyRoot.transform, "EnemyMarauder", 0, new Color(1f, 0.8f, 0.8f, 1f)),
                 BuildPaletteIcon(enemyRoot.transform, "EnemyMonster", 1, new Color(1f, 0.8f, 0.8f, 1f)),
                 BuildPaletteIcon(enemyRoot.transform, "EnemyAdversary", 2, new Color(1f, 0.8f, 0.8f, 1f)),
             };
-            enemyIcons[0].BindEnemy("Marauder", FormationPlaceholderIcons.GetOrCreateSquare());
-            enemyIcons[1].BindEnemy("Monster", FormationPlaceholderIcons.GetOrCreateTriangle());
-            enemyIcons[2].BindEnemy("Adversary", FormationPlaceholderIcons.GetOrCreateCircle());
+            enemyIcons[0].BindEnemy("Marauder");
+            enemyIcons[1].BindEnemy("Monster");
+            enemyIcons[2].BindEnemy("Adversary");
 
             // 드래그 고스트 - 매번 Instantiate/Destroy하지 않고 하나만 만들어 켜고 끈다.
             var ghostGo = EditorUIBuilder.GetOrCreateUIObject(parent, "UnitPaletteDragGhost");
@@ -328,6 +323,7 @@ namespace Game.Core.Editor.DebugTools
             ghostRect.sizeDelta = new Vector2(64f, 64f);
             var ghostImage = EditorUIBuilder.EnsureImage(ghostGo, Color.white);
             ghostImage.raycastTarget = false;
+            EditorUIBuilder.EnsureUnitArtChild(ghostGo);
             ghostGo.SetActive(false);
             ghostGo.transform.SetAsLastSibling(); // 항상 다른 요소들보다 위에 그려지도록.
 
@@ -347,11 +343,14 @@ namespace Game.Core.Editor.DebugTools
 
             var iconGo = EditorUIBuilder.GetOrCreateUIObject(go.transform, "Icon");
             EditorUIBuilder.SetAnchors(iconGo.GetComponent<RectTransform>(), new Vector2(0.15f, 0.15f), new Vector2(0.85f, 0.85f));
-            EditorUIBuilder.EnsureImage(iconGo, Color.white);
+            var iconImage = EditorUIBuilder.EnsureImage(iconGo, Color.white);
+            iconImage.preserveAspect = true;
+            var artView = EditorUIBuilder.EnsureUnitArtChild(iconGo);
 
             var iconView = EditorUIBuilder.GetOrAddComponent<BattleTestPaletteIconView>(go);
             var so = new SerializedObject(iconView);
-            so.FindProperty("iconImage").objectReferenceValue = iconGo.GetComponent<Image>();
+            so.FindProperty("iconImage").objectReferenceValue = iconImage;
+            so.FindProperty("artView").objectReferenceValue = artView;
             so.ApplyModifiedProperties();
 
             return iconView;
@@ -361,6 +360,7 @@ namespace Game.Core.Editor.DebugTools
         {
             var so = new SerializedObject(paletteView);
             so.FindProperty("dragGhost").objectReferenceValue = dragGhost;
+            so.FindProperty("dragGhostArt").objectReferenceValue = dragGhost.GetComponentInChildren<UnitArtImageView>(true);
             so.FindProperty("cameraView").objectReferenceValue = cameraView;
 
             var allyProperty = so.FindProperty("allyIcons");

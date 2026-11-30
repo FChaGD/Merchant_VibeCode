@@ -11,7 +11,7 @@ namespace Game.Core.Editor.Art
     public sealed class UnitAnimExportRequest
     {
         public string UnitKind;
-        // UnitAnimState 이름(Idle·Walk·Attack).
+        // 공용 컨트롤러 상태 이름(Idle·Walk·Attack 및 _Left·_Right, 설계 129).
         public string Action;
         // ArtSource/UnitAnim 기준 "날짜/클립폴더".
         public string SourceFolder;
@@ -19,8 +19,8 @@ namespace Game.Core.Editor.Art
         public string TimingFile;
         // 타격 원본 프레임 번호(1부터), 공격 계열만. 0 = 없음.
         public int HitSourceFrame;
-        // 기본 공격 클립(Attack)의 그림 방향(설계 127) - Attack 내보내기 때만 라이브러리에 저장, 다른 동작은 기존 값 유지.
-        public UnitArtFacing AttackFacing;
+        // 기본 클립(Idle·Walk·Attack)의 그림 방향(설계 127·129) - 기본 클립 내보내기 때만 그 상태 칸에 저장, 다른 동작은 기존 값 유지.
+        public UnitArtFacing Facing;
     }
 
     public sealed class UnitAnimExportResult
@@ -55,6 +55,16 @@ namespace Game.Core.Editor.Art
 
         public static UnitAnimatorLibrary LoadLibrary() => AssetDatabase.LoadAssetAtPath<UnitAnimatorLibrary>(LibraryPath);
 
+        public static UnitAnimatorLibrary LoadOrCreateLibrary()
+        {
+            var library = LoadLibrary();
+            if (library != null) return library;
+            EnsureFolder(OutputRoot);
+            library = ScriptableObject.CreateInstance<UnitAnimatorLibrary>();
+            AssetDatabase.CreateAsset(library, LibraryPath);
+            return library;
+        }
+
         public static UnitAnimExportResult Export(UnitAnimExportRequest req)
         {
             var error = Validate(req, out var sourceFrames, out var timeline);
@@ -73,6 +83,8 @@ namespace Game.Core.Editor.Art
             RegisterInLibrary(req, aoc);
             WriteRecord(folder, req, timeline);
             AssetDatabase.SaveAssets();
+            // 새 프레임은 원본 규격 그대로라 같은 종류의 다른 클립과 크기·밀도·기준점이 다르다 - 종류 전체를 다시 맞춘다(설계 129 §5.5).
+            UnitClipNormalizer.NormalizeKind(req.UnitKind);
 
             return new UnitAnimExportResult { Ok = true, ClipPath = clipPath, ScaleWarning = CheckScale(req, headWidthUnits) };
         }
@@ -105,7 +117,16 @@ namespace Game.Core.Editor.Art
             {
                 return e.Message;
             }
-            return ValidateAttackTiming(req, timeline);
+            return ValidateBaseClipExists(req) ?? ValidateAttackTiming(req, timeline);
+        }
+
+        // 방향 전용 클립(_Left·_Right)은 같은 상태 기본 클립이 먼저 있어야 한다(설계 127 규칙을 대기·걷기로 확장, 129 §5.5) - 대체 규칙의 마지막이 기본 클립이기 때문.
+        private static string ValidateBaseClipExists(UnitAnimExportRequest req)
+        {
+            if (!UnitAnimatorNames.IsDirectional(req.Action)) return null;
+            var baseState = UnitAnimatorNames.BaseOf(req.Action);
+            var aoc = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(OverridePath(req.UnitKind));
+            return UnitAttackTimingReader.HasClip(aoc, baseState) ? null : $"{req.UnitKind}에 기본 {baseState} 클립이 없다 - 기본 클립을 먼저 내보내라";
         }
 
         // 설계 127 §5.4 - 시뮬레이션은 유닛당 타격 값 하나(기본 클립)만 받으므로 방향별 클립은 기본과 타이밍이 같아야 한다.
@@ -116,11 +137,7 @@ namespace Game.Core.Editor.Art
             var aoc = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(OverridePath(req.UnitKind));
             var timing = new UnitAttackTiming(timeline.HitTime, timeline.Length);
             if (req.Action != UnitAnimatorNames.Attack)
-            {
-                if (!UnitAttackTimingReader.HasClip(aoc, UnitAnimatorNames.Attack))
-                    return $"{req.UnitKind}에 기본 공격(Attack) 클립이 없다 - 기본 공격을 먼저 내보내라";
                 return UnitAttackTimingReader.Describe(req.Action, UnitAttackTimingReader.Read(aoc), timing);
-            }
             foreach (var side in new[] { UnitAnimatorNames.AttackLeft, UnitAnimatorNames.AttackRight })
             {
                 if (!UnitAttackTimingReader.HasClip(aoc, side)) continue;
@@ -130,7 +147,7 @@ namespace Game.Core.Editor.Art
             return null;
         }
 
-        // 공용 컨트롤러 - 상태 3개, 전이 없음(상태는 코드가 정한다, §5.1). 각 상태 Motion은 자리표시 빈 클립.
+        // 공용 컨트롤러 - 상태 9개(설계 129), 전이 없음(상태는 코드가 정한다, 설계 126 §5.1). 각 상태 Motion은 자리표시 빈 클립.
         private static AnimatorController GetOrCreateBaseController()
         {
             EnsureFolder(OutputRoot);
@@ -212,23 +229,23 @@ namespace Game.Core.Editor.Art
 
         private static void RegisterInLibrary(UnitAnimExportRequest req, AnimatorOverrideController aoc)
         {
-            var library = LoadLibrary();
-            if (library == null)
-            {
-                library = ScriptableObject.CreateInstance<UnitAnimatorLibrary>();
-                AssetDatabase.CreateAsset(library, LibraryPath);
-            }
+            var library = LoadOrCreateLibrary();
             var unitKind = req.UnitKind;
-            var facing = req.Action == UnitAnimatorNames.Attack ? req.AttackFacing : library.FindEntry(unitKind)?.AttackFacing ?? UnitArtFacing.Front;
             var existing = library.FindEntry(unitKind);
-            var entries = library.Entries.Where(e => e != null && e.UnitKind != unitKind).ToList();
-            var entry = new UnitAnimatorLibrary.Entry(unitKind, aoc, facing);
-            // 투사체 그림은 별도 메뉴(UnitProjectileImporter)가 채운다 - 동작 내보내기가 지우지 않게 옮겨 담는다(설계 128).
-            if (existing != null) entry.SetProjectile(existing.ProjectileSprite, existing.ProjectileLaunchOffset);
-            entries.Add(entry);
-            library.SetEntries(entries.OrderBy(e => e.UnitKind, StringComparer.Ordinal).ToList());
+            var facings = existing?.Facings ?? default;
+            // 기본 클립을 내보낼 때만 그 상태의 그림 방향을 바꾸고, 나머지 상태 값은 그대로 옮겨 담는다.
+            if (!UnitAnimatorNames.IsDirectional(req.Action)) facings = WithFacing(facings, UnitAnimatorNames.AnimStateOf(req.Action), req.Facing);
+            // 그림·방향만 바꾼다 - 투사체 그림(설계 128)·아이콘·그림 대체 도형(설계 130)은 라이브러리가 그대로 둔다(EditMode 테스트로 확인).
+            library.SetArt(unitKind, aoc, facings);
             EditorUtility.SetDirty(library);
         }
+
+        private static UnitArtFacings WithFacing(UnitArtFacings facings, UnitAnimState state, UnitArtFacing facing) => state switch
+        {
+            UnitAnimState.Walk => new UnitArtFacings(facings.Idle, facing, facings.Attack),
+            UnitAnimState.Attack => new UnitArtFacings(facings.Idle, facings.Walk, facing),
+            _ => new UnitArtFacings(facing, facings.Walk, facings.Attack),
+        };
 
         // 정본이 Unity로 넘어간 뒤에도 "어느 시안에서 왔나"를 찾을 수 있게 채택 당시 근거를 남긴다(§5.2).
         private static void WriteRecord(string folder, UnitAnimExportRequest req, UnitClipTimeline timeline)
@@ -240,7 +257,7 @@ namespace Game.Core.Editor.Art
                 $"source: ArtSource/UnitAnim/{req.SourceFolder}",
                 $"timing: {Path.GetFileName(req.TimingFile)}",
                 $"hit: {(req.HitSourceFrame > 0 ? req.HitSourceFrame.ToString() : "-")}",
-                $"facing: {(req.Action == UnitAnimatorNames.Attack ? req.AttackFacing.ToString() : "-")}",
+                $"facing: {(UnitAnimatorNames.IsDirectional(req.Action) ? "-" : req.Facing.ToString())}",
                 $"length: {timeline.Length:0.000}",
             };
             var path = $"{folder}/{ExportRecordName}";

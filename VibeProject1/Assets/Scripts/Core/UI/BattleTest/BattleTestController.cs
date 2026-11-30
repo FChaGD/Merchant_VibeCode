@@ -82,7 +82,7 @@ namespace Game.Core
             pauseButton.onClick.AddListener(() => battleTestSimulation.Pause());
             resetButton.onClick.AddListener(() => battleTestSimulation.ResetToSetup());
 
-            paletteView.Bind(battleTestSimulation);
+            paletteView.Bind(battleTestSimulation, registrar.TryResolve<IUnitVisualReader>(out var visualReader) ? visualReader : null);
             unitPickerView.Bind(HandleUnitClicked);
             unitPickerView.BindSpawnPointHandler(spawnPointPanelView.Show);
             battleTestSimulation.OnReset += HandleSimulationReset;

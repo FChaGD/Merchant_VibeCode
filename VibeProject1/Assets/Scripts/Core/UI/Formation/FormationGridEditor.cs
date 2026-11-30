@@ -103,7 +103,10 @@ namespace Game.Core
 
             var rootCanvas = panelRoot.GetComponentInParent<Canvas>()?.rootCanvas;
             var grid = gridView;
-            dragCoordinator.Rebind(dragGhostPrefab, rootCanvas, () => grid.IconWorldSize);
+            dragCoordinator.Rebind(dragGhostPrefab, rootCanvas, () => grid.IconWorldSize, (ghost, unit) =>
+            {
+                ghost.BindArt(grid.FindArt(unit), still: true);
+            });
 
             panelRoot.SetActive(false);
             return true;
@@ -115,10 +118,13 @@ namespace Game.Core
         // 재배정될 때마다 다시 칠하므로, 편집기는 따로 다시 적용하지 않는다. null = 해제.
         public void SetCellTints(IReadOnlyDictionary<int, Color> tints) => gridView?.SetCellTints(tints);
 
-        public void SetSources(ICaravanRosterProvider rosterProvider, IUnitConditionRepository conditionRepository)
+        public void SetSources(ICaravanRosterProvider rosterProvider, IUnitConditionRepository conditionRepository, IUnitVisualReader visualReader)
         {
             this.rosterProvider = rosterProvider;
             this.conditionRepository = conditionRepository;
+            // 격자·정보 패널 그림(설계 130 검진 8번).
+            gridView?.SetVisualReader(visualReader);
+            infoPanelView?.SetVisualReader(visualReader);
         }
 
         public void Open()

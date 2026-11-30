@@ -11,21 +11,22 @@ namespace Game.Core
         private readonly TableEnemyTypeCompositionProvider enemyProvider;
         private readonly IDamageFormula damageFormula;
         private readonly IUnitSpatialQuery spatialQuery;
-        private readonly BattleTestUnitArtSource art;
+        // 유닛 시각 정의 - 시뮬레이션 규칙이 주입 받은 것을 넘긴다(설계 130 검진 8번).
+        private IUnitVisualReader art = UnitArtSource.None;
 
         public bool IsAlly => false;
         public BattleTestRoster Roster { get; } = new();
         public PartyMorale Morale { get; private set; }
         public MoraleWaveCoordinator WaveCoordinator { get; private set; }
 
-        public BattleTestEnemySide(TableEnemyTypeCompositionProvider enemyProvider, IDamageFormula damageFormula, IUnitSpatialQuery spatialQuery,
-            UnitAnimatorLibrary animationLibrary = null)
+        public BattleTestEnemySide(TableEnemyTypeCompositionProvider enemyProvider, IDamageFormula damageFormula, IUnitSpatialQuery spatialQuery)
         {
-            art = new BattleTestUnitArtSource(animationLibrary);
             this.enemyProvider = enemyProvider;
             this.damageFormula = damageFormula;
             this.spatialQuery = spatialQuery;
         }
+
+        public void SetVisualReader(IUnitVisualReader reader) => art = reader ?? UnitArtSource.None;
 
         public void BeginBattle(float fieldRadius)
         {
@@ -38,21 +39,21 @@ namespace Game.Core
         public BattleCharacterUnit CreatePreviewUnit(BattleTestRoster.Entry entry)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
-            var (controller, attackFacing, projectileArt) = FindArt(entry.Kind);
-            return new BattleCharacterUnit(entry.Position, isAlly: false, stats, damageFormula, new PartyMorale(), new MoraleWaveCoordinator(0f), spatialQuery, 0f, icon: BattlePlaceholderSprite.ForEnemyType(entry.Kind.ToEnemyType()),
-                animatorController: controller, attackArtFacing: attackFacing, projectileArt: projectileArt);
+            var (controller, facings, projectileArt) = FindArt(entry.Kind);
+            return new BattleCharacterUnit(entry.Position, isAlly: false, stats, damageFormula, new PartyMorale(), new MoraleWaveCoordinator(0f), spatialQuery, 0f, icon: art.ArtPlaceholderOf(UnitKindKey(entry.Kind)),
+                animatorController: controller, artFacings: facings, projectileArt: projectileArt);
         }
 
         public BattleCharacterUnit CreateBattleUnit(BattleTestRoster.Entry entry, BattleTestBattleContext context)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
-            var (controller, attackFacing, projectileArt) = FindArt(entry.Kind);
-            return new BattleCharacterUnit(entry.Position, isAlly: false, stats, damageFormula, Morale, WaveCoordinator, spatialQuery, context.FleeTravelDistance, icon: BattlePlaceholderSprite.ForEnemyType(entry.Kind.ToEnemyType()),
-                animatorController: controller, attackTiming: art.ReadTiming(UnitKindKey(entry.Kind), controller), attackArtFacing: attackFacing,
+            var (controller, facings, projectileArt) = FindArt(entry.Kind);
+            return new BattleCharacterUnit(entry.Position, isAlly: false, stats, damageFormula, Morale, WaveCoordinator, spatialQuery, context.FleeTravelDistance, icon: art.ArtPlaceholderOf(UnitKindKey(entry.Kind)),
+                animatorController: controller, attackTiming: art.ReadTiming(UnitKindKey(entry.Kind), controller), artFacings: facings,
                 projectileLauncher: context.ProjectileLauncher, projectileArt: projectileArt);
         }
 
-        private (AnimatorOverrideController controller, UnitArtFacing attackFacing, UnitProjectileArt projectileArt) FindArt(BattleTestUnitKind kind) => art.Find(UnitKindKey(kind));
+        private (AnimatorOverrideController controller, UnitArtFacings facings, UnitProjectileArt projectileArt) FindArt(BattleTestUnitKind kind) => art.Find(UnitKindKey(kind));
 
         private static string UnitKindKey(BattleTestUnitKind kind) => kind.ToEnemyType();
     }

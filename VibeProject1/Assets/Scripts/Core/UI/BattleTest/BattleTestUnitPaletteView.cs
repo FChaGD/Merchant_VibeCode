@@ -17,6 +17,9 @@ namespace Game.Core
         // 값 - 고스트 크기를 실제 유닛 크기와 동기화하기 위한 기준치다(유닛 타입별 HP 편차는 드래그
         // 미리보기 단계에선 무시). 두 값이 갈라지면 다시 어긋나므로 바뀌면 함께 맞출 것.
         private const float ReferenceUnitWorldDiameter = 0.6f;
+        // 그림 높이(BattleCharacterUnitView - 그림 1m). 그림 고스트는 상자 높이 = 1m로 그린다(UnitArtImageView: 1m = 상자 높이).
+        private const float ArtUnitWorldHeight = 1f;
+        private static readonly Color HiddenGhostColor = new(1f, 1f, 1f, 0f);
 
         // 매번 Instantiate/Destroy하지 않고 하나만 만들어 켜고 끈다(CLAUDE.md 최적화 컨벤션 - UI
         // 오브젝트 get-or-create 재사용). 인스톨러가 Canvas 아래에 미리 만들어두고 처음엔 꺼둔다.
@@ -24,25 +27,48 @@ namespace Game.Core
         [SerializeField] private BattleFieldWorldCameraView cameraView;
         [SerializeField] private BattleTestPaletteIconView[] allyIcons;
         [SerializeField] private BattleTestPaletteIconView[] enemyIcons;
+        // 고스트 그림(설계 130) - 옛 씬이면 null(대체 도형만).
+        [SerializeField] private UnitArtImageView dragGhostArt;
 
         private ILiveUnitSpawner spawner;
         private BattleTestPaletteIconView draggingSource;
 
-        public void Bind(ILiveUnitSpawner spawner)
+        /// <param name="visualReader">유닛 시각 정의(설계 130 검진 8번) - 컨트롤러가 이 씬의 DI에서 찾아 넘긴다. null이면 그림 없이 기본 도형.</param>
+        public void Bind(ILiveUnitSpawner spawner, IUnitVisualReader visualReader)
         {
             this.spawner = spawner;
 
-            foreach (var icon in allyIcons) icon.SetHandlers(HandleBeginDrag, HandleDrag, HandleEndDrag);
-            foreach (var icon in enemyIcons) icon.SetHandlers(HandleBeginDrag, HandleDrag, HandleEndDrag);
+            var source = visualReader ?? UnitArtSource.None;
+            foreach (var icon in allyIcons)
+            {
+                icon.SetHandlers(HandleBeginDrag, HandleDrag, HandleEndDrag);
+                icon.ShowArt(source);
+            }
+            foreach (var icon in enemyIcons)
+            {
+                icon.SetHandlers(HandleBeginDrag, HandleDrag, HandleEndDrag);
+                icon.ShowArt(source);
+            }
         }
 
         private void HandleBeginDrag(BattleTestPaletteIconView source, PointerEventData eventData)
         {
             draggingSource = source;
-            dragGhost.sprite = source.Icon;
             dragGhost.transform.position = eventData.position;
-            UpdateGhostSize();
+            // 켜진 뒤에 그림을 평가한다 - 꺼진 오브젝트의 Animator는 첫 프레임을 평가하지 못한다.
             dragGhost.gameObject.SetActive(true);
+            UpdateGhostSize();
+            var art = source.Art;
+            if (art.HasArt && dragGhostArt != null)
+            {
+                dragGhostArt.ShowFirstFrame(art.Controller, art.Facings);
+                dragGhost.color = HiddenGhostColor;
+            }
+            else
+            {
+                if (dragGhostArt != null) dragGhostArt.Clear();
+                art.ApplyPlaceholderTo(dragGhost, null);
+            }
         }
 
         private void HandleDrag(PointerEventData eventData)
@@ -60,7 +86,8 @@ namespace Game.Core
             if (cameraView == null) return;
 
             var pixelsPerWorldUnit = Screen.height / (2f * cameraView.CurrentOrthographicSize);
-            var screenDiameter = ReferenceUnitWorldDiameter * pixelsPerWorldUnit;
+            var worldSize = draggingSource != null && draggingSource.Art.HasArt ? ArtUnitWorldHeight : ReferenceUnitWorldDiameter;
+            var screenDiameter = worldSize * pixelsPerWorldUnit;
             // Screen Space Overlay 캔버스는 CanvasScaler가 sizeDelta(캔버스 설계 단위)를
             // scaleFactor배 해서 실제 화면 픽셀로 그린다 - transform.position은 화면 픽셀 그대로
             // 대응되지만 sizeDelta는 그렇지 않으므로 scaleFactor로 나눠 보정해야 한다.

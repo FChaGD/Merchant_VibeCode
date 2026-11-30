@@ -58,6 +58,7 @@ namespace Game.Core
             // 상행 관리 데이터 시스템이 아직 없어 선택적으로 조회한다 - 등록되면 자동으로 연결된다.
             registrar.TryResolve<ICaravanRosterProvider>(out var caravanRosterProvider);
             registrar.TryResolve<IFormationRepository>(out var formationRepository);
+            registrar.TryResolve<IUnitVisualReader>(out var unitVisualReader); // 정비창 그림(설계 130 검진 8번)
             registrar.TryResolve<IUnitConditionRepository>(out var unitConditionRepository);
             registrar.TryResolve<ITacticsRepository>(out var tacticsRepository);
             registrar.TryResolve<ITripCurrentLocationRepository>(out var currentLocationRepository);
@@ -85,7 +86,7 @@ namespace Game.Core
 
             // Formation UI(정비창)는 Hub 전용이 아니다 - Field도 자신만의 화면 요소를 갖고 있어
             // (FieldUIInstaller 참고) 여기서도 다시 등록해야 "정비창 재호출"이 동작한다.
-            formationPanel.RegisterFieldFormationUI(sceneUIRoot, caravanRosterProvider, formationRepository, unitConditionRepository, fieldActivityRepository, uiManager);
+            formationPanel.RegisterFieldFormationUI(sceneUIRoot, caravanRosterProvider, formationRepository, unitConditionRepository, fieldActivityRepository, unitVisualReader, uiManager);
             panelRegistrar.RegisterPopupPanel(formationPanel);
 
             tacticsPanel.RegisterTacticsUI(sceneUIRoot, tacticsRepository, uiManager);

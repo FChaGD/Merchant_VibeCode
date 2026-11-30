@@ -87,6 +87,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Core::Game.Core.FormationActivityOverlayView
   iconImage: {fileID: 7601806888947995870}
   remainingSecondsText: {fileID: 6494835813592277816}
+  artView: {fileID: 0}
 --- !u!1 &4387814618888911381
 GameObject:
   m_ObjectHideFlags: 0

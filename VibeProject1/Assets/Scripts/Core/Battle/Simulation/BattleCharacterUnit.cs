@@ -62,7 +62,7 @@ namespace Game.Core
         // 타입 구분용 도형(약탈자/괴수/적대자)이 채워져 들어온다(LiveBattleSimulationRule 참고).
         public Sprite Icon => icon;
         public RuntimeAnimatorController AnimatorController => animatorController;
-        public UnitArtFacing AttackArtFacing { get; }
+        public UnitArtFacings ArtFacings { get; }
         public bool IsRanged { get; }
         public UnitProjectileArt ProjectileArt { get; }
         public event Action OnDied;
@@ -140,7 +140,7 @@ namespace Game.Core
             PartyMorale partyMorale, MoraleWaveCoordinator waveCoordinator, IUnitSpatialQuery spatialQuery, float fleeTravelDistance,
             UnitTacticsBehaviors tacticsBehaviors = null, Sprite icon = null, float? startingHp = null,
             IObstacleNavigator obstacleNavigator = null, RuntimeAnimatorController animatorController = null,
-            UnitAttackTiming attackTiming = default, UnitArtFacing attackArtFacing = UnitArtFacing.Front,
+            UnitAttackTiming attackTiming = default, UnitArtFacings artFacings = default,
             IProjectileLauncher projectileLauncher = null, UnitProjectileArt projectileArt = null)
         {
             Position = startPosition;
@@ -154,7 +154,7 @@ namespace Game.Core
             this.tacticsBehaviors = tacticsBehaviors;
             this.icon = icon;
             this.animatorController = animatorController;
-            AttackArtFacing = attackArtFacing;
+            ArtFacings = artFacings;
             // 사거리는 전투 중 바뀌지 않아 생성 때 한 번 판별한다.
             IsRanged = ProjectileTuning.IsRanged(stats.Range);
             this.projectileLauncher = projectileLauncher;

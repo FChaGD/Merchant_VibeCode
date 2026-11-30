@@ -187,6 +187,7 @@ namespace Game.Core.Editor
         {
             var liveBattleSimulationRule = EditorUIBuilder.GetOrAddComponent<LiveBattleSimulationRule>(battleManager.gameObject);
             EditorTableWiring.WireBattleStatTables(liveBattleSimulationRule);
+            // 유닛 그림·대체 도형은 UnitVisualCatalogProvider가 등록한 조회 서비스를 BattleManager가 주입한다(설계 130 검진 8번).
             EditorUIBuilder.GetOrAddComponent<PlaceholderDefeatConsequenceRule>(battleManager.gameObject);
         }
 
@@ -258,7 +259,10 @@ namespace Game.Core.Editor
 
             // 배치 UI의 "적용" 버튼이 반영할 대상 - 현재 플레이 세션 동안만 유지되는 인메모리 저장소.
             var placeholderRosterProvider = EditorUIBuilder.GetOrCreateManager<PlaceholderCaravanRosterProvider>(uiManager.transform, nameof(PlaceholderCaravanRosterProvider));
-            WirePlaceholderRosterIcons(placeholderRosterProvider);
+
+            // 유닛 시각 정의 라이브러리를 참조하는 유일한 컴포넌트(설계 130 검진 8번) - 로스터 아이콘·전투 그림·정비창이 DI로 같은 조회 서비스를 쓴다.
+            var unitVisualCatalogProvider = EditorUIBuilder.GetOrCreateManager<UnitVisualCatalogProvider>(uiManager.transform, nameof(UnitVisualCatalogProvider));
+            WireUnitVisualCatalog(unitVisualCatalogProvider);
 
             var formationRepository = EditorUIBuilder.GetOrCreateManager<InMemoryFormationRepository>(uiManager.transform, nameof(InMemoryFormationRepository));
 
@@ -376,6 +380,7 @@ namespace Game.Core.Editor
             return new MonoBehaviour[]
             {
                 placeholderRosterProvider,
+                unitVisualCatalogProvider,
                 formationRepository,
                 unitConditionRepository,
                 tacticsRepository,
@@ -614,15 +619,12 @@ namespace Game.Core.Editor
             so.ApplyModifiedProperties();
         }
 
-        private static void WirePlaceholderRosterIcons(PlaceholderCaravanRosterProvider provider)
+        // 기본값 채우기 메뉴로 항목을 보장한 뒤 라이브러리를 연결한다(설계 130 §6.6).
+        private static void WireUnitVisualCatalog(UnitVisualCatalogProvider provider)
         {
-            var serializedProvider = new SerializedObject(provider);
-            serializedProvider.FindProperty("warriorIcon").objectReferenceValue = FormationPlaceholderIcons.GetOrCreateSquare();
-            serializedProvider.FindProperty("archerIcon").objectReferenceValue = FormationPlaceholderIcons.GetOrCreatePentagon();
-            serializedProvider.FindProperty("shieldBearerIcon").objectReferenceValue = FormationPlaceholderIcons.GetOrCreateHexagon();
-            serializedProvider.FindProperty("wagonIcon").objectReferenceValue = FormationPlaceholderIcons.GetOrCreateTriangle();
-            serializedProvider.FindProperty("facilityIcon").objectReferenceValue = FormationPlaceholderIcons.GetOrCreateCircle();
-            serializedProvider.ApplyModifiedProperties();
+            var so = new SerializedObject(provider);
+            so.FindProperty("library").objectReferenceValue = Art.UnitVisualDefaultsFiller.Fill();
+            so.ApplyModifiedProperties();
         }
 
         // 아이템 카테고리 4종이 전부 같은 필드 이름(itemTable/itemStrings)을 쓰므로 경로만 받는 공용

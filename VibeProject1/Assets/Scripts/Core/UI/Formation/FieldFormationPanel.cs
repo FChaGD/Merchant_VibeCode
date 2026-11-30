@@ -56,7 +56,7 @@ namespace Game.Core
 
         private bool IsRepairing => currentPolicy != null && currentPolicy == repairPolicy;
 
-        public void RegisterFieldFormationUI(SceneUIRoot sceneUIRoot, ICaravanRosterProvider rosterProvider, IFormationRepository formationRepository, IUnitConditionRepository conditionRepository, IFieldFormationActivityRepository activityRepository, IPanelNavigator uiManager)
+        public void RegisterFieldFormationUI(SceneUIRoot sceneUIRoot, ICaravanRosterProvider rosterProvider, IFormationRepository formationRepository, IUnitConditionRepository conditionRepository, IFieldFormationActivityRepository activityRepository, IUnitVisualReader visualReader, IPanelNavigator uiManager)
         {
             this.rosterProvider = rosterProvider;
             this.formationRepository = formationRepository;
@@ -87,7 +87,7 @@ namespace Game.Core
                 return;
             }
 
-            gridEditor.SetSources(rosterProvider, conditionRepository);
+            gridEditor.SetSources(rosterProvider, conditionRepository, visualReader);
 
             closeButton.onClick.RemoveAllListeners();
             closeButton.onClick.AddListener(() => uiManager.Close(PanelId));

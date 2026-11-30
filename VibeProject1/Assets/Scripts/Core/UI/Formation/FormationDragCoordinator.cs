@@ -27,8 +27,13 @@ namespace Game.Core
         // DraggedFromSlot==null인 팔레트 드래그와 구분하기 위한 별도 플래그.
         public bool IsRedirect { get; private set; }
 
-        public void Rebind(FormationUnitIconView dragGhostPrefab, Canvas rootCanvas, Func<float> ghostWorldSizeProvider)
+        // 고스트에 유닛 그림(대기 첫 프레임 정지, 설계 129 §5.4)을 입힌다 - 그림 조회는 정비창 뷰가 알고, 조율자는 라이브러리를 직접 알지 않는다.
+        private Action<FormationUnitIconView, IFormationUnit> bindGhostArt;
+        private const float GhostAlpha = 0.6f;
+
+        public void Rebind(FormationUnitIconView dragGhostPrefab, Canvas rootCanvas, Func<float> ghostWorldSizeProvider, Action<FormationUnitIconView, IFormationUnit> bindGhostArt = null)
         {
+            this.bindGhostArt = bindGhostArt;
             this.dragGhostPrefab = dragGhostPrefab;
             this.rootCanvas = rootCanvas;
             this.ghostWorldSizeProvider = ghostWorldSizeProvider;
@@ -75,6 +80,10 @@ namespace Game.Core
             {
                 dragGhost = UnityEngine.Object.Instantiate(dragGhostPrefab, rootCanvas.transform);
                 dragGhost.SetRaycastTarget(false);
+                // 고스트 전체(아이콘·그림)를 반투명하게(사용자 확정 2026-11-30). 고스트 프리팹은 칸 아이콘과 같은 프리팹이라 프리팹 대신 인스턴스에 붙인다.
+                var ghostGroup = dragGhost.gameObject.AddComponent<CanvasGroup>();
+                ghostGroup.alpha = GhostAlpha;
+                ghostGroup.blocksRaycasts = false;
             }
 
             if (dragGhost == null)
@@ -85,6 +94,8 @@ namespace Game.Core
             dragGhost.Bind(unit);
             ApplyGhostSize();
             dragGhost.gameObject.SetActive(true);
+            // 첫 프레임을 Animator로 한 번 평가하므로 켠 뒤에 입힌다(꺼진 오브젝트의 Animator는 평가되지 않는다).
+            bindGhostArt?.Invoke(dragGhost, unit);
             dragGhost.transform.SetAsLastSibling();
             UpdateGhostPosition(eventData);
         }

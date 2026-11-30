@@ -11,7 +11,7 @@ namespace Game.Core
     /// (BattleManager 무변경). 승패 조건: 적 전멸(사망+도주)=Victory, 모든 마차 파괴 또는 전투 가능 아군
     /// (캐릭터+시설) 없음=Defeat(Docs/기획/시스템/73번).
     /// </summary>
-    public class LiveBattleSimulationRule : MonoBehaviour, IBattleResultRule, IRequiresFormationReader, IRequiresCaravanRoster, IRequiresTacticsReader, IRequiresUnitConditionRepository, IRequiresFieldFormationActivityRepository, IRequiresTradeGoodsReader, IRequiresCaravanAssetDurability, IBattleSimulationEvents, IPausableBattleSimulation, IObstacleFieldDebugSource
+    public class LiveBattleSimulationRule : MonoBehaviour, IBattleResultRule, IRequiresFormationReader, IRequiresCaravanRoster, IRequiresTacticsReader, IRequiresUnitConditionRepository, IRequiresFieldFormationActivityRepository, IRequiresTradeGoodsReader, IRequiresCaravanAssetDurability, IRequiresUnitVisualReader, IBattleSimulationEvents, IPausableBattleSimulation, IObstacleFieldDebugSource
     {
         // 직업→역할군 매핑 - 실제 데이터(직업별 항목)는 에디터에서 에셋을 만들어 채운다
         // (Docs/설계/12번 §2.1). 비어있으면 UnitTacticsProfileResolver가 경고 후 기본값으로 대체한다.
@@ -23,6 +23,12 @@ namespace Game.Core
         [SerializeField] private CharacterStatsTableAsset characterStatsTable;
         [SerializeField] private EnemyStatsTableAsset enemyStatsTable;
         [SerializeField] private EnemyEncounterCompositionTableAsset enemyEncounterCompositionTable;
+        // 유닛 시각 정의(설계 129 §5.2·130 검진 8번) - 배틀 테스트와 같은 그림·타격 값·대체 도형을 실제 전투 유닛에 넘긴다. BattleManager가 주입하고,
+        // 없으면(옛 씬·테스트 직접 생성) 전부 기존 도형·즉시 피해.
+        private IUnitVisualReader visualReader;
+        private IUnitVisualReader ArtSource => visualReader ?? UnitArtSource.None;
+
+        public void SetUnitVisualReader(IUnitVisualReader reader) => visualReader = reader;
 
         private IBattleUnitStatProvider statProvider;
         private readonly IEncounterSpawnPointSelector spawnSelector = new UniformRandomSpawnPointSelector();
@@ -363,7 +369,12 @@ namespace Game.Core
                 tacticsBehaviors = UnitTacticsBehaviorsFactory.Build(profile, midBattleStandardActivityRadius, midBattleFieldRadius, spatialQuery, midBattleFrontlineCoordinator, midBattleRangedSurroundCoordinator);
             }
 
-            var characterUnit = new BattleCharacterUnit(position, isAlly: true, stats, damageFormula, midBattleAllyMorale, midBattleAllyWaveCoordinator, spatialQuery, midBattleFleeTravelDistance, tacticsBehaviors, startingHp: startingHp, obstacleNavigator: midBattleObstacleNavigator, projectileLauncher: midBattleProjectiles);
+            // 그림·타격 값은 배틀 테스트와 같은 인자로 넘긴다(설계 129 §3 "실제 전투 규칙") - 그림 있는 직업은 타격 프레임 피해·공격 중 이동 정지(설계 124·125).
+            var (controller, facings, projectileArt) = ArtSource.Find(mercenaryClass);
+            // 그림 없는 직업(방패병)은 유닛 시각 정의의 그림 대체 도형 × 진영 색(설계 130 §6.4) - 정비창과 같은 모양.
+            var characterUnit = new BattleCharacterUnit(position, isAlly: true, stats, damageFormula, midBattleAllyMorale, midBattleAllyWaveCoordinator, spatialQuery, midBattleFleeTravelDistance, tacticsBehaviors, startingHp: startingHp, obstacleNavigator: midBattleObstacleNavigator,
+                icon: ArtSource.ArtPlaceholderOf(mercenaryClass), animatorController: controller, attackTiming: ArtSource.ReadTiming(mercenaryClass, controller), artFacings: facings,
+                projectileLauncher: midBattleProjectiles, projectileArt: projectileArt);
             allyUnitIds.Add((unitId, characterUnit));
             return characterUnit;
         }
@@ -406,10 +417,19 @@ namespace Game.Core
             var composition = enemyProvider.GetEncounterComposition();
             currentEnemyType = composition.Count > 0 ? composition[0].EnemyType : null; // 전투마다 한 종류 - 결과에 실어 퀘스트가 거른다(설계 107번 §6.1)
             return composition
-                .Select(enemyStats => (IBattleCombatant)new BattleCharacterUnit(
-                    spawnCenter, isAlly: false, enemyStats, damageFormula, enemyMorale, enemyWaveCoordinator, spatialQuery, fleeTravelDistance,
-                    icon: BattlePlaceholderSprite.ForEnemyType(enemyStats.EnemyType), obstacleNavigator: midBattleObstacleNavigator, projectileLauncher: midBattleProjectiles))
+                .Select(enemyStats => (IBattleCombatant)CreateEnemy(enemyStats, spawnCenter, enemyMorale, enemyWaveCoordinator, fleeTravelDistance))
                 .ToList();
+        }
+
+        // 적도 적 타입 문자열로 그림을 찾는다(약탈자 = "Marauder", 설계 124 §5.2) - 그림 없는 타입은 그림 대체 도형(설계 130)·즉시 피해 그대로.
+        private BattleCharacterUnit CreateEnemy(BattleUnitStats enemyStats, Vector2 spawnCenter, PartyMorale enemyMorale, MoraleWaveCoordinator enemyWaveCoordinator, float fleeTravelDistance)
+        {
+            var (controller, facings, projectileArt) = ArtSource.Find(enemyStats.EnemyType);
+            return new BattleCharacterUnit(
+                spawnCenter, isAlly: false, enemyStats, damageFormula, enemyMorale, enemyWaveCoordinator, spatialQuery, fleeTravelDistance,
+                icon: ArtSource.ArtPlaceholderOf(enemyStats.EnemyType), obstacleNavigator: midBattleObstacleNavigator,
+                animatorController: controller, attackTiming: ArtSource.ReadTiming(enemyStats.EnemyType, controller), artFacings: facings,
+                projectileLauncher: midBattleProjectiles, projectileArt: projectileArt);
         }
 
         // 칸(열·행)을 함께 돌려준다 - 장애물 묶음을 칸 8방향 이웃으로 판정한다(설계 72번 §3.2).
@@ -438,7 +458,8 @@ namespace Game.Core
                     maxHp = max;
                     startingHp = current;
                 }
-                var unit = new BattleProtectedUnit(position, maxHp, rosterUnit.Icon, ProtectedUnitTuning.BodySize * 0.5f, kind, unitId, startingHp);
+                // 마차·시설 몸 = 그림 자리 - 아이콘 에셋이 아니라 그림 대체 도형 × 진영 색(설계 130 §6.4).
+                var unit = new BattleProtectedUnit(position, maxHp, ArtSource.ArtPlaceholderOf(UnitVisualKey.Of(rosterUnit)), ProtectedUnitTuning.BodySize * 0.5f, kind, unitId, startingHp);
                 result.Add(new ProtectedPlacement(unit, column, row));
             }
             return result;

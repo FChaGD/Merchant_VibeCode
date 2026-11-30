@@ -21,7 +21,7 @@ namespace Game.Core
     /// </summary>
     public class BattleTestSimulationRule : MonoBehaviour,
         IBattleResultRule, IRequiresTacticsReader, IBattleSimulationEvents,
-        IPausableBattleSimulation, IStoppableBattleSimulation, IResettableBattleSimulation, ILiveUnitSpawner
+        IPausableBattleSimulation, IStoppableBattleSimulation, IResettableBattleSimulation, ILiveUnitSpawner, IRequiresUnitVisualReader
     {
         [SerializeField] private MercenaryRoleGroupMapAsset roleGroupMap;
 
@@ -29,8 +29,6 @@ namespace Game.Core
         // enemyEncounterCompositionTable은 이 씬이 실제로 쓰는 GetStatsForType에는 필요 없지만
         // TableEnemyTypeCompositionProvider 생성자 시그니처를 두 씬이 공유하므로 함께 배선한다.
         [SerializeField] private CharacterStatsTableAsset characterStatsTable;
-        // 아군 직업별 스프라이트 애니메이션(설계 123 §5.3, 시험 적용) - BattleTestSceneInstaller가 연결한다. 비어 있으면 기존 도형 표시.
-        [SerializeField] private UnitAnimatorLibrary unitAnimationLibrary;
         [SerializeField] private EnemyStatsTableAsset enemyStatsTable;
         [SerializeField] private EnemyEncounterCompositionTableAsset enemyEncounterCompositionTable;
 
@@ -55,8 +53,20 @@ namespace Game.Core
 
         private void Awake()
         {
-            allySide = new BattleTestAllySide(new TableBattleUnitStatProvider(characterStatsTable), damageFormula, spatialQuery, unitAnimationLibrary);
-            enemySide = new BattleTestEnemySide(new TableEnemyTypeCompositionProvider(enemyStatsTable, enemyEncounterCompositionTable), damageFormula, spatialQuery, unitAnimationLibrary);
+            allySide = new BattleTestAllySide(new TableBattleUnitStatProvider(characterStatsTable), damageFormula, spatialQuery);
+            enemySide = new BattleTestEnemySide(new TableEnemyTypeCompositionProvider(enemyStatsTable, enemyEncounterCompositionTable), damageFormula, spatialQuery);
+            allySide.SetVisualReader(VisualReader);
+            enemySide.SetVisualReader(VisualReader);
+        }
+
+        // 유닛 시각 정의(설계 130 검진 8번) - 이 씬의 DependencyManager에 등록된 조회 서비스를 BattleManager가 주입한다. 스폰 지점 표시도 이것을 쓴다.
+        public IUnitVisualReader VisualReader { get; private set; } = UnitArtSource.None;
+
+        public void SetUnitVisualReader(IUnitVisualReader reader)
+        {
+            VisualReader = reader ?? UnitArtSource.None;
+            allySide?.SetVisualReader(VisualReader);
+            enemySide?.SetVisualReader(VisualReader);
         }
 
         private ITacticsReader tacticsReader;

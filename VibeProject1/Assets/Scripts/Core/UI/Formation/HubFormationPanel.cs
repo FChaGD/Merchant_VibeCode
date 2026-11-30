@@ -35,7 +35,7 @@ namespace Game.Core
 
         private FormationLayout currentLayout;
 
-        public void RegisterFormationUI(SceneUIRoot sceneUIRoot, ICaravanRosterProvider rosterProvider, IFormationRepository repository, IUnitConditionRepository conditionRepository, IPanelNavigator uiManager)
+        public void RegisterFormationUI(SceneUIRoot sceneUIRoot, ICaravanRosterProvider rosterProvider, IFormationRepository repository, IUnitConditionRepository conditionRepository, IUnitVisualReader visualReader, IPanelNavigator uiManager)
         {
             this.repository = repository;
             this.rosterProvider = rosterProvider;
@@ -60,7 +60,7 @@ namespace Game.Core
                 return;
             }
 
-            gridEditor.SetSources(rosterProvider, conditionRepository);
+            gridEditor.SetSources(rosterProvider, conditionRepository, visualReader);
             // 대열 외곽선은 마을 정비창에만 표시한다(디버그 도구, 사용자 결정 2026-09-29) - 상행 정비창은 넘기지 않는다.
             gridEditor.SetAreaOutline(GetComponent<IFormationAreaOutline>());
 

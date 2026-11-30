@@ -35,7 +35,7 @@ namespace Game.Core
             if (unit.Icon != null)
             {
                 bodyRenderer.sprite = unit.Icon;
-                baseColor = Color.white; // 아이콘 원본 색(팔레트와 동일)을 그대로 보여준다
+                baseColor = BattleFactionColors.Ally; // 흰 그림 대체 도형 × 진영 색(설계 130 §6.5) - 캐릭터와 같은 규칙
             }
             else
             {
@@ -46,8 +46,7 @@ namespace Game.Core
 
             transform.position = new Vector3(unit.Position.x, unit.Position.y, 0f); // 고정 배치, 이후 갱신 없음
             // 크기는 모델(BattleProtectedUnit.HalfSize)에서 읽는다 - 장애물 회피 반경과 같은 값이어야 한다(Docs/설계/72번 §3.1).
-            // unit.Icon(PPU=100, 128px)은 원본이 1.28 월드유닛이라 정확히 같은 크기는 아니지만(Placeholder 수준 근사),
-            // 폴백 단색 사각형(1x1 월드유닛)에는 정확히 적용된다.
+            // 대체 도형(128px, PPU 128)과 폴백 단색 사각형 모두 1 월드유닛이라 그대로 맞는다.
             var bodySize = unit is BattleProtectedUnit protectedUnit ? protectedUnit.HalfSize * 2f : ProtectedUnitTuning.BodySize;
             transform.localScale = Vector3.one * bodySize;
             // 고정 배치라 Update에서 매 프레임 갱신할 필요 없이 최초 1회만 계산한다.

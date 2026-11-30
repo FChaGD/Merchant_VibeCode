@@ -17,9 +17,12 @@ namespace Game.Core
         // 기본값(-1/1)은 "부분 구간 없음"(일반 이동)과 동일하게 동작한다.
         public int PartialSegmentIndex { get; }
         public float PartialSegmentWeight { get; }
+        // 이동 아이콘이 그 유닛의 걷기 애니메이션을 고르는 데 쓴다(설계 129 §5.4). null이면 아이콘만.
+        public IFormationUnit Unit { get; }
 
-        public FormationMovePathVisual(IReadOnlyList<int> pathSlotIndices, float progress01, Sprite icon, int partialSegmentIndex = -1, float partialSegmentWeight = 1f)
+        public FormationMovePathVisual(IReadOnlyList<int> pathSlotIndices, float progress01, Sprite icon, int partialSegmentIndex = -1, float partialSegmentWeight = 1f, IFormationUnit unit = null)
         {
+            Unit = unit;
             PathSlotIndices = pathSlotIndices;
             Progress01 = progress01;
             Icon = icon;

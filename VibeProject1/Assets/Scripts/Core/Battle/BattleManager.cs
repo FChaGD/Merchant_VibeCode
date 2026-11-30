@@ -94,6 +94,13 @@ namespace Game.Core
             }
 
             // 마차·시설 내구도(설계 91번 §4.1)도 같은 이유로 TryResolve - 없으면 테이블 대신 기존 상수 최대치로 꽉 찬 채 시작한다.
+            // 유닛 시각 정의(설계 130 검진 8번) - 없으면 규칙이 그림·대체 도형 없이 기존 도형으로 그린다.
+            if (resultRule is IRequiresUnitVisualReader visualConsumer
+                && registrar.TryResolve<IUnitVisualReader>(out var visualReader))
+            {
+                visualConsumer.SetUnitVisualReader(visualReader);
+            }
+
             if (resultRule is IRequiresCaravanAssetDurability durabilityConsumer
                 && registrar.TryResolve<ICaravanAssetDurabilityReader>(out var durabilityReader))
             {

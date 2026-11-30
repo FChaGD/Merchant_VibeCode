@@ -35,7 +35,8 @@ namespace Game.Core
             else
             {
                 spriteRenderer.sprite = BattlePlaceholderSprite.WhiteSquare;
-                spriteRenderer.color = BattleCharacterUnitView.FactionColorOf(isAlly);
+                // 그림 없는 투사체(도형)도 유닛과 같은 진영 색을 쓴다.
+                spriteRenderer.color = BattleFactionColors.Of(isAlly);
                 transform.localScale = Vector3.one * PlaceholderSize;
                 launchOffset = Vector3.zero;
                 transform.rotation = Quaternion.identity;

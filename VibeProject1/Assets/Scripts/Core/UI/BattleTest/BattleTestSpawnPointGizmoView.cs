@@ -71,7 +71,7 @@ namespace Game.Core
                 var composition = simulationRule.SpawnPointReservations.Get(markers[i].SpawnPointIndex);
                 if (!first && Same(composition, shownReservations[i])) continue;
                 shownReservations[i] = composition;
-                markers[i].SetReservation(composition);
+                markers[i].SetReservation(composition, simulationRule.VisualReader);
             }
         }
 

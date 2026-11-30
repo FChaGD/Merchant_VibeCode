@@ -18,10 +18,11 @@ namespace Game.Core.Editor.Art
         private string unitKind = "";
         private int actionIndex;
         private int hitFrame;
-        // 기본 공격(Attack)의 그림 방향(설계 127) - 이미 있는 종류면 라이브러리 값으로 채운다.
-        private UnitArtFacing attackFacing;
-        // 그림 방향을 마지막으로 맞춘 종류 이름 - 목록 선택이든 직접 입력이든 이름이 바뀔 때 한 번만 라이브러리를 본다.
+        // 기본 클립(Idle·Walk·Attack)의 그림 방향(설계 127·129) - 이미 있는 종류면 라이브러리의 그 상태 값으로 채운다.
+        private UnitArtFacing facing;
+        // 그림 방향을 마지막으로 맞춘 종류 이름·동작 - 목록 선택이든 직접 입력이든 바뀔 때 한 번만 라이브러리를 본다.
         private string facingSyncedKind;
+        private int facingSyncedAction = -1;
         private string[] knownKinds = System.Array.Empty<string>();
 
         public static void Open(string sourceFolder, string timingFile)
@@ -32,7 +33,7 @@ namespace Game.Core.Editor.Art
             dialog.timingFile = timingFile;
             var library = UnitAnimationExporter.LoadLibrary();
             dialog.knownKinds = library != null ? library.Entries.Where(e => e != null).Select(e => e.UnitKind).ToArray() : System.Array.Empty<string>();
-            dialog.minSize = dialog.maxSize = new Vector2(380, 210);
+            dialog.minSize = dialog.maxSize = new Vector2(380, 230);
             dialog.ShowUtility();
         }
 
@@ -51,14 +52,15 @@ namespace Game.Core.Editor.Art
                     if (picked >= 0) unitKind = knownKinds[picked];
                 }
             }
-            SyncFacingWithKind();
             EditorGUILayout.LabelField("모습", UnitAnimationExporter.View);
             actionIndex = EditorGUILayout.Popup("동작", actionIndex, Actions);
+            SyncFacingWithKind();
             var isAttack = UnitAnimatorNames.IsAttack(Actions[actionIndex]);
             using (new EditorGUI.DisabledScope(!isAttack))
                 hitFrame = EditorGUILayout.IntField("타격 프레임(원본 번호)", isAttack ? hitFrame : 0);
-            using (new EditorGUI.DisabledScope(Actions[actionIndex] != UnitAnimatorNames.Attack))
-                attackFacing = (UnitArtFacing)EditorGUILayout.EnumPopup("기본 공격 그림 방향", attackFacing);
+            // 방향 전용 클립(_Left·_Right)은 그 방향 그림이라 그림 방향을 받지 않는다.
+            using (new EditorGUI.DisabledScope(UnitAnimatorNames.IsDirectional(Actions[actionIndex])))
+                facing = (UnitArtFacing)EditorGUILayout.EnumPopup("기본 클립 그림 방향", facing);
 
             EditorGUILayout.Space();
             if (GUILayout.Button("내보내기")) Export();
@@ -69,11 +71,12 @@ namespace Game.Core.Editor.Art
         private void SyncFacingWithKind()
         {
             var kind = unitKind.Trim();
-            if (kind == facingSyncedKind) return;
+            if (kind == facingSyncedKind && actionIndex == facingSyncedAction) return;
             facingSyncedKind = kind;
+            facingSyncedAction = actionIndex;
             var library = UnitAnimationExporter.LoadLibrary();
             var entry = library != null ? library.FindEntry(kind) : null;
-            if (entry != null) attackFacing = entry.AttackFacing;
+            facing = entry != null ? entry.Facings.For(UnitAnimatorNames.AnimStateOf(Actions[actionIndex])) : UnitArtFacing.Front;
         }
 
         private void Export()
@@ -89,7 +92,7 @@ namespace Game.Core.Editor.Art
             {
                 UnitKind = kind, Action = action, SourceFolder = sourceFolder, TimingFile = timingFile,
                 HitSourceFrame = UnitAnimatorNames.IsAttack(action) ? hitFrame : 0,
-                AttackFacing = attackFacing,
+                Facing = facing,
             });
             if (!result.Ok)
             {

@@ -21,6 +21,12 @@ namespace Game.Core
     {
         [SerializeField] private Image iconImage;
         [SerializeField] private TMP_Text remainingSecondsText;
+        // 도착 표시 유닛 그림(설계 129 후속, 2026-11-30) - 옛 프리팹이면 null(아이콘만).
+        [SerializeField] private UnitArtImageView artView;
+
+        // 도착 표시 불투명도(사용자 확정 2026-11-30) - 그림·대체 도형 공통.
+        private const float ArtAlpha = 0.5f;
+        private static readonly Color HiddenIconColor = new(1f, 1f, 1f, 0f);
 
         private Action<string, PointerEventData> onBeginDrag;
         private Action<PointerEventData> onDrag;
@@ -28,14 +34,13 @@ namespace Game.Core
         private string redirectUnitId;
         private int lastShownSeconds = -1;
 
-        public void Bind(Sprite icon, float remainingSeconds, bool isRedirectable = false, string unitId = null,
+        /// <summary>유닛 표시(스프라이트·색)는 BindArt·HideUnit이 정한다 - 매 프레임 불리므로 여기서 아이콘을 넣었다 바꾸면 매 프레임 다시 그려진다(설계 130 검진 2번).</summary>
+        public void Bind(float remainingSeconds, bool isRedirectable = false, string unitId = null,
             Action<string, PointerEventData> beginDragHandler = null, Action<PointerEventData> dragHandler = null, Action<PointerEventData> endDragHandler = null,
             bool showRemainingSeconds = true)
         {
             if (iconImage != null)
             {
-                iconImage.sprite = icon;
-                iconImage.enabled = icon != null;
                 iconImage.raycastTarget = isRedirectable;
             }
 
@@ -61,6 +66,37 @@ namespace Game.Core
 
         // 1분 미만은 ss, 1분 이상은 mm:ss(사용자 확정, 2026-09-07) - 초 단위 접미사("초") 없이
         // 시계 표기 그대로 보여준다.
+        /// <summary>출발 칸 - 점유 아이콘이 반투명 검정 원으로 바뀌므로 유닛을 그리지 않는다(설계 129 §5.4).</summary>
+        public void HideUnit()
+        {
+            if (artView != null && artView.IsShowing) artView.Clear();
+            if (iconImage != null) iconImage.enabled = false;
+        }
+
+        /// <summary>
+        /// Bind 뒤에 부른다. 그림이 있으면 대기 첫 프레임 정지로 그리고 바탕은 투명하게(재조정 드래그 입력은 바탕이 계속 받는다),
+        /// 없으면 바탕에 그림 대체 도형(설계 130 §6.4). fallbackIcon은 대체 도형이 없는 옛 씬에서만 쓴다.
+        /// </summary>
+        public void BindArt(UnitArtVisual art, Sprite fallbackIcon)
+        {
+            if (art.HasArt && artView != null)
+            {
+                artView.ShowFirstFrame(art.Controller, art.Facings);
+                artView.SetAlpha(ArtAlpha);
+                if (artView.IsShowing && iconImage != null)
+                {
+                    iconImage.enabled = true;
+                    iconImage.color = HiddenIconColor;
+                    return;
+                }
+            }
+            else if (artView != null && artView.IsShowing)
+            {
+                artView.Clear();
+            }
+            art.ApplyPlaceholderTo(iconImage, fallbackIcon, ArtAlpha);
+        }
+
         public static int ToDisplaySeconds(float remainingSeconds) => Mathf.CeilToInt(Mathf.Max(0f, remainingSeconds));
 
         public static string FormatDisplaySeconds(int totalSeconds)

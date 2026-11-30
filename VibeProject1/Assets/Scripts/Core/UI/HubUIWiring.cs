@@ -91,6 +91,7 @@ namespace Game.Core
             // 상행 관리 데이터 시스템이 아직 없어 선택적으로 조회한다 - 등록되면 자동으로 연결된다.
             registrar.TryResolve<ICaravanRosterProvider>(out var caravanRosterProvider);
             registrar.TryResolve<IFormationRepository>(out var formationRepository);
+            registrar.TryResolve<IUnitVisualReader>(out var unitVisualReader); // 정비창 그림(설계 130 검진 8번)
             registrar.TryResolve<IUnitConditionRepository>(out var unitConditionRepository);
             registrar.TryResolve<ITripInfoProvider>(out var tripInfoProvider);
             registrar.TryResolve<ITacticsRepository>(out var tacticsRepository);
@@ -136,7 +137,7 @@ namespace Game.Core
             inventoryShortcuts ??= new HubInventoryShortcutBinder(input);
             inventoryShortcuts.Bind(sceneUIRoot, uiManager);
 
-            formationPanel.RegisterFormationUI(sceneUIRoot, caravanRosterProvider, formationRepository, unitConditionRepository, uiManager);
+            formationPanel.RegisterFormationUI(sceneUIRoot, caravanRosterProvider, formationRepository, unitConditionRepository, unitVisualReader, uiManager);
             panelRegistrar.RegisterPopupPanel(formationPanel);
 
             tripPanel.RegisterTripUI(sceneUIRoot, uiManager, gameManager, formationRepository, tripInfoProvider, sceneRevealSignal, currentLocationRepository, destinationAssigner, inventoryStaging, worldMap, routeReader, tripDeparture, caravanRosterProvider, goldHoldings, goldDeparture, questCargoWarnings);

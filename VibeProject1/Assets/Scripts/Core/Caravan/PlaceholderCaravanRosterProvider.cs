@@ -25,11 +25,10 @@ namespace Game.Core
         // 로스터 목록의 마차·시설 순서(카탈로그 목록 순서와 같다).
         private static readonly FormationUnitKind[] AssetKindOrder = { FormationUnitKind.Wagon, FormationUnitKind.Facility };
 
-        [SerializeField] private Sprite warriorIcon;
-        [SerializeField] private Sprite archerIcon;
-        [SerializeField] private Sprite shieldBearerIcon;
-        [SerializeField] private Sprite wagonIcon;
-        [SerializeField] private Sprite facilityIcon;
+        // 직업·마차 종류 아이콘은 유닛 시각 정의(라이브러리 항목)의 아이콘 에셋을 읽는다(설계 130 §6.3) - 예전 인스펙터 아이콘 필드 5개를 대체.
+        // DI로 받는다(설계 130 검진 8번) - 없으면(옛 씬·EditMode) 아이콘 없음.
+        private IUnitVisualReader visualReader = UnitArtSource.None;
+        private IUnitVisualReader VisualSource => visualReader;
 
         private readonly List<IFormationUnit> roster = new();
         private readonly Dictionary<string, IFormationUnit> ownedById = new();
@@ -64,8 +63,11 @@ namespace Game.Core
 
             characterCatalog = null;
             assetCatalog = null;
+            visualReader = UnitArtSource.None;
             if (registrar != null)
             {
+                // 시작 보유 유닛의 아이콘을 만들기 전에 먼저 받는다.
+                if (registrar.TryResolve<IUnitVisualReader>(out var reader)) visualReader = reader;
                 if (!registrar.TryResolve(out characterCatalog))
                 {
                     Debug.LogWarning($"{nameof(PlaceholderCaravanRosterProvider)}: {nameof(ICharacterCatalogReader)}가 없어 용병 없이 시작한다(Tools > Game > Build Bootstrap Scene).");
@@ -156,20 +158,10 @@ namespace Game.Core
             return true;
         }
 
-        public Sprite GetClassIcon(string mercenaryClass) => mercenaryClass switch
-        {
-            "Warrior" => warriorIcon,
-            "Archer" => archerIcon,
-            "ShieldBearer" => shieldBearerIcon,
-            _ => null,
-        };
+        public Sprite GetClassIcon(string mercenaryClass) => VisualSource.IconOf(mercenaryClass);
 
-        public Sprite GetKindIcon(FormationUnitKind kind) => kind switch
-        {
-            FormationUnitKind.Wagon => wagonIcon,
-            FormationUnitKind.Facility => facilityIcon,
-            _ => null,
-        };
+        public Sprite GetKindIcon(FormationUnitKind kind) =>
+            kind is FormationUnitKind.Wagon or FormationUnitKind.Facility ? VisualSource.IconOf(kind.ToString()) : null;
 
         private void AddStartingCharacters()
         {

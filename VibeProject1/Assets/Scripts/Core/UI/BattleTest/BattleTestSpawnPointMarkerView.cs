@@ -30,10 +30,12 @@ namespace Game.Core
 
         public void Initialize(int spawnPointIndex) => SpawnPointIndex = spawnPointIndex;
 
-        public void SetReservation(BattleTestSpawnPointReservations.Composition composition)
+        /// <param name="visualReader">대표 적 타입 도형 = 유닛 시각 정의의 그림 대체 도형(설계 130 §6.4). 유닛이 아니라 예약 위치 표시라 그림은 쓰지 않는다.</param>
+        public void SetReservation(BattleTestSpawnPointReservations.Composition composition, IUnitVisualReader visualReader)
         {
             var primaryType = ResolvePrimaryType(composition);
-            bodyRenderer.sprite = primaryType != null ? BattlePlaceholderSprite.ForEnemyType(primaryType) : BattlePlaceholderSprite.WhiteCircle;
+            var typeShape = primaryType != null ? visualReader.ArtPlaceholderOf(primaryType) : null;
+            bodyRenderer.sprite = primaryType == null ? BattlePlaceholderSprite.WhiteCircle : typeShape != null ? typeShape : BattlePlaceholderSprite.WhiteSquare;
             bodyRenderer.color = primaryType != null ? ReservedColor : UnassignedColor;
         }
 

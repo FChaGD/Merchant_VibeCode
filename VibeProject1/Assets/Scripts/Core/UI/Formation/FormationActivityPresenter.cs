@@ -40,7 +40,7 @@ namespace Game.Core
                     overlayBuffer.Add(new FormationActivityOverlayVisual(activity.OriginSlotIndex, activity, unit));
                     // 이동 중인 유닛 아이콘이 경로 위를 실시간으로 지나가도록(기획 20번 §3.3) 진행률과
                     // 아이콘을 함께 넘긴다 - 정적인 출발/도착 오버레이(overlayBuffer)와는 별개다.
-                    movePathBuffer.Add(new FormationMovePathVisual(activity.PathSlotIndices, activity.Progress01, unit?.Icon, activity.PartialSegmentIndex, activity.PartialSegmentWeight));
+                    movePathBuffer.Add(new FormationMovePathVisual(activity.PathSlotIndices, activity.Progress01, unit?.Icon, activity.PartialSegmentIndex, activity.PartialSegmentWeight, unit));
                 }
             }
 

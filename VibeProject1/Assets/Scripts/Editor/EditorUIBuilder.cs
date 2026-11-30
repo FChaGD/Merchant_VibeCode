@@ -777,5 +777,42 @@ namespace Game.Core.Editor
             EditorUIBuilder.EnsureMarker(go, markerId);
             return go.transform;
         }
+
+        // 유닛 그림 표시 자식(설계 129 §5.4) - 정비창 아이콘·도착 표시·정보 패널과 배틀 테스트 팔레트가 같이 쓴다(설계 130). 부모를 가득 채우고
+        // 그림 Image는 입력을 받지 않는다(바탕 Image가 입력·대체 도형을 맡는다).
+        public static UnitArtImageView EnsureUnitArtChild(GameObject root)
+        {
+            var artGo = EditorUIBuilder.GetOrCreateUIObject(root.transform, "UnitArt");
+            var artRect = artGo.GetComponent<RectTransform>();
+            artRect.anchorMin = Vector2.zero;
+            artRect.anchorMax = Vector2.one;
+            artRect.offsetMin = Vector2.zero;
+            artRect.offsetMax = Vector2.zero;
+            artRect.SetAsLastSibling();
+
+            var imageGo = EditorUIBuilder.GetOrCreateUIObject(artGo.transform, "Image");
+            var image = EditorUIBuilder.GetOrAddComponent<Image>(imageGo);
+            image.raycastTarget = false;
+            image.enabled = false;
+
+            var proxy = artGo.transform.Find("Proxy");
+            if (proxy == null)
+            {
+                proxy = new GameObject("Proxy").transform;
+                proxy.SetParent(artGo.transform, false);
+            }
+            var proxyRenderer = EditorUIBuilder.GetOrAddComponent<SpriteRenderer>(proxy.gameObject);
+            proxyRenderer.enabled = false;
+            var proxyAnimator = EditorUIBuilder.GetOrAddComponent<Animator>(proxy.gameObject);
+            proxyAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+            var view = EditorUIBuilder.GetOrAddComponent<UnitArtImageView>(artGo);
+            var so = new SerializedObject(view);
+            so.FindProperty("artImage").objectReferenceValue = image;
+            so.FindProperty("proxyRenderer").objectReferenceValue = proxyRenderer;
+            so.FindProperty("proxyAnimator").objectReferenceValue = proxyAnimator;
+            so.ApplyModifiedProperties();
+            return view;
+        }
     }
 }

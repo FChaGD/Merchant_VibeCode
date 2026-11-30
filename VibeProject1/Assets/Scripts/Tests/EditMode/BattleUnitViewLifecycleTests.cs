@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
@@ -28,7 +29,7 @@ namespace Game.Core.Tests
             public bool IsFleeing => false;
             public Vector2 FleeVelocity => Vector2.zero;
             public RuntimeAnimatorController AnimatorController { get; set; }
-            public UnitArtFacing AttackArtFacing { get; set; }
+            public UnitArtFacings ArtFacings { get; set; }
             public bool IsRanged { get; set; }
             public UnitProjectileArt ProjectileArt => null;
             public IDamageable CurrentTarget => null;
@@ -160,6 +161,33 @@ namespace Game.Core.Tests
             return aoc;
         }
 
+        // 방향 전용 클립(Idle_Left 등)을 이름으로 더 끼운 컨트롤러(설계 129). Walk는 항상 끼운다.
+        private AnimatorOverrideController MakeControllerWith(params string[] extraStates)
+        {
+            var aoc = MakeController(1f, extraStates.Contains(UnitAnimatorNames.AttackLeft), extraStates.Contains(UnitAnimatorNames.AttackRight));
+            aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.Walk)] = Clip("Walk", 0.5f);
+            foreach (var state in extraStates)
+                if (!UnitAnimatorNames.IsAttack(state)) aoc[UnitAnimatorNames.PlaceholderClipName(state)] = Clip(state, 0.5f);
+            return aoc;
+        }
+
+        private void Tick(float deltaTime) =>
+            typeof(BattleCharacterUnitView).GetMethod("TickAnimation", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, new[] { typeof(float) }, null)
+                .Invoke(view, new object[] { deltaTime });
+
+        private UnitDirectionalClip PlayingClip =>
+            (UnitDirectionalClip)typeof(BattleCharacterUnitView).GetField("playingClip", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(view);
+
+        // 왼쪽으로 0.05m씩 이동하며 n번 틱한다.
+        private void WalkLeft(FakeUnit unit, int steps)
+        {
+            for (var i = 0; i < steps; i++)
+            {
+                unit.Position += new Vector2(-0.05f, 0f);
+                Tick(0.1f);
+            }
+        }
+
         private UnitAnimState AnimState =>
             ((UnitAnimationStateTracker)typeof(BattleCharacterUnitView).GetField("animState", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .GetValue(view)).Current;
@@ -270,12 +298,12 @@ namespace Game.Core.Tests
             Assert.AreEqual(1f, animator.speed, "다시 바인딩하면 재생 재개");
         }
     
-        // ===== 설계 127 §5.3 - 공격 방향 반전(선택 규칙 자체는 UnitAttackDirectionTests) =====
+        // ===== 설계 127 §5.3 - 공격 방향 반전(선택 규칙 자체는 UnitDirectionalClipRuleTests) =====
 
         private (FakeUnit unit, SpriteRenderer art) BindArcherLike(UnitArtFacing facing, bool left = false, bool right = false)
         {
             var (art, _) = AttachArt();
-            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f, left, right), AttackArtFacing = facing, Position = Vector2.zero };
+            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f, left, right), ArtFacings = new UnitArtFacings(UnitArtFacing.Front, UnitArtFacing.Front, facing), Position = Vector2.zero };
             view.Bind(unit, null);
             return (unit, art);
         }
@@ -288,7 +316,7 @@ namespace Game.Core.Tests
             var (unit, art) = BindArcherLike(UnitArtFacing.Left);
             unit.RaiseAttackStarted(TargetAt(2f));
             Assert.IsTrue(art.flipX, "왼쪽으로 쏘는 그림 + 오른쪽 대상 = 반전(궁수)");
-            Assert.AreEqual(UnitAttackSide.Right, view.LastAttackSide);
+            Assert.AreEqual(UnitFacingSide.Right, view.LastAttackSide);
             Assert.IsTrue(view.LastAttackFlipped);
         }
 
@@ -298,7 +326,7 @@ namespace Game.Core.Tests
             var (unit, art) = BindArcherLike(UnitArtFacing.Left);
             unit.RaiseAttackStarted(TargetAt(-2f));
             Assert.IsFalse(art.flipX);
-            Assert.AreEqual(UnitAttackSide.Left, view.LastAttackSide);
+            Assert.AreEqual(UnitFacingSide.Left, view.LastAttackSide);
         }
 
         [Test]
@@ -324,7 +352,7 @@ namespace Game.Core.Tests
         {
             var (unit, art) = BindArcherLike(UnitArtFacing.Left);
             unit.RaiseAttackStarted();
-            Assert.AreEqual(UnitAttackSide.Right, view.LastAttackSide);
+            Assert.AreEqual(UnitFacingSide.Right, view.LastAttackSide);
             Assert.IsTrue(art.flipX);
         }
 
@@ -346,8 +374,68 @@ namespace Game.Core.Tests
             Assert.IsFalse(art.flipX);
             Assert.IsFalse(view.LastAttackFlipped);
 
-            view.Bind(new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f), AttackArtFacing = UnitArtFacing.Left }, null);
+            view.Bind(new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f), ArtFacings = new UnitArtFacings(UnitArtFacing.Front, UnitArtFacing.Front, UnitArtFacing.Left) }, null);
             Assert.IsFalse(art.flipX);
+        }
+
+        // ===== 설계 129 §5.3 - 대기·걷기 방향 재생(바라보는 방향 규칙 자체는 UnitFacingTrackerTests) =====
+
+        private (FakeUnit unit, SpriteRenderer art) BindWalker(UnitArtFacings facings, params string[] extraStates)
+        {
+            var (art, _) = AttachArt();
+            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeControllerWith(extraStates), ArtFacings = facings, Position = Vector2.zero };
+            view.Bind(unit, null);
+            return (unit, art);
+        }
+
+        [Test]
+        public void Walk_TurnLeft_RightFacingBase_Flips()
+        {
+            var (unit, art) = BindWalker(new UnitArtFacings(UnitArtFacing.Front, UnitArtFacing.Right, UnitArtFacing.Front));
+            WalkLeft(unit, 1);
+            Assert.AreEqual(UnitAnimState.Walk, AnimState);
+            Assert.IsFalse(art.flipX, "0.05m - 아직 오른쪽");
+            WalkLeft(unit, 1);
+            Assert.IsTrue(art.flipX, "누적 0.1m - 왼쪽, 오른쪽 그림 기본 걷기 반전");
+            Assert.AreEqual(UnitDirectionalClip.Base, PlayingClip);
+        }
+
+        [Test]
+        public void Walk_TurnLeft_DedicatedClip_SwitchesState()
+        {
+            var (unit, art) = BindWalker(default, UnitAnimatorNames.WalkLeft);
+            WalkLeft(unit, 2);
+            Assert.AreEqual(UnitDirectionalClip.Left, PlayingClip, "Walk_Left 전용 클립");
+            Assert.IsFalse(art.flipX);
+        }
+
+        [Test]
+        public void Walk_AllFront_NeverFlips()
+        {
+            var (unit, art) = BindWalker(default);
+            WalkLeft(unit, 5);
+            Assert.IsFalse(art.flipX, "검사·궁수·도적 현행(정면) 유지");
+        }
+
+        [Test]
+        public void AfterLeftAttack_IdleFacesLeft()
+        {
+            var (unit, _) = BindWalker(default, UnitAnimatorNames.IdleLeft);
+            unit.RaiseAttackStarted(TargetAt(-2f));
+            unit.RaiseAttackCanceled();
+            Assert.AreEqual(UnitAnimState.Idle, AnimState);
+            Assert.AreEqual(UnitDirectionalClip.Left, PlayingClip, "왼쪽 공격 뒤 대기 = Idle_Left");
+        }
+
+        [Test]
+        public void Turn_DuringAttack_DoesNotFlipUntilAttackEnds()
+        {
+            var (unit, art) = BindWalker(new UnitArtFacings(UnitArtFacing.Right, UnitArtFacing.Right, UnitArtFacing.Front));
+            unit.RaiseAttackStarted(TargetAt(2f));
+            WalkLeft(unit, 3);
+            Assert.IsFalse(art.flipX, "공격 도중 뒤집지 않는다");
+            Tick(2f);
+            Assert.IsTrue(art.flipX, "공격 끝 - 왼쪽 + 오른쪽 그림 = 반전");
         }
     }
 }

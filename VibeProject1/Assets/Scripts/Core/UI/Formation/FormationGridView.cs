@@ -25,6 +25,7 @@ namespace Game.Core
         // 고정 px로 두면 칸 밖으로 넘치고, 넘친 부분이 뒤에 그려지는 이웃 칸 배경에 가려 잘려 보인다(2026-09-28 실전 확인).
         private const float IconToCellRatio = 0.8f;
         private const float TravelerToCellRatio = 0.6f;
+        private static readonly Color HiddenColor = new(1f, 1f, 1f, 0f);
 
         [SerializeField] private Transform slotContent;
         [SerializeField] private GridLayoutGroup slotLayoutGroup;
@@ -47,6 +48,13 @@ namespace Game.Core
         private readonly Dictionary<int, FormationSlotView> slotsByBoardIndex = new();
         private readonly List<FormationPathLineView> pathLines = new();
         private readonly List<Image> travelerIcons = new();
+        // 이동 아이콘마다 그림 재생 컴포넌트(없으면 null)와 직전 걷기 방향 - 인스턴스를 만들 때 한 번만 찾는다.
+        private readonly List<UnitArtImageView> travelerArts = new();
+        private readonly List<UnitFacingSide> travelerSides = new();
+        // 이동 중인 유닛의 출발 칸(판 칸 번호) - 점유 아이콘을 반투명 검정 원으로 바꾼다(설계 129 §3).
+        private readonly HashSet<int> movingOriginSlots = new();
+        // 유닛 시각 정의(설계 130 검진 8번) - 편집기가 넘긴다. 없으면(옛 씬) 전부 기본 도형.
+        private IUnitVisualReader visualReader = UnitArtSource.None;
         private readonly List<FormationActivityOverlayView> activityOverlays = new();
         private ScrollRect scrollRect;
         // 판 칸 번호 → 강조 색(설계 79번 §8 정리 모드). 슬롯 오브젝트는 표시 범위가 바뀔 때마다 다른 판 칸에 재배정되므로, 칸 번호 기준으로
@@ -83,6 +91,14 @@ namespace Game.Core
         public float IconWorldSize => cellSize * IconToCellRatio * (slotContent != null ? slotContent.lossyScale.x : 1f);
 
         public bool IsVisible(int boardIndex) => slotsByBoardIndex.ContainsKey(boardIndex);
+
+        /// <summary>그림 자리용 조회(유닛 종류 키, 설계 130) - 칸 아이콘·이동 아이콘·드래그 고스트·도착 표시가 같이 쓴다. 그림이 없으면 대체 도형.</summary>
+        public UnitArtVisual FindArt(IFormationUnit unit)
+        {
+            return visualReader.ArtOf(UnitVisualKey.Of(unit));
+        }
+
+        public void SetVisualReader(IUnitVisualReader reader) => visualReader = reader ?? UnitArtSource.None;
 
         public void Initialize(
             Action<int> slotDropped,
@@ -254,7 +270,8 @@ namespace Game.Core
 
             var icon = slot.CurrentIcon;
             icon.gameObject.SetActive(true);
-            icon.Bind(unit);
+            icon.Bind(unit, FindArt(unit), still: false);
+            icon.SetMovingOrigin(movingOriginSlots.Contains(boardIndex));
 
             icon.SetHandlers(
                 _ => onIconClicked?.Invoke(unit),
@@ -369,6 +386,7 @@ namespace Game.Core
         public void SetActivityOverlays(IReadOnlyList<FormationActivityOverlayVisual> overlays,
             Action<string, PointerEventData> onGhostBeginDrag = null, Action<PointerEventData> onGhostDrag = null, Action<PointerEventData> onGhostEndDrag = null)
         {
+            ApplyMovingOrigins(overlays);
             if (activityOverlayPrefab == null)
             {
                 return;
@@ -390,9 +408,13 @@ namespace Game.Core
                     var overlayRect = (RectTransform)view.transform;
                     overlayRect.anchoredPosition = GetSlotAnchoredPosition(overlay.SlotIndex);
                     overlayRect.sizeDelta = Vector2.one * (cellSize * IconToCellRatio);
-                    view.Bind(overlay.Unit?.Icon, overlay.Activity.RequiredSeconds - overlay.Activity.ElapsedSeconds,
+                    // 출발 칸은 점유 아이콘이 반투명 검정 원으로 바뀌므로 오버레이 아이콘은 숨긴다 - 같은 유닛이 겹쳐 보이지 않게(설계 129 §5.4).
+                    view.Bind(overlay.Activity.RequiredSeconds - overlay.Activity.ElapsedSeconds,
                         overlay.IsRedirectableTarget, overlay.Activity.UnitId, onGhostBeginDrag, onGhostDrag, onGhostEndDrag,
                         showRemainingSeconds: !overlay.IsMoveOrigin);
+                    // 도착·배치 표시는 유닛 그림 대기 첫 프레임 정지(반투명). 출발 칸은 유닛 표시를 숨긴다 - 풀 재사용 때 이전 그림도 지운다.
+                    if (overlay.IsMoveOrigin) view.HideUnit();
+                    else view.BindArt(FindArt(overlay.Unit), overlay.Unit?.Icon);
                 }
                 else
                 {
@@ -434,7 +456,10 @@ namespace Game.Core
             {
                 while (travelerIcons.Count < moves.Count)
                 {
-                    travelerIcons.Add(Instantiate(travelerIconPrefab, travelerLayer));
+                    var instance = Instantiate(travelerIconPrefab, travelerLayer);
+                    travelerIcons.Add(instance);
+                    travelerArts.Add(instance.GetComponentInChildren<UnitArtImageView>(true));
+                    travelerSides.Add(UnitFacingSide.Right);
                 }
 
                 for (var i = 0; i < travelerIcons.Count; i++)
@@ -449,17 +474,49 @@ namespace Game.Core
                         FormationPathFinder.FillSegmentWeights(move.PathSlotIndices, boardColumns, move.PartialSegmentIndex, move.PartialSegmentWeight, weights);
                         var traveler = travelerIcons[i];
                         traveler.gameObject.SetActive(true);
-                        traveler.sprite = move.Icon;
-                        traveler.enabled = move.Icon != null;
                         var travelerRect = (RectTransform)traveler.transform;
                         travelerRect.anchoredPosition = FormationPathInterpolation.Evaluate(waypointBuffers[i], move.Progress01, weights);
                         travelerRect.sizeDelta = Vector2.one * (cellSize * TravelerToCellRatio);
+                        DrawTravelerArt(i, move, weights);
                     }
                     else
                     {
                         travelerIcons[i].gameObject.SetActive(false);
                     }
                 }
+            }
+        }
+
+        // 그림 있는 캐릭터는 걷기를 재생하고(방향 = 지금 구간의 가로 방향, 세로 구간은 직전 유지) 아이콘은 투명하게 둔다(설계 129 §5.4).
+        private void DrawTravelerArt(int index, FormationMovePathVisual move, List<float> weights)
+        {
+            // 바탕 Image의 스프라이트·색은 여기서만 정한다 - 매 프레임 불리므로 아이콘을 넣었다 대체 도형으로 바꾸면 매 프레임 다시 그려진다(설계 130 검진 2번).
+            var art = travelerArts[index];
+            var traveler = travelerIcons[index];
+            var visual = FindArt(move.Unit);
+            if (art == null || !visual.HasArt)
+            {
+                if (art != null && art.IsShowing) art.Clear();
+                visual.ApplyPlaceholderTo(traveler, move.Icon);
+                return;
+            }
+            var side = FormationPathInterpolation.SideAt(waypointBuffers[index], move.Progress01, weights, travelerSides[index]);
+            travelerSides[index] = side;
+            art.Play(visual.Controller, visual.Facings, UnitAnimState.Walk, side);
+            traveler.enabled = true;
+            traveler.color = art.IsShowing ? HiddenColor : Color.white;
+        }
+
+        // 이동 중 출발 칸 표시 갱신 - 활동 표시를 다시 그릴 때마다 부른다. 바뀐 칸만 아이콘이 다시 그린다(SetMovingOrigin이 같은 값이면 무시).
+        private void ApplyMovingOrigins(IReadOnlyList<FormationActivityOverlayVisual> overlays)
+        {
+            movingOriginSlots.Clear();
+            foreach (var overlay in overlays)
+                if (overlay.IsMoveOrigin) movingOriginSlots.Add(overlay.SlotIndex);
+            foreach (var pair in slotsByBoardIndex)
+            {
+                var icon = pair.Value.CurrentIcon;
+                if (icon != null && icon.gameObject.activeSelf) icon.SetMovingOrigin(movingOriginSlots.Contains(pair.Key));
             }
         }
 

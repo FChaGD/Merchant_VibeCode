@@ -691,6 +691,51 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Core::Game.Core.GoldHoldingsService
   goldItemId: gold-box
   goldBoxValue: 500
+--- !u!1 &263599136
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 263599137}
+  - component: {fileID: 263599138}
+  m_Layer: 0
+  m_Name: UnitVisualCatalogProvider
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &263599137
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 263599136}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 900004001}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &263599138
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 263599136}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bece77e6333064542a998d1fcc726669, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Core::Game.Core.UnitVisualCatalogProvider
+  library: {fileID: 11400000, guid: 46e6496460f30884b84a614c369e7387, type: 2}
 --- !u!1 &335934636
 GameObject:
   m_ObjectHideFlags: 0
@@ -1161,11 +1206,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c067d8a37d5dce944abf3889b327240e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.Core::Game.Core.PlaceholderCaravanRosterProvider
-  warriorIcon: {fileID: 21300000, guid: d21691ae7cbe9f043a9d8625c83a6086, type: 3}
-  archerIcon: {fileID: 21300000, guid: 38df371349efef444a0e54641e33ccb5, type: 3}
-  shieldBearerIcon: {fileID: 21300000, guid: 01ad68622be09844a9b452687b729d5b, type: 3}
-  wagonIcon: {fileID: 21300000, guid: 3bd0a158bf0275145aea93b03c36b37d, type: 3}
-  facilityIcon: {fileID: 21300000, guid: 0e23e17fb0fb5394aa5daa80c1d235d4, type: 3}
 --- !u!1 &724301684
 GameObject:
   m_ObjectHideFlags: 0
@@ -1731,6 +1771,7 @@ MonoBehaviour:
   - {fileID: 900002003}
   - {fileID: 2075994838}
   - {fileID: 684925344}
+  - {fileID: 263599138}
   - {fileID: 812193435}
   - {fileID: 2085441672}
   - {fileID: 2136397305}
@@ -2003,6 +2044,7 @@ Transform:
   - {fileID: 1448212428}
   - {fileID: 31675035}
   - {fileID: 2059219902}
+  - {fileID: 263599137}
   m_Father: {fileID: 900000001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &900004002

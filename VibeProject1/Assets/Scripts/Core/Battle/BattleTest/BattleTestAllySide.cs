@@ -9,21 +9,22 @@ namespace Game.Core
         private readonly IDamageFormula damageFormula;
         private readonly IUnitSpatialQuery spatialQuery;
         // 직업별 캐릭터 애니메이션(설계 123 §5.3, 126 Animator 전환) - 시험 적용이라 배틀 테스트 씬에서만 넘긴다. null이면 전부 기존 도형 표시.
-        private readonly BattleTestUnitArtSource art;
+        // 유닛 시각 정의 - 시뮬레이션 규칙이 주입 받은 것을 넘긴다(설계 130 검진 8번).
+        private IUnitVisualReader art = UnitArtSource.None;
 
         public bool IsAlly => true;
         public BattleTestRoster Roster { get; } = new();
         public PartyMorale Morale { get; private set; }
         public MoraleWaveCoordinator WaveCoordinator { get; private set; }
 
-        public BattleTestAllySide(IClassRepresentativeStatProvider statProvider, IDamageFormula damageFormula, IUnitSpatialQuery spatialQuery,
-            UnitAnimatorLibrary animationLibrary = null)
+        public BattleTestAllySide(IClassRepresentativeStatProvider statProvider, IDamageFormula damageFormula, IUnitSpatialQuery spatialQuery)
         {
             this.statProvider = statProvider;
             this.damageFormula = damageFormula;
             this.spatialQuery = spatialQuery;
-            art = new BattleTestUnitArtSource(animationLibrary);
         }
+
+        public void SetVisualReader(IUnitVisualReader reader) => art = reader ?? UnitArtSource.None;
 
         public void BeginBattle(float fieldRadius)
         {
@@ -36,22 +37,22 @@ namespace Game.Core
         public BattleCharacterUnit CreatePreviewUnit(BattleTestRoster.Entry entry)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
-            var (controller, attackFacing, projectileArt) = FindArt(entry.Kind);
+            var (controller, facings, projectileArt) = FindArt(entry.Kind);
             return new BattleCharacterUnit(entry.Position, isAlly: true, stats, damageFormula, new PartyMorale(), new MoraleWaveCoordinator(0f), spatialQuery, 0f,
-                animatorController: controller, attackArtFacing: attackFacing, projectileArt: projectileArt);
+                icon: art.ArtPlaceholderOf(UnitKindKey(entry.Kind)), animatorController: controller, artFacings: facings, projectileArt: projectileArt);
         }
 
         public BattleCharacterUnit CreateBattleUnit(BattleTestRoster.Entry entry, BattleTestBattleContext context)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
-            var (controller, attackFacing, projectileArt) = FindArt(entry.Kind);
+            var (controller, facings, projectileArt) = FindArt(entry.Kind);
             var tacticsBehaviors = BuildTacticsBehaviors(entry, context);
             return new BattleCharacterUnit(entry.Position, isAlly: true, stats, damageFormula, Morale, WaveCoordinator, spatialQuery, context.FleeTravelDistance, tacticsBehaviors,
-                animatorController: controller, attackTiming: art.ReadTiming(UnitKindKey(entry.Kind), controller), attackArtFacing: attackFacing,
+                icon: art.ArtPlaceholderOf(UnitKindKey(entry.Kind)), animatorController: controller, attackTiming: art.ReadTiming(UnitKindKey(entry.Kind), controller), artFacings: facings,
                 projectileLauncher: context.ProjectileLauncher, projectileArt: projectileArt);
         }
 
-        private (AnimatorOverrideController controller, UnitArtFacing attackFacing, UnitProjectileArt projectileArt) FindArt(BattleTestUnitKind kind) => art.Find(UnitKindKey(kind));
+        private (AnimatorOverrideController controller, UnitArtFacings facings, UnitProjectileArt projectileArt) FindArt(BattleTestUnitKind kind) => art.Find(UnitKindKey(kind));
 
         private static string UnitKindKey(BattleTestUnitKind kind) => kind.ToMercenaryClass();
 

@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 6179471211528074404}
   - component: {fileID: 1808965193897998091}
   - component: {fileID: 2792626966119468547}
-  - component: {fileID: 8532046332202746213}
+  - component: {fileID: 3586446323808805681}
   m_Layer: 0
   m_Name: FormationPaletteRow
   m_TagString: Untagged
@@ -39,7 +39,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 116}
+  m_SizeDelta: {x: 96, y: 116}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!225 &6179471211528074404
 CanvasGroup:
@@ -88,7 +88,7 @@ MonoBehaviour:
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
---- !u!114 &8532046332202746213
+--- !u!114 &3586446323808805681
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -97,11 +97,11 @@ MonoBehaviour:
   m_GameObject: {fileID: 593877075362826989}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86710e43de46f6f4bac7c8e50813a599, type: 3}
+  m_Script: {fileID: 11500000, guid: 8fc8f2be11ddcb44fba3b6e42030448e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
-  m_AspectMode: 2
-  m_AspectRatio: 0.82758623
+  m_EditorClassIdentifier: Game.Core::Game.Core.HeightRatioLayoutElement
+  maxHeight: 116
+  widthPerHeight: 0.82758623
 --- !u!1 &3128988052045963475
 GameObject:
   m_ObjectHideFlags: 0
@@ -191,6 +191,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Game.Core::Game.Core.FormationUnitIconView
   iconImage: {fileID: 1184117523878664920}
+  artView: {fileID: 0}
 --- !u!1 &7206115443849824531
 GameObject:
   m_ObjectHideFlags: 0

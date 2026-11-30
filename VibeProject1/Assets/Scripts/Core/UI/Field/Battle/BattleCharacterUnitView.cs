@@ -42,8 +42,6 @@ namespace Game.Core
         private const float GaugeGapAboveArt = 0.07f;
         private static readonly int FlashPropertyId = Shader.PropertyToID("_Flash");
 
-        private static readonly Color AllyColor = new(0.3f, 0.5f, 1f, 1f);
-        private static readonly Color EnemyColor = new(1f, 0.35f, 0.35f, 1f);
         private static readonly Color FlashColor = Color.white;
         // 사망 시점에 진영 색(파랑/빨강)을 덮어쓰는 색 - 도주와 시각적으로 구분하기 위한 것(§11).
         private static readonly Color DeathTintColor = new(0.75f, 0.05f, 0.05f, 1f);
@@ -59,16 +57,22 @@ namespace Game.Core
         // 바인딩 때 한 번 읽어 둔 공격 클립 길이(검진 #7과 같은 이유 - 공격마다 클립을 찾지 않는다). 0이면 공격 그림 생략.
         private float attackClipSeconds;
         private readonly UnitAnimationStateTracker animState = new();
-        // 공격 방향(설계 127 §5.3) - 바인딩 때 한 번 확인해 둔 방향별 전용 공격 클립 유무와 기본 클립 그림 방향. 공격마다 Override를 훑지 않는다.
-        private bool hasLeftAttack;
-        private bool hasRightAttack;
-        private UnitArtFacing attackFacing;
+        // 방향별 재생(설계 127 §5.3, 129 §5.3) - 바인딩 때 한 번 확인해 둔 상태별 전용 클립 유무([상태] 인덱스 = UnitAnimState)와 기본 클립 그림 방향.
+        // 재생마다 Override를 훑지 않는다.
+        private readonly bool[] hasLeftClip = new bool[3];
+        private readonly bool[] hasRightClip = new bool[3];
+        private UnitArtFacings artFacings;
+        // 바라보는 방향 - 대기·걷기는 이 방향, 공격은 시작 때 대상 쪽으로 바꾼다.
+        private readonly UnitFacingTracker facing = new();
+        private Vector2 lastFacingPosition;
+        // 지금 재생 중인 방향 칸 - 걷는 중 방향만 바뀌었을 때 같은 칸이면 반전만 바꾸고 다시 재생하지 않는다.
+        private UnitDirectionalClip playingClip;
         private readonly MovementStateTracker movement = new();
         private MaterialPropertyBlock flashBlock;
         private Action<BattleCharacterUnitView> onFinished;
 
         // 마지막 공격의 대상 방향과 그림 반전 여부 - 투사체(설계 128)가 발사 위치를 활 쪽에 맞출 때 읽는다.
-        public UnitAttackSide LastAttackSide { get; private set; } = UnitAttackSide.Right;
+        public UnitFacingSide LastAttackSide { get; private set; } = UnitFacingSide.Right;
         public bool LastAttackFlipped { get; private set; }
 
         private void Awake()
@@ -82,11 +86,10 @@ namespace Game.Core
             if (bodyRenderer == null) bodyRenderer = GetComponent<SpriteRenderer>();
             this.unit = unit;
             this.onFinished = onFinished;
-            // 적 진영 구분(기획 08번 §13.1) - unit.Icon이 있으면(약탈자/괴수/적대자 도형) 그대로 쓰고,
-            // 없으면(아군, 아직 직업별 아이콘 미도입) 기존 단색 사각형으로 대체한다. 흰색 스프라이트라
-            // 아래 진영 틴트가 그대로 곱해져 도형과 무관하게 색 구분은 유지된다(BattlePlaceholderSprite 참고).
+            // unit.Icon = 유닛 시각 정의의 그림 대체 도형(설계 130 - 직업·적 타입별 흰 도형). 없으면(라이브러리 미배선) 단색 사각형.
+            // 흰색 스프라이트라 아래 진영 틴트가 그대로 곱해져 도형과 무관하게 색 구분은 유지된다. 그림이 있으면 BindBodyVisual이 몸을 숨긴다.
             bodyRenderer.sprite = unit.Icon != null ? unit.Icon : BattlePlaceholderSprite.WhiteSquare;
-            factionColor = unit.IsAlly ? AllyColor : EnemyColor;
+            factionColor = BattleFactionColors.Of(unit.IsAlly);
             transform.position = ToWorld(unit.Position);
             // MaxHp를 크기 신호로 재사용 - 방패병(150) > 전사(100) > 궁수(70) 순서가 자연히 만들어진다(기획 §12).
             transform.localScale = Vector3.one * (BaseBodySize * Mathf.Clamp(unit.MaxHp / 100f, 0.7f, 1.5f));
@@ -122,7 +125,7 @@ namespace Game.Core
             usesArt = false;
             attackClipSeconds = 0f;
             SetArtFlip(false);
-            LastAttackSide = UnitAttackSide.Right;
+            LastAttackSide = UnitFacingSide.Right;
             LastAttackFlipped = false;
             SetFlash(0f);
             if (artRenderer != null) artRenderer.enabled = false;
@@ -170,20 +173,31 @@ namespace Game.Core
             SetFlash(0f);
             movement.Reset(unit.Position);
             animState.Reset();
-            hasLeftAttack = UnitAttackTimingReader.HasClip(controller, UnitAnimatorNames.AttackLeft);
-            hasRightAttack = UnitAttackTimingReader.HasClip(controller, UnitAnimatorNames.AttackRight);
-            attackFacing = unit.AttackArtFacing;
+            facing.Reset();
+            lastFacingPosition = unit.Position;
+            foreach (UnitAnimState state in Enum.GetValues(typeof(UnitAnimState)))
+            {
+                hasLeftClip[(int)state] = UnitAttackTimingReader.HasClip(controller, UnitAnimatorNames.StateOf(state, UnitDirectionalClip.Left));
+                hasRightClip[(int)state] = UnitAttackTimingReader.HasClip(controller, UnitAnimatorNames.StateOf(state, UnitDirectionalClip.Right));
+            }
+            artFacings = unit.ArtFacings;
             artAnimator.runtimeAnimatorController = controller;
             artAnimator.speed = 1f;
             PlayState(UnitAnimState.Idle);
         }
 
-        private void TickAnimation()
+        private void TickAnimation() => TickAnimation(Time.deltaTime);
+
+        // 방향은 공격 중에도 누적만 해 두고(공격 중엔 이동이 멈춰 거의 쌓이지 않는다) 그림은 공격이 끝날 때 반영한다(설계 127 - 공격 도중 뒤집지 않음).
+        private void TickAnimation(float deltaTime)
         {
             var changed = false;
-            if (movement.Update(unit.Position, Time.deltaTime)) changed |= animState.SetMoving(movement.IsMoving);
-            changed |= animState.Tick(Time.deltaTime);
+            if (movement.Update(unit.Position, deltaTime)) changed |= animState.SetMoving(movement.IsMoving);
+            changed |= animState.Tick(deltaTime);
+            var turned = facing.Move(unit.Position.x - lastFacingPosition.x);
+            lastFacingPosition = unit.Position;
             if (changed) PlayState(animState.Current);
+            else if (turned && animState.Current != UnitAnimState.Attack) ApplyTurn(animState.Current);
         }
 
         // 피해는 타격 프레임 시점(OnAttacked)에 따로 온다 - 여기서는 그림만 재생한다. 공격 클립이 없는 세트·그림 없는 유닛은 무시.
@@ -193,11 +207,14 @@ namespace Game.Core
             if (attackClipSeconds <= 0f) return;
             if (!animState.StartAttack(attackClipSeconds)) return;
             // 대상 없음(시험 가짜 유닛 등)은 오른쪽으로 본다 - 판정 규칙의 x 같음과 같은 쪽.
-            LastAttackSide = target != null ? UnitAttackDirection.SideOf(unit.Position, target.Position) : UnitAttackSide.Right;
-            var (clip, flip) = UnitAttackDirection.Choose(LastAttackSide, attackFacing, hasLeftAttack, hasRightAttack);
+            LastAttackSide = target != null ? UnitDirectionalClipRule.SideOf(unit.Position, target.Position) : UnitFacingSide.Right;
+            // 공격이 끝난 뒤 대기도 대상 쪽을 본다(설계 129 §3 대기 방향).
+            facing.Face(LastAttackSide);
+            var (clip, flip) = Choose(UnitAnimState.Attack, LastAttackSide);
             LastAttackFlipped = flip;
             SetArtFlip(flip);
-            artAnimator.Play(UnitAnimatorNames.HashOf(clip), 0, 0f);
+            playingClip = clip;
+            artAnimator.Play(UnitAnimatorNames.HashOf(UnitAnimState.Attack, clip), 0, 0f);
         }
 
         // 공격 중 도주로 예비 동작이 취소되면(설계 125 §5.2) 공격 그림을 끊고 이동/대기 그림으로 바꾼다.
@@ -206,13 +223,29 @@ namespace Game.Core
             if (usesArt && animState.CancelAttack()) PlayState(animState.Current);
         }
 
-        // 대기·이동 재생 - 같은 상태여도 처음부터(이동↔대기 전환 때 동작 시작 포즈부터, 설계 123 §5.4와 같은 규칙).
-        // 공격은 방향 선택이 필요해 HandleAttackStarted가 직접 재생한다. 대기·이동은 반전하지 않으므로 공격 끝·취소 뒤 여기서 반전을 푼다(설계 127 §3).
+        // 대기·이동 재생 - 같은 상태여도 처음부터(이동↔대기 전환 때 동작 시작 포즈부터, 설계 123 §5.4와 같은 규칙). 방향은 바라보는 방향으로 고른다(설계 129 §5.3).
+        // 공격은 대상 방향이 필요해 HandleAttackStarted가 직접 재생한다.
         private void PlayState(UnitAnimState state)
         {
-            SetArtFlip(false);
-            artAnimator.Play(state == UnitAnimState.Walk ? UnitAnimatorNames.WalkHash : UnitAnimatorNames.IdleHash, 0, 0f);
+            var (clip, flip) = Choose(state, facing.Side);
+            SetArtFlip(flip);
+            playingClip = clip;
+            artAnimator.Play(UnitAnimatorNames.HashOf(state, clip), 0, 0f);
         }
+
+        // 걷는 중 방향만 바뀌었을 때 - 처음부터 다시 재생하면 걸음 박자가 끊긴다. 같은 칸이면 반전만, 다른 칸이면 지금 진행 위치에서 이어 재생.
+        private void ApplyTurn(UnitAnimState state)
+        {
+            var (clip, flip) = Choose(state, facing.Side);
+            SetArtFlip(flip);
+            if (clip == playingClip) return;
+            var normalizedTime = artAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime % 1f;
+            playingClip = clip;
+            artAnimator.Play(UnitAnimatorNames.HashOf(state, clip), 0, normalizedTime);
+        }
+
+        private (UnitDirectionalClip clip, bool flip) Choose(UnitAnimState state, UnitFacingSide side) =>
+            UnitDirectionalClipRule.Choose(side, artFacings.For(state), hasLeftClip[(int)state], hasRightClip[(int)state]);
 
         private void SetArtFlip(bool flip)
         {
@@ -238,9 +271,6 @@ namespace Game.Core
         private void UpdateSortingOrder() => activeRenderer.sortingOrder = -Mathf.RoundToInt(transform.position.y * SortingOrderYScale);
 
         internal static Vector3 ToWorld(Vector2 position) => new(position.x, position.y, 0f);
-
-        // 그림 없는 투사체(도형)도 유닛과 같은 진영 색을 쓴다(BattleProjectileView).
-        internal static Color FactionColorOf(bool isAlly) => isAlly ? AllyColor : EnemyColor;
 
         // 피격마다 게이지도 갱신한다 - 마지막 일격은 HP 차감 뒤 사망해 Update가 더는 돌지 않으므로, 여기서 0을 반영해야 빈 게이지로 사라진다.
         private void HandleDamaged(float amount)

@@ -55,6 +55,16 @@ namespace Game.Core
             return (segmentCount - 1, 1f); // 도달 불가 - 방어적 폴백
         }
 
+        // 이동 아이콘이 걷는 좌우 방향(설계 129 §5.4) - 지금 진행률이 속한 구간의 가로 방향. 세로 구간(가로 차이 없음)은 직전 방향을 유지한다.
+        public static UnitFacingSide SideAt(IReadOnlyList<Vector2> waypoints, float progress01, IReadOnlyList<float> segmentWeights, UnitFacingSide previous)
+        {
+            if (waypoints.Count < 2) return previous;
+            var (segmentIndex, _) = Locate(waypoints.Count, progress01, segmentWeights);
+            var dx = waypoints[segmentIndex + 1].x - waypoints[segmentIndex].x;
+            if (Mathf.Abs(dx) < 0.001f) return previous;
+            return dx < 0f ? UnitFacingSide.Left : UnitFacingSide.Right;
+        }
+
         private static float Weight(IReadOnlyList<float> segmentWeights, int index)
             => segmentWeights != null && index < segmentWeights.Count ? segmentWeights[index] : 1f;
 

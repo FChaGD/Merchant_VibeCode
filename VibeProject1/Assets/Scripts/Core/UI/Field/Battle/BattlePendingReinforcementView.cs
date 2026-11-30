@@ -15,7 +15,7 @@ namespace Game.Core
         [SerializeField] private SpriteRenderer bodyRenderer;
         [SerializeField] private TextMeshPro remainingSecondsText;
 
-        // 아군 진영 색(BattleCharacterUnitView.AllyColor)과 같은 색조에 반투명 알파만 낮춘 값 -
+        // 아군 진영 색(BattleFactionColors.Ally)과 같은 색조에 반투명 알파만 낮춘 값 -
         // 실제 진영 색과 헷갈리지 않으면서도 "아군 쪽"이라는 인상은 유지한다.
         private static readonly Color GhostColor = new(0.3f, 0.5f, 1f, 0.4f);
 
