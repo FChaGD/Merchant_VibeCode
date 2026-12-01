@@ -40,6 +40,23 @@ namespace Game.Core.Editor
                 importer.spritePixelsPerUnit = TexturePixelsPerUnit;
                 importer.mipmapEnabled = true;
             }
+
+            // 상행 지도 도로·바탕(설계 134 §3) - Image Tiled로 한 장을 반복해 그린다. 반복(Repeat) 랩이어야 Unity가 한 장짜리 메시로
+            // 이음새 없이 반복하고, 촘촘한(Tight) 메시는 Tiled에서 쓸 수 없어 FullRect로 둔다.
+            if (isTexture && IsTiledMapTexture(assetPath))
+            {
+                importer.wrapMode = TextureWrapMode.Repeat;
+                var settings = new TextureImporterSettings();
+                importer.ReadTextureSettings(settings);
+                settings.spriteMeshType = SpriteMeshType.FullRect;
+                importer.SetTextureSettings(settings);
+            }
+        }
+
+        private static bool IsTiledMapTexture(string path)
+        {
+            var name = System.IO.Path.GetFileNameWithoutExtension(path);
+            return name == UIArtAssets.MapRoad || name == UIArtAssets.MapParchment;
         }
 
         // 스플랫 셰이더가 직접 읽는 전투 바닥 텍스처(Docs/설계/121번 §6.2) - Sprite가 아니고 반복(repeat)으로 읽어야 해서 이 폴더의 Sprite 규칙에서 뺀다.

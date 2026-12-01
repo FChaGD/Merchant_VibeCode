@@ -133,6 +133,10 @@ namespace Game.Core.Editor
             fillArea.offsetMax = -inset;
         }
 
+        /// <summary>Image Tiled에서 그림 한 장(축 방향 spritePixels 픽셀)이 화면에서 screenSize 크기로 그려지게 하는 배율 - 계산은 UITiledScale.</summary>
+        public static float TiledMultiplier(Sprite sprite, float spritePixels, float screenSize)
+            => UITiledScale.Multiplier(spritePixels, sprite.pixelsPerUnit, screenSize);
+
         public static void ApplyIcon(Image image, string iconName)
         {
             var sprite = UIArtAssets.LoadIcon(iconName);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -23,6 +24,8 @@ namespace Game.Core
         private Action<TripMapMarkerView, PointerEventData> onBeginDrag;
         private Action<PointerEventData> onDrag;
         private Action<PointerEventData> onEndDrag;
+        private TripRole? role;
+        private Coroutine blinkRoutine;
 
         public MapNodeId Node { get; private set; }
         public RectTransform RectTransform => rectTransform != null ? rectTransform : rectTransform = (RectTransform)transform;
@@ -36,17 +39,64 @@ namespace Game.Core
 
         public void SetAnchoredPosition(Vector2 position) => RectTransform.anchoredPosition = position;
 
-        /// <summary>출발(현재 위치)/도착 강조(기획 02번 §3.1). role이 null이면 원래 색.</summary>
+        /// <summary>
+        /// 출발(현재 위치)/도착 강조(기획 02번 §3.1) - 색 곱하기 + 투명도 깜빡임(설계 134 §5.4). role이 null이면 원래 색·불투명.
+        /// 깜빡임 위상은 표식별 경과 시간이 아니라 실제 시계(Time.unscaledTime)에서 바로 계산한다 - 지도를 다시 그리며 역할을 재지정하거나
+        /// 표식이 꺼졌다 켜져도 끊기지 않고 이어지고, 출발·도착 표식이 같은 박자로 깜빡인다. timeScale과도 무관하다.
+        /// </summary>
         public void SetRoleVisual(TripRole? role)
         {
+            this.role = role;
             if (iconImage == null) return;
 
-            iconImage.color = role switch
+            var color = role switch
             {
                 TripRole.Origin => new Color(0.85f, 0.35f, 0.15f),
                 TripRole.Destination => new Color(0.2f, 0.35f, 0.75f),
                 _ => Color.white,
             };
+            color.a = role != null ? TripMarkerBlink.Alpha(Time.unscaledTime) : 1f;
+            iconImage.color = color;
+
+            if (role == null) StopBlink();
+            else if (blinkRoutine == null && isActiveAndEnabled) blinkRoutine = StartCoroutine(BlinkLoop());
+        }
+
+        // 꺼졌다 켜지면(화면 전환·풀 재사용) 코루틴이 끊겨 있으므로 역할이 남아 있으면 다시 시작한다.
+        private void OnEnable()
+        {
+            if (role != null && iconImage != null && blinkRoutine == null) blinkRoutine = StartCoroutine(BlinkLoop());
+        }
+
+        // 꺼질 때 알파를 1로 돌려 둔다 - 중간값으로 멈춘 채 다음에 다른 역할로 재사용되지 않게.
+        private void OnDisable() => StopBlink();
+
+        private void StopBlink()
+        {
+            if (blinkRoutine != null)
+            {
+                StopCoroutine(blinkRoutine);
+                blinkRoutine = null;
+            }
+
+            SetIconAlpha(1f);
+        }
+
+        private IEnumerator BlinkLoop()
+        {
+            while (true)
+            {
+                SetIconAlpha(TripMarkerBlink.Alpha(Time.unscaledTime));
+                yield return null;
+            }
+        }
+
+        private void SetIconAlpha(float alpha)
+        {
+            if (iconImage == null) return;
+            var color = iconImage.color;
+            color.a = alpha;
+            iconImage.color = color;
         }
 
         /// <summary>드래그 핸들러는 디버그 편집이 있을 때만 주입한다 - 없으면 드래그는 아무 일도 하지 않는다.</summary>

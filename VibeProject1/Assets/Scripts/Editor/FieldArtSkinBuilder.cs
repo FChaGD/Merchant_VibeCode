@@ -22,6 +22,9 @@ namespace Game.Core.Editor
 
         public static void Apply(SceneUIRoot sceneUIRoot, Transform contentRoot)
         {
+            // 기호 아이콘(설계 134 §4)은 맨 앞 - 아래 버튼 일괄 프레임 적용이 아이콘 버튼을 건너뛰게 하려면 먼저 바꿔 둬야 한다.
+            SymbolIconArtSkin.Apply(sceneUIRoot);
+
             var count = UIArtSkin.ApplyButtonFramesUnder(contentRoot);
 
             // 이동 화면 상시 버튼(정비창·방향성 지시)은 Hub와 같이 한 줄 고정 - 안쪽 여백 때문에 두 줄로 꺾이지 않게.

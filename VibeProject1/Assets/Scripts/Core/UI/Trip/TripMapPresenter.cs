@@ -114,7 +114,7 @@ namespace Game.Core
             return line;
         }
 
-        public Vector2 MarkerSize => cityMarkerPrefab != null ? ((RectTransform)cityMarkerPrefab.transform).sizeDelta : new Vector2(48f, 48f);
+        public Vector2 MarkerSize => cityMarkerPrefab != null ? ((RectTransform)cityMarkerPrefab.transform).sizeDelta : new Vector2(192f, 192f); // 프리팹이 없을 때의 대비값 - 도시 표식 프리팹 크기(TripMapPrefabs)와 맞춘다.
 
         public void Dispose()
         {

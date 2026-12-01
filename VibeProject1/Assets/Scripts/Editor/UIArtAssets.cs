@@ -32,6 +32,14 @@ namespace Game.Core.Editor
         public const string SpeechTailIcon = "SpeechTail";
         public const string DropdownArrowIcon = "DropdownArrow";
         public const string CheckmarkIcon = "Checkmark";
+
+        // 기획 133·설계 134 - 기호 아이콘(테두리 없는 아이콘 버튼), 상행 지도 표식·도로·바탕.
+        public const string StepArrowIcon = "StepArrow"; // 아래를 가리킴 - 회전해서 ▲·< >에도 쓴다.
+        public const string CloseIcon = "Close";
+        public const string CityMarkerIcon = "CityMarker";
+        public const string GateMarkerIcon = "GateMarker";
+        public const string MapRoad = "MapRoad";
+        public const string MapParchment = "MapParchment";
         // 전투 바닥(Docs/설계/121번 §6) - 분류별 띠 {분류}_Array(2D Array 임포트)·경계 노이즈 FloorEdgeNoise·단일 그림용 Grass_1.
         // 낱장·DirtEdge는 셰이더 방식에서 쓰지 않아 삭제했다(원본은 ArtSource/BattleFloor). 예전 단일 바닥 그림(BattleFloorTile)도 쓰지 않는다.
         public const string BattleFloorFolder = TexturesFolder + "/BattleFloor";
@@ -61,6 +69,7 @@ namespace Game.Core.Editor
 
         public static Sprite LoadIcon(string name) => Load($"{IconsFolder}/{name}.png");
         public static Sprite LoadFrame(string name) => Load($"{FramesFolder}/{name}.png");
+        public static Sprite LoadTexture(string name) => Load($"{TexturesFolder}/{name}.png");
         public static Sprite LoadBattleFloor(string name) => Load($"{BattleFloorFolder}/{name}.png");
         public static Texture2DArray LoadBattleFloorArray(string category) => LoadAsset<Texture2DArray>($"{BattleFloorFolder}/{category}{BattleFloorArraySuffix}.png");
         public static Texture2D LoadBattleFloorNoise() => LoadAsset<Texture2D>($"{BattleFloorFolder}/{BattleFloorEdgeNoise}.png");

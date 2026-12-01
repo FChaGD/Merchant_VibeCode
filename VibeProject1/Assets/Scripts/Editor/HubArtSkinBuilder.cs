@@ -14,6 +14,9 @@ namespace Game.Core.Editor
     {
         public static void Apply(SceneUIRoot sceneUIRoot)
         {
+            // 기호 아이콘(설계 134 §4)은 맨 앞 - 아래 버튼 일괄 프레임 적용이 아이콘 버튼을 건너뛰게 하려면 먼저 바꿔 둬야 한다.
+            SymbolIconArtSkin.Apply(sceneUIRoot);
+
             foreach (var id in PanelIds()) UIArtSkin.ApplyPanelFrame(FindImage(sceneUIRoot, id));
 
             // 툴팁(CapacityTooltip)은 공용 툴팁 모양(검은 바탕·흰 글자)을 유지한다(기획 117번 §5).

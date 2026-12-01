@@ -39,6 +39,7 @@ namespace Game.Core.Editor
             ApplyInn(sceneUIRoot, ref buttons);
             ApplyInventoryPopups(sceneUIRoot, ref buttons);
             ApplyTripDropdown(sceneUIRoot);
+            ApplyTripMapBackground(sceneUIRoot);
             ApplyRestGauge(sceneUIRoot);
 
             Debug.Log($"마을 화면 아트 적용(기획 131): 글자 버튼·목록 행 {buttons}개에 버튼 프레임 적용.");
@@ -90,7 +91,8 @@ namespace Game.Core.Editor
             };
         }
 
-        // 숙소 - 휴식 패널 + 인벤토리 탭 3개(탭 본문 이름 Body_{팝업 Id}, InnUIBuilder).
+        // 숙소 - 휴식 패널 + 인벤토리 탭 본문. 탭 본문은 오브젝트 이름이 아니라 편집 본문 루트 마커(숙소 접두)로 찾는다 - 이름 규칙을
+        // 구조 빌더와 따로 적어 두면 한쪽만 바뀔 때 테두리가 경고 없이 빠진다.
         private static void ApplyInn(SceneUIRoot sceneUIRoot, ref int buttons)
         {
             var root = Find(sceneUIRoot, InnUIElementIds.Root);
@@ -98,16 +100,13 @@ namespace Game.Core.Editor
             SharedPanelArtSkin.LargePanel(root, "RestPanel");
             SharedPanelArtSkin.SmallPanel(root, "RestPanel/Header");
             SharedPanelArtSkin.LargePanel(root, "TabPanel");
-            var tabPanel = root.Find("TabPanel");
-            if (tabPanel != null)
+            foreach (var spec in InventoryPopupSpecs.InnTabs)
             {
-                foreach (Transform child in tabPanel)
-                {
-                    if (!child.name.StartsWith("Body_")) continue;
-                    SharedPanelArtSkin.SmallPanel(tabPanel, child.name);
-                    SharedPanelArtSkin.LargePanel(child, "DiscardDialog/Panel");
-                    Cell(child, "Templates/CellTemplate");
-                }
+                var body = Find(sceneUIRoot, InventoryPopupUIElementIds.Root(InnUIElementIds.BodyPrefix(spec.PopupId)));
+                if (body == null) continue;
+                SharedPanelArtSkin.SmallPanel(body.parent, body.name);
+                SharedPanelArtSkin.LargePanel(body, "DiscardDialog/Panel");
+                Cell(body, "Templates/CellTemplate");
             }
             buttons += UIArtSkin.ApplyButtonFramesUnder(root, IsDebugButton);
         }
@@ -132,6 +131,26 @@ namespace Game.Core.Editor
         {
             var dropdown = Find(sceneUIRoot, TripUIElementIds.RegionDropdown);
             if (dropdown != null) SharedPanelArtSkin.ApplyDropdown(dropdown.GetComponent<TMP_Dropdown>());
+        }
+
+        // 상행 지도 바탕(설계 134 §5.3) - 지도 내용 영역(2400px)을 양피지 그림으로 반복해 채운다. 한 장이 화면에서 이 크기가 되도록 배율을 맞춘다.
+        private const float MapParchmentTileSize = 512f;
+
+        private static void ApplyTripMapBackground(SceneUIRoot sceneUIRoot)
+        {
+            var map = Find(sceneUIRoot, TripUIElementIds.MapRoot);
+            var content = map != null ? map.Find("Viewport/Content")?.GetComponent<Image>() : null;
+            var sprite = UIArtAssets.LoadTexture(UIArtAssets.MapParchment);
+            if (content == null || sprite == null)
+            {
+                if (map != null) Debug.LogWarning("마을 화면 아트 적용: 상행 지도 Viewport/Content Image를 찾을 수 없다.");
+                return;
+            }
+
+            content.sprite = sprite;
+            content.type = Image.Type.Tiled;
+            content.color = Color.white;
+            content.pixelsPerUnitMultiplier = UIArtSkin.TiledMultiplier(sprite, sprite.rect.width, MapParchmentTileSize);
         }
 
         private static void ApplyRestGauge(SceneUIRoot sceneUIRoot)
