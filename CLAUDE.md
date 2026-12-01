@@ -8,6 +8,7 @@
 - `Docs/`(기획/설계/제작 문서) 전체는 `.gitignore`에 등록되어 있으며, 이는 사용자가 이전 세션에서 의도적으로 요청한 설정이다. 커밋되지 않는 게 정상이니 "빠졌다"고 다시 보고하거나 임의로 `git add -f` 등으로 포함시키지 말 것. 문서 자체는 로컬 작업 폴더에는 그대로 남아 다음 세션에서도 정상적으로 읽힌다.
 - `Docs/` 폴더는 문서 전용 저장소(https://github.com/FChaGD/Merchant_Design.git, `main`)의 작업 폴더다. 문서 변경은 `Docs/`에서 이 저장소로 커밋·push한다. 이 저장소에는 문서 외 내용(코드·에셋 등)을 넣지 않는다.
 - `ArtSource/` 폴더는 아트 원본 전용 **비공개** 저장소(https://github.com/FChaGD/Merchant_Asset.git, `main`)의 작업 폴더다(2026-11-27). 메인 저장소 `.gitignore` 대상이며, Unity 가져오기 메뉴·미리보기 창·도구가 이 위치를 기본 경로로 읽는다. 에셋1(텍스트·도구·타이밍·입력 그림·최종본·`예시/`)은 이 저장소에 커밋하고, 에셋2(생성 프레임·시트·영상·GIF·후보/중간 산출물)는 `ArtSource/.gitignore`로 제외한 뒤 분할 압축해 이 저장소 Release에 올린다(파일 이름은 영문 - Release가 한글을 지운다). 메인 저장소(공개)에 아트 원본을 넣지 않는다.
+- `VibeProject1/Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF - Fallback.asset`의 변경은 동적 아틀라스가 Play·빌드 중에 글자를 채우며 생기는 부산물이다. 커밋하지 말고 발견하면 항상 `git checkout --`으로 되돌린다(사용자 지시, 2026-12-02). 처리 여부를 다시 묻지 않는다.
 
 ## 브랜치 머징 규칙
 
