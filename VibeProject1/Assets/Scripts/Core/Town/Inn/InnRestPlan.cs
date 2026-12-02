@@ -10,7 +10,7 @@ namespace Game.Core
     {
         public const int MinDays = 1;
         public const int MaxDays = 30;
-        public const string InsufficientGoldText = "골드가 부족합니다.";
+        public const string InsufficientGoldText = "디냘이 부족합니다.";
 
         public static int ClampDays(int days) => days < MinDays ? MinDays : days > MaxDays ? MaxDays : days;
 

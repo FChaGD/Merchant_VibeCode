@@ -101,7 +101,7 @@ namespace Game.Core
                 if (builder.Length > 0) builder.Append(", ");
                 switch (r.Type)
                 {
-                    case QuestRewardType.Gold: builder.Append($"골드 {r.Amount:N0}"); break;
+                    case QuestRewardType.Gold: builder.Append($"{r.Amount:N0} Dr"); break;
                     case QuestRewardType.Reputation: builder.Append(r.Amount >= 0 ? $"평판 +{r.Amount}" : $"평판 {r.Amount}"); break;
                     case QuestRewardType.Item: builder.Append(r.Amount > 1 ? $"{itemName(r.ItemId)} ×{r.Amount}" : itemName(r.ItemId)); break;
                     case QuestRewardType.Unit: builder.Append("유닛 1명"); break;

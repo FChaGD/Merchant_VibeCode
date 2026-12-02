@@ -47,7 +47,7 @@ namespace Game.Core
 
             if (goldBoxes > 0)
             {
-                builder.Append($"\n골드 상자 {goldBoxes}개(골드 {goldBoxes * goldInfo.GoldValuePerItem:N0})가 사라집니다.");
+                builder.Append($"\n디냘 상자 {goldBoxes}개({goldBoxes * goldInfo.GoldValuePerItem:N0} Dr)가 사라집니다.");
             }
 
             if (questWarnings != null && QuestCargoLine(questWarnings.Describe(ItemIds(items))) is { } questLine) builder.Append('\n').Append(questLine);

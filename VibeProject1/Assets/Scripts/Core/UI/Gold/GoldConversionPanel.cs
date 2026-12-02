@@ -83,12 +83,12 @@ namespace Game.Core
             var excessAfter = Mathf.Max(0, personalAfter - holdings.PersonalLimit);
 
             elements.InfoText.text =
-                $"개인 골드 {holdings.PersonalGold:N0}\n" +
+                $"개인 디냘 {holdings.PersonalGold:N0}\n" +
                 $"개인 소유 가능량 {holdings.PersonalLimit:N0}\n" +
                 $"빈 칸 {holdings.FreeCells:N0}\n\n" +
-                $"변환 후 개인 골드 {personalAfter:N0}\n" +
-                $"출발 시 버려질 골드 {excessAfter:N0}";
-            elements.CountText.text = $"골드 상자 {count}개 ({count * value:N0})";
+                $"변환 후 개인 디냘 {personalAfter:N0}\n" +
+                $"출발 시 버려질 디냘 {excessAfter:N0}";
+            elements.CountText.text = $"디냘 상자 {count}개 ({count * value:N0} Dr)";
 
             elements.IncreaseButton.interactable = count < max;
             elements.DecreaseButton.interactable = count > 0;

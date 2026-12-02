@@ -214,13 +214,13 @@ namespace Game.Core.Tests
             runner.FixedAvailable = true;
             var flow = Start(3);
             flow.OnWaitFinished();
-            runner.Finish("첫날", "골드 +10");
+            runner.Finish("첫날", "+10 Dr");
             flow.OnWaitFinished();
             runner.Finish("둘째 날");
 
             Assert.AreEqual(2, flow.Records.Count);
             Assert.AreEqual(1, flow.Records[0].Day);
-            Assert.AreEqual("골드 +10", flow.Records[0].ResultSummary);
+            Assert.AreEqual("+10 Dr", flow.Records[0].ResultSummary);
             Assert.AreEqual(2, flow.Records[1].Day);
         }
 

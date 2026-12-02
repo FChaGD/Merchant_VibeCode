@@ -192,15 +192,15 @@ namespace Game.Core
         {
             if (gold == null)
             {
-                elements.GoldLabel.text = "예상 남은 개인 골드 " + MissingText;
-                elements.BoxGoldLabel.text = "예상 남은 적재 골드 " + MissingText;
+                elements.GoldLabel.text = "예상 남은 개인 디냘 " + MissingText;
+                elements.BoxGoldLabel.text = "예상 남은 적재 디냘 " + MissingText;
                 return;
             }
             var remaining = flow.Phase == RestDayPhase.Ended ? 0 : (flow.PlannedDays - settled) * costPerDay;
             var boxes = remaining > 0 ? spender.PreviewWithdrawal(remaining).Count : 0;
             var (personal, loaded, insufficient) = RestGoldForecast.Compute(gold.PersonalGold, gold.LoadedGold, remaining, boxes, goldItems?.GoldValuePerItem ?? 0);
-            elements.GoldLabel.text = insufficient ? "예상 남은 개인 골드 부족" : $"예상 남은 개인 골드 {personal:N0}";
-            elements.BoxGoldLabel.text = $"예상 남은 적재 골드 {loaded:N0}";
+            elements.GoldLabel.text = insufficient ? "예상 남은 개인 디냘 부족" : $"예상 남은 개인 디냘 {personal:N0}";
+            elements.BoxGoldLabel.text = $"예상 남은 적재 디냘 {loaded:N0}";
         }
 
         // 한 줄 = "n일차 제목 — 결과 요약"(요약 없으면 제목만), 최근 MaxLogLines줄.
@@ -225,10 +225,10 @@ namespace Game.Core
             var cost = flow.PaidTotal;
             return flow.EndReason switch
             {
-                RestEndReason.Completed => $"{n}일 휴식 완료, 비용 {cost:N0}",
-                RestEndReason.ForcedByEvent => $"{n}일 휴식 후 이벤트로 종료, 비용 {cost:N0}",
-                RestEndReason.InsufficientGold => $"골드 부족으로 {n}일에서 종료, 비용 {cost:N0}",
-                _ => $"{n}일 휴식 중단, 비용 {cost:N0}",
+                RestEndReason.Completed => $"{n}일 휴식 완료, 비용 {cost:N0} Dr",
+                RestEndReason.ForcedByEvent => $"{n}일 휴식 후 이벤트로 종료, 비용 {cost:N0} Dr",
+                RestEndReason.InsufficientGold => $"디냘 부족으로 {n}일에서 종료, 비용 {cost:N0} Dr",
+                _ => $"{n}일 휴식 중단, 비용 {cost:N0} Dr",
             };
         }
 

@@ -63,7 +63,7 @@ namespace Game.Core.Tests
             Assert.IsNull(((FakeStage)screens.DialogueStage).Text, "설명문은 대화 화면에 나오지 않는다");
 
             int? chosen = null;
-            target.PresentOptions(new[] { new DialogueOptionData(0, "낸다", false, new[] { "lock:골드_300_필요" }), new DialogueOptionData(1, "거절한다", true, null) }, i => chosen = i);
+            target.PresentOptions(new[] { new DialogueOptionData(0, "낸다", false, new[] { "lock:300_Dr_필요" }), new DialogueOptionData(1, "거절한다", true, null) }, i => chosen = i);
             Assert.AreEqual("무리가 길을 막는다.", screens.LastChoice.Description);
             Assert.AreEqual(2, screens.LastChoice.People.Count);
             Assert.AreEqual("산적", screens.LastChoice.People[0].Name);
@@ -94,9 +94,9 @@ namespace Game.Core.Tests
         {
             var (target, screens, playback) = Make();
             var advanced = false;
-            target.PresentResult("골드 −300", () => advanced = true);
+            target.PresentResult("−300 Dr", () => advanced = true);
             var stage = (FakeStage)screens.DialogueStage;
-            Assert.AreEqual("골드 −300", stage.Text);
+            Assert.AreEqual("−300 Dr", stage.Text);
             Assert.AreEqual(string.Empty, stage.Name);
             playback.Tick(10f);
             Assert.IsFalse(advanced, "이벤트는 자동 넘김이 없다");

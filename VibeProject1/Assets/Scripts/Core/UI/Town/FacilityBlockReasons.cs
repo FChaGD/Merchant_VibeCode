@@ -13,7 +13,7 @@ namespace Game.Core
         public const string HasCargo = "화물이 실린 마차는 매각할 수 없습니다.";
         public const string LastWagon = "마지막 마차는 매각할 수 없습니다.";
         public const string RepairNotNeeded = "수리할 필요 없음";
-        public const string RepairInsufficientGold = "골드 부족";
+        public const string RepairInsufficientGold = "디냘 부족";
         // 서비스가 없을 때(인스톨러 미실행) - 수리·매각 모두 사유를 보인다(사용자 결정 2026-10-26).
         public const string RepairUnavailable = "수리 불가능 개체";
         public const string SaleUnavailable = "매각 불가능한 개체";

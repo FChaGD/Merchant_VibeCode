@@ -74,13 +74,13 @@ namespace Game.Core.Tests
         {
             RestEventOutcome? outcome = null;
             session.TryStartFixed(o => outcome = o);
-            router.PresentResult("골드 +10", () => { });
+            router.PresentResult("+10 Dr", () => { });
             router.PresentResult("밀 ×2 획득", () => { });
             runner.Complete(true);
 
             Assert.AreEqual("RF", outcome.Value.EventId);
             Assert.AreEqual("확정 휴식", outcome.Value.Title);
-            Assert.AreEqual("골드 +10, 밀 ×2 획득", outcome.Value.ResultSummary);
+            Assert.AreEqual("+10 Dr, 밀 ×2 획득", outcome.Value.ResultSummary);
             Assert.IsFalse(outcome.Value.ForcedEnd);
             Assert.IsFalse(session.IsRunning);
         }

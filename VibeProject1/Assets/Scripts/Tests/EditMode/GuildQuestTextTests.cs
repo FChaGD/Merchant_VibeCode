@@ -58,13 +58,13 @@ namespace Game.Core.Tests
         [Test]
         public void Reward_IncludesBonusLines()
         {
-            Assert.AreEqual("골드 300\n(보조 · 도적 소탕) 평판 +2", GuildQuestText.Reward(Def(), Item, City));
+            Assert.AreEqual("300 Dr\n(보조 · 도적 소탕) 평판 +2", GuildQuestText.Reward(Def(), Item, City));
         }
 
         [Test]
         public void Penalty_TextOrNull()
         {
-            Assert.AreEqual("평판 -5, 위약금 100골드", GuildQuestText.Penalty(Def()));
+            Assert.AreEqual("평판 -5, 위약금 100 Dr", GuildQuestText.Penalty(Def()));
             Assert.IsNull(GuildQuestText.Penalty(new QuestDefinition()));
         }
     }

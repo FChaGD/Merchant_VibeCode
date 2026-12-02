@@ -47,7 +47,7 @@ namespace Game.Core.Tests
         {
             Assert.IsNull(FacilityBlockReasons.ForRepair(CaravanAssetRepairCheck.Available));
             Assert.AreEqual("수리할 필요 없음", FacilityBlockReasons.ForRepair(CaravanAssetRepairCheck.NotDamaged));
-            Assert.AreEqual("골드 부족", FacilityBlockReasons.ForRepair(CaravanAssetRepairCheck.InsufficientFunds));
+            Assert.AreEqual("디냘 부족", FacilityBlockReasons.ForRepair(CaravanAssetRepairCheck.InsufficientFunds));
             Assert.AreEqual("수리 불가능 개체", FacilityBlockReasons.ForRepair(null), "수리 서비스 없음(사용자 결정 2026-10-26)");
         }
 
@@ -55,7 +55,7 @@ namespace Game.Core.Tests
         public void RepairAll_NotDamagedHasNoReason()
         {
             Assert.IsNull(FacilityBlockReasons.ForRepairAll(CaravanAssetRepairCheck.NotDamaged), "손상 없음은 사유 없이 비활성(기획 90번 §4-16)");
-            Assert.AreEqual("골드 부족", FacilityBlockReasons.ForRepairAll(CaravanAssetRepairCheck.InsufficientFunds));
+            Assert.AreEqual("디냘 부족", FacilityBlockReasons.ForRepairAll(CaravanAssetRepairCheck.InsufficientFunds));
         }
     }
 }

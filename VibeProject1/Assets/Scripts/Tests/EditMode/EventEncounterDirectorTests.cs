@@ -455,10 +455,10 @@ namespace Game.Core.Tests
             EventFinish? finish = null;
             director.Finished += f => finish = f;
             director.TryBegin(E1);
-            director.PresentResult("골드 +10", () => { });
+            director.PresentResult("+10 Dr", () => { });
             director.PresentResult("밀 ×2 획득", () => { });
             runner.Complete(true);
-            CollectionAssert.AreEqual(new[] { "골드 +10", "밀 ×2 획득" }, finish.Value.ResultLines);
+            CollectionAssert.AreEqual(new[] { "+10 Dr", "밀 ×2 획득" }, finish.Value.ResultLines);
         }
 
         [Test]

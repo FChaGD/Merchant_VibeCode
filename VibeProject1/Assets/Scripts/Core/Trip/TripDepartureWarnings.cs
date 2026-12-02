@@ -23,7 +23,7 @@ namespace Game.Core
         }
 
         public static string FormatGold(int personalLimit, int excessGold)
-            => $"개인 소유 가능량 {personalLimit:N0}을 넘는 {excessGold:N0}골드가 버려집니다. 마차에 적재하거나 은행에 보관하지 않은 골드는 버려집니다. 그래도 출발하시겠습니까?";
+            => $"개인 소유 가능량 {personalLimit:N0} Dr을 넘는 {excessGold:N0} Dr이 버려집니다. 마차에 적재하거나 은행에 보관하지 않은 디냘은 버려집니다. 그래도 출발하시겠습니까?";
 
         public static List<string> Collect(bool hasPlacedUnit, int stagedCount, int excessGold, int personalLimit, IReadOnlyList<string> stagedQuestNames = null)
         {

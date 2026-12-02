@@ -82,7 +82,7 @@ namespace Game.Core.Tests
         public void Describe_Format()
         {
             var text = QuestRewardDispatcher.Describe(new[] { R(QuestRewardType.Gold, 1300), R(QuestRewardType.Reputation, -2), R(QuestRewardType.Item, 2, "herb"), R(QuestRewardType.Item, 1, "herb") }, id => id == "herb" ? "약초" : "?");
-            Assert.AreEqual("골드 1,300, 평판 -2, 약초 ×2, 약초", text);
+            Assert.AreEqual("1,300 Dr, 평판 -2, 약초 ×2, 약초", text);
             Assert.AreEqual("없음", QuestRewardDispatcher.Describe(new QuestRewardDefinition[0], id => id));
         }
     }

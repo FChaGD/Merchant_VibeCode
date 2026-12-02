@@ -149,7 +149,7 @@ merc_b: 둘 #left
 ---
 bandit: 내라. #right
 무리가 막는다. #choice #people:bandit,Warrior01
--> 낸다 <<if gold() >= 300>> #lock:골드_300_필요
+-> 낸다 <<if gold() >= 300>> #lock:300_Dr_필요
     <<gold -300>>
 -> 거절
     <<battle>>

@@ -26,7 +26,7 @@ namespace Game.Core.Tests
 
         private static readonly Item Salt = new("salt", "소금");
         private static readonly Item Silk = new("silk", "비단");
-        private static readonly Item GoldBox = new("gold-box", "골드 상자");
+        private static readonly Item GoldBox = new("gold-box", "디냘 상자");
 
         private static List<InventoryItemInstance> Items(params Item[] definitions)
         {
@@ -48,7 +48,7 @@ namespace Game.Core.Tests
         {
             var text = InventoryDiscardWarning.Compose(Items(GoldBox, Salt, GoldBox), new GoldInfo());
 
-            Assert.AreEqual("다음 아이템을 버립니다. 되돌릴 수 없습니다.\n골드 상자 ×2, 소금\n골드 상자 2개(골드 1,000)가 사라집니다.", text);
+            Assert.AreEqual("다음 아이템을 버립니다. 되돌릴 수 없습니다.\n디냘 상자 ×2, 소금\n디냘 상자 2개(1,000 Dr)가 사라집니다.", text);
         }
 
         [Test]
@@ -56,7 +56,7 @@ namespace Game.Core.Tests
         {
             var text = InventoryDiscardWarning.Compose(Items(GoldBox), null);
 
-            Assert.AreEqual("다음 아이템을 버립니다. 되돌릴 수 없습니다.\n골드 상자", text);
+            Assert.AreEqual("다음 아이템을 버립니다. 되돌릴 수 없습니다.\n디냘 상자", text);
         }
 
         [Test]

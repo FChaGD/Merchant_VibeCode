@@ -25,7 +25,7 @@ namespace Game.Core.Editor
 
             var title = EditorUIBuilder.GetOrCreateUIObject(panel.transform, "Title");
             EditorUIBuilder.SetAnchors(title.GetComponent<RectTransform>(), new Vector2(0.05f, 0.88f), new Vector2(0.95f, 0.98f));
-            EditorUIBuilder.EnsureLabel(title.transform, "골드 상자 변환", autoSize: true, minFontSize: 14f, maxFontSize: 28f);
+            EditorUIBuilder.EnsureLabel(title.transform, "디냘 상자 변환", autoSize: true, minFontSize: 14f, maxFontSize: 28f);
 
             var info = EditorUIBuilder.GetOrCreateUIObject(panel.transform, "Info");
             EditorUIBuilder.SetAnchors(info.GetComponent<RectTransform>(), new Vector2(0.08f, 0.42f), new Vector2(0.92f, 0.86f));

@@ -83,7 +83,7 @@ namespace Game.Core.Tests
             var host = new Host();
             var routine = Start(Commands(host).Gold(-300));
             Assert.IsFalse(Step(routine));
-            CollectionAssert.AreEqual(new[] { "골드 −200" }, host.Lines);
+            CollectionAssert.AreEqual(new[] { "−200 Dr" }, host.Lines);
             Assert.IsFalse(Step(routine), "클릭 전에는 끝나지 않는다");
             host.PendingResult();
             Assert.IsTrue(Step(routine));
@@ -95,7 +95,7 @@ namespace Game.Core.Tests
             var host = new Host();
             var routine = Start(Commands(host, new Gold { Owned = 0 }).Gold(-100));
             Assert.IsFalse(Step(routine), "결과 줄 클릭 대기");
-            CollectionAssert.AreEqual(new[] { "잃은 골드 없음" }, host.Lines);
+            CollectionAssert.AreEqual(new[] { "잃은 디냘 없음" }, host.Lines);
         }
 
         private sealed class RestEndRequest : IRestEndRequest
@@ -128,7 +128,7 @@ namespace Game.Core.Tests
         {
             var host = new Host();
             Step(Start(Commands(host).Gold(100)));
-            CollectionAssert.AreEqual(new[] { "골드 +100" }, host.Lines);
+            CollectionAssert.AreEqual(new[] { "+100 Dr" }, host.Lines);
         }
 
         [Test]

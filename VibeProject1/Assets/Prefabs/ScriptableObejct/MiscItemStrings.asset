@@ -14,5 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Core::Game.Core.ItemStringTableAsset
   strings:
   - Id: gold-box
-    Ko: "\uACE8\uB4DC \uC0C1\uC790"
+    Ko: "\uB514\uB0D8 \uC0C1\uC790"
     DescKo: "\uC544\uC774\uD15C \uC124\uBA85 \uD14D\uC2A4\uD2B8"

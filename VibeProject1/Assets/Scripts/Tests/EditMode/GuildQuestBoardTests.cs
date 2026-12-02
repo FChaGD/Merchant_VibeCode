@@ -86,7 +86,7 @@ namespace Game.Core.Tests
             StringAssert.Contains("[핵심]", detail.Objectives);
             StringAssert.Contains("(0/1)", detail.Objectives);
             Assert.AreEqual("기한 없음", detail.Deadline);
-            Assert.AreEqual("골드 10", detail.Reward);
+            Assert.AreEqual("10 Dr", detail.Reward);
         }
 
         [Test]

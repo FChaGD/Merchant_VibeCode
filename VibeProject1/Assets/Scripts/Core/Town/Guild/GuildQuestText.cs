@@ -84,7 +84,7 @@ namespace Game.Core
         {
             var parts = new List<string>();
             if (def.FailReputation != 0) parts.Add(def.FailReputation > 0 ? $"평판 +{def.FailReputation}" : $"평판 {def.FailReputation}");
-            if (def.FailGold > 0) parts.Add($"위약금 {def.FailGold:N0}골드");
+            if (def.FailGold > 0) parts.Add($"위약금 {def.FailGold:N0} Dr");
             return parts.Count > 0 ? string.Join(", ", parts) : null;
         }
 

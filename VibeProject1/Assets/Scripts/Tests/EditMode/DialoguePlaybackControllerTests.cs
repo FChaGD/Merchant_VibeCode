@@ -30,8 +30,8 @@ namespace Game.Core.Tests
         public void Tags_Parse()
         {
             // Yarn 태그는 공백을 넣을 수 없어 잠김 문구의 공백은 _로 쓴다 - 표시할 때 공백으로 바꾼다.
-            var o = O(0, "x", false, "lock:골드_300_필요");
-            Assert.AreEqual("골드 300 필요", o.LockText);
+            var o = O(0, "x", false, "lock:300_Dr_필요");
+            Assert.AreEqual("300 Dr 필요", o.LockText);
             Assert.IsTrue(O(1, "(무응답)", true, "timeout").IsTimeout);
             Assert.IsTrue(L("q", "ask").HasTag(DialogueTags.Ask));
             Assert.IsTrue(L("q", "people:a,b").TryGetTagValue(DialogueTags.People, out var people));
@@ -94,7 +94,7 @@ namespace Game.Core.Tests
             var view = new FakeView();
             var c = new DialoguePlaybackController(view, DialoguePlaybackOptions.Event);
             var chosen = int.MinValue;
-            c.PresentOptions(new[] { O(0, "낸다", false, "lock:골드_300_필요"), O(1, "거절") }, i => chosen = i);
+            c.PresentOptions(new[] { O(0, "낸다", false, "lock:300_Dr_필요"), O(1, "거절") }, i => chosen = i);
             view.Choose(0);
             Assert.AreEqual(int.MinValue, chosen);
             view.Choose(1);

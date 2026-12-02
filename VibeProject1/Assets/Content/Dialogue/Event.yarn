@@ -21,7 +21,7 @@ title: E2_Toll
 bandit_leader: 지나가려면 통행세를 내라. #right
 Warrior01: 단장, 어떻게 할까요? #left
 무리가 길을 막고 통행세를 요구한다. #choice #people:bandit_leader,Warrior01
--> 낸다 <<if gold() >= 300>> #lock:골드_300_필요
+-> 낸다 <<if gold() >= 300>> #lock:300_Dr_필요
     <<gold -300>>
     bandit_leader: 현명한 선택이군.
 -> 거절한다
@@ -64,7 +64,7 @@ title: Rest_Fixed1
 ---
 숙소 문을 두드리는 소리가 난다. 행상인이 물건 꾸러미를 내민다.
 Warrior01: 단장, 싸게 넘기겠답니다. 어떻게 할까요? #left
-행상인이 무역품 세 꾸러미를 골드 30에 넘기겠다고 한다. #choice
+행상인이 무역품 세 꾸러미를 30 Dr에 넘기겠다고 한다. #choice
 -> 산다
     <<gold -30>>
     <<goods_add placeholder-1x1 3>>

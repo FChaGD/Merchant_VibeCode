@@ -5,7 +5,7 @@ namespace Game.Core.Tests
 {
     public class TripDepartureWarningsTests
     {
-        private const string GoldText700 = "개인 소유 가능량 500을 넘는 700골드가 버려집니다. 마차에 적재하거나 은행에 보관하지 않은 골드는 버려집니다. 그래도 출발하시겠습니까?";
+        private const string GoldText700 = "개인 소유 가능량 500 Dr을 넘는 700 Dr이 버려집니다. 마차에 적재하거나 은행에 보관하지 않은 디냘은 버려집니다. 그래도 출발하시겠습니까?";
 
         [Test]
         public void Collect_NothingToWarn_Empty()
@@ -73,7 +73,7 @@ namespace Game.Core.Tests
         [Test]
         public void FormatGold_UsesGivenLimit_WithThousandsSeparator()
         {
-            StringAssert.StartsWith("개인 소유 가능량 1,000을 넘는 1,200골드가", TripDepartureWarnings.FormatGold(1000, 1200));
+            StringAssert.StartsWith("개인 소유 가능량 1,000 Dr을 넘는 1,200 Dr이", TripDepartureWarnings.FormatGold(1000, 1200));
         }
     }
 }
