@@ -38,6 +38,8 @@ namespace Game.Core.Editor
         public const string CloseIcon = "Close";
         public const string CityMarkerIcon = "CityMarker";
         public const string GateMarkerIcon = "GateMarker";
+        public const string CurrentLocationIcon = "CurrentLocation";
+        public const string UnknownPlaceIcon = "UnknownPlace";
         public const string MapRoad = "MapRoad";
         public const string MapParchment = "MapParchment";
         // 전투 바닥(Docs/설계/121번 §6) - 분류별 띠 {분류}_Array(2D Array 임포트)·경계 노이즈 FloorEdgeNoise·단일 그림용 Grass_1.

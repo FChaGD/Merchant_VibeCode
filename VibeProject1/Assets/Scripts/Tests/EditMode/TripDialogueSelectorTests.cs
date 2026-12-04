@@ -136,5 +136,64 @@ namespace Game.Core.Tests
             Assert.IsFalse(none.HasLeg);
             Assert.AreEqual(0, none.FromRegionId);
         }
+
+        // 시나리오 이동(설계 138 §4.3) - 무작위 차단 중에도 상황 대화는 고른다.
+        [Test]
+        public void RandomBlocked_TriggeredStillPicked()
+        {
+            var table = new List<DialogueEntry> { D("r", DialogueOccurrence.Random), D("dep", DialogueOccurrence.Trigger, DialogueTrigger.Departure) };
+            var history = new EncounterHistory();
+            var context = new EncounterConditionContext(default, false, 0, 0, 0, 0, 0f, history);
+            Assert.AreEqual("dep", TripDialogueSelector.PickForCheck(new[] { DialogueTrigger.Departure }, table, history, _ => true, Conditions, context, () => 0f, allowRandom: false).Id);
+        }
+
+        [Test]
+        public void RandomBlocked_NoRandomPick()
+        {
+            var table = new List<DialogueEntry> { D("r", DialogueOccurrence.Random) };
+            var history = new EncounterHistory();
+            var context = new EncounterConditionContext(default, false, 0, 0, 0, 0, 0f, history);
+            Assert.IsNull(TripDialogueSelector.PickForCheck(Array.Empty<DialogueTrigger>(), table, history, _ => true, Conditions, context, () => 0f, allowRandom: false));
+        }
+
+        // 진행률 확정 대화(설계 140 §3)
+        private static DialogueEntry Fixed(List<DialogueEntry> table, EncounterHistory history = null, float progress = 0.5f)
+        {
+            history ??= new EncounterHistory();
+            var context = new EncounterConditionContext(default, true, 1, 3, 0, 0, progress, history);
+            return TripDialogueSelector.PickFixed(table, history, _ => true, Conditions, context);
+        }
+
+        [Test]
+        public void PickFixed_FirstMatchingInTableOrder()
+        {
+            var table = new List<DialogueEntry>
+            {
+                D("rand", DialogueOccurrence.Random),
+                D("late", DialogueOccurrence.Fixed, cond: "progress:0.8-1"),
+                D("p20", DialogueOccurrence.Fixed, cond: "progress:0.2-1"),
+                D("p30", DialogueOccurrence.Fixed, cond: "progress:0.3-1"),
+            };
+            Assert.AreEqual("p20", Fixed(table, progress: 0.5f).Id);
+            Assert.IsNull(Fixed(table, progress: 0.1f));
+        }
+
+        [Test]
+        public void PickFixed_OncePerTrip()
+        {
+            var history = new EncounterHistory();
+            var table = new List<DialogueEntry> { D("p20", DialogueOccurrence.Fixed) };
+            history.RecordCompleted("p20");
+            Assert.IsNull(Fixed(table, history));
+            history.ResetTrip();
+            Assert.AreEqual("p20", Fixed(table, history).Id);
+        }
+
+        [Test]
+        public void Check_DoesNotPickFixed()
+        {
+            var table = new List<DialogueEntry> { D("p20", DialogueOccurrence.Fixed) };
+            Assert.IsNull(Check(Array.Empty<DialogueTrigger>(), table, random: Rolls(0f, 0f)), "확정 대화는 20초 검사의 랜덤 추첨 대상이 아니다");
+        }
     }
 }

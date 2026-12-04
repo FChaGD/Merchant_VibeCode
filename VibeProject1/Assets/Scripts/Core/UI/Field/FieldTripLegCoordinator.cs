@@ -45,7 +45,7 @@ namespace Game.Core
         {
             if (itinerary == null || !itinerary.HasItinerary || !itinerary.HasNextLeg)
             {
-                itinerary?.Clear();
+                // 여정은 최종 도착 처리가 끝날 때 지운다(ClearItinerary) - 도착 이벤트 조건(to 등)이 도착 구간을 읽는다(설계 139 §3.2).
                 onTripArrived();
                 return;
             }
@@ -58,6 +58,9 @@ namespace Game.Core
             if (noticeView != null) noticeView.Show(message, LegArrivalNoticeSeconds, BeginCurrentLeg);
             else BeginCurrentLeg();
         }
+
+        /// <summary>최종 도착 처리 마무리(상행 종료 직전)에 부른다.</summary>
+        public void ClearItinerary() => itinerary?.Clear();
 
         private void BeginCurrentLeg()
         {
@@ -78,7 +81,14 @@ namespace Game.Core
         {
             if (itinerary == null || !itinerary.HasItinerary) return;
             var grade = legDifficulty != null && legDifficulty.HasLeg ? legDifficulty.CurrentGradeName : itinerary.CurrentLeg.GradeName;
-            gaugeView.SetLegLabel($"구간 {itinerary.CurrentLegIndex + 1}/{itinerary.LegCount} · {grade}");
+            gaugeView.SetLegLabel(LegLabel(itinerary.IsScenarioTrip, itinerary.CurrentLegIndex, itinerary.LegCount, grade));
+        }
+
+        /// <summary>첫 이동은 게이지 바만(기획 135 31행), 구간이 하나면 등급만(사용자 결정 2026-12-04).</summary>
+        public static string LegLabel(bool isScenarioTrip, int legIndex, int legCount, string grade)
+        {
+            if (isScenarioTrip) return string.Empty;
+            return legCount > 1 ? $"구간 {legIndex + 1}/{legCount} · {grade}" : grade;
         }
 
         private string CityName(int cityId)

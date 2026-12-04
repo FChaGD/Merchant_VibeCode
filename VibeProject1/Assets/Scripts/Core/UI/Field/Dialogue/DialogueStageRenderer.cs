@@ -13,19 +13,19 @@ namespace Game.Core
         // 듣는 쪽(밝게 표시되지 않은 자리) 그림 색 계수.
         public const float DimFactor = 0.45f;
 
-        /// <summary>새 줄. 보이는 글자 수는 0부터 다시 시작한다(타자 효과).</summary>
-        public static void SetBubble(TMP_Text speakerNameText, TMP_Text lineText, string speakerName, string text)
-        {
-            speakerNameText.text = speakerName;
-            lineText.text = text;
-            lineText.maxVisibleCharacters = 0;
-        }
-
-        public static void SetStanding(GameObject root, Image figure, TMP_Text nameText, StandingState state)
+        /// <summary>
+        /// 그림이 있으면 흰색 기준, 없으면 Placeholder 인물 색에 강조/어둡게 계수와 밝기%(설계 140 §5.2)를 곱한다.
+        /// </summary>
+        public static void SetStanding(GameObject root, Image figure, TMP_Text nameText, StandingState state, DialoguePortraitCatalog portraits = null)
         {
             root.SetActive(state.Visible);
             if (!state.Visible) return;
-            var color = state.Highlighted ? state.Color : state.Color * DimFactor;
+            var sprite = state.Sprite;
+            var hasPortrait = sprite != null || (portraits != null && portraits.TryGet(state.PortraitKey, out sprite));
+            figure.sprite = hasPortrait ? sprite : null;
+            figure.preserveAspect = hasPortrait;
+            var baseColor = hasPortrait ? Color.white : state.Color;
+            var color = baseColor * ((state.Highlighted ? 1f : DimFactor) * state.Brightness);
             color.a = 1f;
             figure.color = color;
             nameText.text = state.Name;

@@ -11,6 +11,9 @@ namespace Game.Core.DebugTools
         public const string Dialogue = "dialogue";
         public const string Event = "event";
 
+        /// <summary>오른쪽 여백 - 메뉴 버튼(설계 142, 오른쪽 끝 48px)을 가리지 않게 그 왼쪽에 둔다.</summary>
+        public const float MarginRight = 56f;
+
         public static string Expanded { get; set; }
 
         public static void Toggle(string panel) => Expanded = Expanded == panel ? null : panel;

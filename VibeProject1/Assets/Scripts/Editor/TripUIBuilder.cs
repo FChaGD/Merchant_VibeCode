@@ -26,8 +26,8 @@ namespace Game.Core.Editor
 
             BuildTripTopButtons(panelRoot.transform);
             BuildTripMap(panelRoot.transform);
-            BuildTripLocationInfo(panelRoot.transform, "OriginInfo", TripUIElementIds.OriginInfoRoot, new Vector2(0.64f, 0.58f), new Vector2(0.94f, TripUILayout.TripContentTopY));
-            BuildTripLocationInfo(panelRoot.transform, "DestinationInfo", TripUIElementIds.DestinationInfoRoot, new Vector2(0.64f, 0.37f), new Vector2(0.94f, 0.57f));
+            TripLocationInfoUIBuilder.Build(panelRoot.transform, "OriginInfo", TripUIElementIds.OriginInfoRoot, new Vector2(0.64f, 0.58f), new Vector2(0.94f, TripUILayout.TripContentTopY));
+            TripLocationInfoUIBuilder.Build(panelRoot.transform, "DestinationInfo", TripUIElementIds.DestinationInfoRoot, new Vector2(0.64f, 0.37f), new Vector2(0.94f, 0.57f));
             BuildTripSummary(panelRoot.transform);
             BuildTripStartButton(panelRoot.transform);
             // 지도 디버그 편집 UI는 전용 디버그 인스톨러가 만든다(Tools/Game/Debug/Install/Trip Map Editor, Docs/Refactor/2026-10-26_씬전용.md H-2).
@@ -98,41 +98,6 @@ namespace Game.Core.Editor
             EditorUIBuilder.EnsureDropdown(dropdownGo);
             EditorUIBuilder.EnsureMarker(dropdownGo, TripUIElementIds.RegionDropdown);
             dropdownGo.transform.SetAsLastSibling();
-        }
-
-        private static void BuildTripLocationInfo(Transform parent, string objectName, string markerId, Vector2 anchorMin, Vector2 anchorMax)
-        {
-            var root = EditorUIBuilder.GetOrCreateUIObject(parent, objectName);
-            EditorUIBuilder.SetAnchors(root.GetComponent<RectTransform>(), anchorMin, anchorMax);
-            EditorUIBuilder.EnsureImage(root, new Color(1f, 0.9f, 0.78f, 1f));
-            EditorUIBuilder.EnsureMarker(root, markerId);
-
-            var iconGo = EditorUIBuilder.GetOrCreateUIObject(root.transform, "Icon");
-            EditorUIBuilder.SetAnchors(iconGo.GetComponent<RectTransform>(), new Vector2(0.06f, 0.55f), new Vector2(0.32f, 0.92f));
-            var iconImage = EditorUIBuilder.EnsureImage(iconGo, Color.white);
-            iconImage.preserveAspect = true;
-
-            var nameGo = EditorUIBuilder.GetOrCreateUIObject(root.transform, "NameLabel");
-            EditorUIBuilder.SetAnchors(nameGo.GetComponent<RectTransform>(), new Vector2(0.36f, 0.55f), new Vector2(0.96f, 0.92f));
-            var nameLabel = EditorUIBuilder.EnsureText(nameGo);
-            nameLabel.fontSize = 20;
-            nameLabel.color = Color.black;
-            nameLabel.alignment = TextAlignmentOptions.MidlineLeft;
-            nameLabel.raycastTarget = false;
-
-            var descriptionGo = EditorUIBuilder.GetOrCreateUIObject(root.transform, "DescriptionLabel");
-            EditorUIBuilder.SetAnchors(descriptionGo.GetComponent<RectTransform>(), new Vector2(0.06f, 0.06f), new Vector2(0.96f, 0.48f));
-            var descriptionLabel = EditorUIBuilder.EnsureText(descriptionGo);
-            descriptionLabel.fontSize = 16;
-            descriptionLabel.color = Color.black;
-            descriptionLabel.raycastTarget = false;
-
-            var infoView = EditorUIBuilder.GetOrAddComponent<TripLocationInfoView>(root);
-            var so = new SerializedObject(infoView);
-            so.FindProperty("iconImage").objectReferenceValue = iconImage;
-            so.FindProperty("nameText").objectReferenceValue = nameLabel;
-            so.FindProperty("descriptionText").objectReferenceValue = descriptionLabel;
-            so.ApplyModifiedProperties();
         }
 
         private static void BuildTripSummary(Transform parent)

@@ -16,7 +16,7 @@ namespace Game.Core
     /// 때문에, 추가 위치를 따로 계산하지 않고 테이블 순서로 재구성하는 편이 순서가 어긋날 여지가 없다. 같은 List 인스턴스를 비우고
     /// 다시 채워 이미 참조를 쥔 소비자도 최신 목록을 본다.
     /// </summary>
-    public class PlaceholderCaravanRosterProvider : MonoBehaviour, ICaravanRosterProvider, IHiredCharacterRoster, IHiredCharacterRemover, IMercenaryClassIconReader, IOwnedCaravanAssetRoster, IOwnedCaravanAssetRemover, ICaravanAssetIconReader, IManagedComponent
+    public class PlaceholderCaravanRosterProvider : MonoBehaviour, ICaravanRosterProvider, IHiredCharacterRoster, IHiredCharacterRemover, IMercenaryClassIconReader, IOwnedCaravanAssetRoster, IOwnedCaravanAssetRemover, ICaravanAssetIconReader, INewGameReset, IManagedComponent
     {
         // 기획 53번 §3.2 확정값 - 직업당 시작 보유 인원(테이블 순서 앞에서부터).
         private const int StartingCharactersPerClass = 2;
@@ -83,6 +83,19 @@ namespace Game.Core
             RebuildRoster();
             // 이 시점 이전에 먼저 해결된 구독자(상단 물류품 저장소 등)도 시작 보유분을 받도록 알린다 - DI 해결 순서와 무관하게
             // 동기화되게 하기 위함이다(설계 64번 §5).
+            RaiseOwnedChanged();
+        }
+
+        // 새 게임(설계 141 §4.2) - 시작 보유분 없이 빈 상단. 마차가 빠지면 무역품 섹션도 빠진다(무역품을 먼저 비운다 - NewGameResetOrders).
+        public int NewGameResetOrder => NewGameResetOrders.Default;
+
+        public void ResetForNewGame()
+        {
+            ownedById.Clear();
+            hiredCountByClass.Clear();
+            assetRegistry.Clear();
+            RebuildRoster();
+            RaiseHiredChanged();
             RaiseOwnedChanged();
         }
 

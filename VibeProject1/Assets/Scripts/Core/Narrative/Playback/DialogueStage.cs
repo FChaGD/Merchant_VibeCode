@@ -4,22 +4,36 @@ using UnityEngine;
 
 namespace Game.Core
 {
-    public enum DialogueSide { Left, Right }
+    /// <summary>스탠딩 자리. Center는 설계 140 §5.1에서 추가 - 값 순서를 바꾸지 말 것(직렬화되지 않지만 기존 비교 코드가 Left/Right를 쓴다).</summary>
+    public enum DialogueSide { Left, Right, Center }
 
-    /// <summary>스탠딩 한 자리의 표시 상태. Visible=false면 그 자리를 숨긴다(대화에 나오지 않는 자리, 설계 88 §5.2).</summary>
+    /// <summary>대사 출력 창(기획 135 §4) - 대사창(프레임, 인물 대화가 있는 장면) / 해설용 대사창(검은 반투명, 해설만 있는 장면).</summary>
+    public enum DialogueWindow { Speech, Narration }
+
+    /// <summary>
+    /// 스탠딩 한 자리의 표시 상태. Visible=false면 그 자리를 숨긴다(대화에 나오지 않는 자리, 설계 88 §5.2).
+    /// Brightness = 원래 색이 보이는 정도 0~1(설계 140 §5.2, 강조/어둡게 계수와 곱한다). PortraitKey = 인물 그림 키(빈칸이면 Placeholder 색 사각형).
+    /// </summary>
     public readonly struct StandingState
     {
         public bool Visible { get; }
         public string Name { get; }
         public Color Color { get; }
         public bool Highlighted { get; }
+        public float Brightness { get; }
+        public string PortraitKey { get; }
+        /// <summary>그림 자산 키 대신 직접 넘긴 그림(설계 141 §7 아이템·마차 아이콘). 있으면 키보다 먼저 쓴다.</summary>
+        public Sprite Sprite { get; }
 
-        public StandingState(bool visible, string name, Color color, bool highlighted)
+        public StandingState(bool visible, string name, Color color, bool highlighted, float brightness = 1f, string portraitKey = null, Sprite sprite = null)
         {
+            Sprite = sprite;
             Visible = visible;
             Name = name ?? string.Empty;
             Color = color;
             Highlighted = highlighted;
+            Brightness = brightness;
+            PortraitKey = portraitKey ?? string.Empty;
         }
 
         public static StandingState Hidden => new(false, string.Empty, Color.clear, false);
@@ -33,6 +47,8 @@ namespace Game.Core
     public interface IDialogueStageView
     {
         void SetVisible(bool visible);
+        /// <summary>이번 줄을 낼 창. over면 그 창을 비운 채 두고 필터를 깐 위에 겹쳐 띄운다. SetBubble보다 먼저 온다.</summary>
+        void SetWindow(DialogueWindow window, bool emphasis);
         /// <summary>새 줄. 보이는 글자 수는 0부터 다시 시작한다.</summary>
         void SetBubble(string speakerName, string text);
         void SetVisibleCharacters(int count);
@@ -49,36 +65,78 @@ namespace Game.Core
     }
 
     /// <summary>
-    /// 화자 자리(설계 88 §5.3) - 화자마다 첫 대사의 `#left`/`#right`로 자리가 정해지고 대화 끝까지 유지된다. 태그가 없거나 같은 자리를 두 화자가 쓰는 대본은
+    /// 화자 자리(설계 88 §5.3) - 화자마다 첫 대사의 `#left`/`#right`/`#center`로 자리가 정해지고 대화 끝까지 유지된다. 태그가 없거나 같은 자리를 두 화자가 쓰는 대본은
     /// 콘텐츠 검증이 막지만, 실행 중엔 멈추지 않도록 빈 자리(왼쪽 먼저)에 두거나 최근 화자로 덮어쓴다.
+    /// 명시 배치(`stand`, 설계 140 §5.2)는 자동 배정보다 우선한다 - 이미 선 인물은 말해도 새 자리를 받지 않는다. 같은 인물은 한 자리에만 선다.
     /// </summary>
     public sealed class DialogueStageLayout
     {
-        public string LeftSpeaker { get; private set; }
-        public string RightSpeaker { get; private set; }
+        public static readonly DialogueSide[] Sides = { DialogueSide.Left, DialogueSide.Center, DialogueSide.Right };
+
+        private readonly Dictionary<DialogueSide, string> occupants = new();
+        private readonly Dictionary<DialogueSide, float> brightness = new();
+
+        public string LeftSpeaker => OccupantOf(DialogueSide.Left);
+        public string RightSpeaker => OccupantOf(DialogueSide.Right);
+        public string CenterSpeaker => OccupantOf(DialogueSide.Center);
+
+        public string OccupantOf(DialogueSide side) => occupants.TryGetValue(side, out var id) ? id : null;
+
+        public float BrightnessOf(DialogueSide side) => brightness.TryGetValue(side, out var b) ? b : 1f;
 
         /// <summary>말하는 자리. 서술 줄(화자 없음)은 null.</summary>
         public DialogueSide? Apply(DialogueLineData line)
         {
             var id = line.SpeakerId;
             if (string.IsNullOrEmpty(id)) return null;
-            if (LeftSpeaker == id) return DialogueSide.Left;
-            if (RightSpeaker == id) return DialogueSide.Right;
+            if (TryFind(id, out var stood)) return stood;
 
             DialogueSide side;
             if (line.HasTag(DialogueTags.Left)) side = DialogueSide.Left;
             else if (line.HasTag(DialogueTags.Right)) side = DialogueSide.Right;
+            else if (line.HasTag(DialogueTags.Center)) side = DialogueSide.Center;
             else side = LeftSpeaker == null ? DialogueSide.Left : DialogueSide.Right;
 
-            if (side == DialogueSide.Left) LeftSpeaker = id;
-            else RightSpeaker = id;
+            Place(side, id, 1f);
             return side;
+        }
+
+        /// <summary>대사 없이 세운다. brightness01 = 원래 색이 보이는 정도.</summary>
+        public void Stand(DialogueSide side, string id, float brightness01)
+        {
+            if (string.IsNullOrEmpty(id)) return;
+            if (TryFind(id, out var previous) && previous != side) Unstand(previous);
+            Place(side, id, Mathf.Clamp01(brightness01));
+        }
+
+        public void Unstand(DialogueSide side)
+        {
+            occupants.Remove(side);
+            brightness.Remove(side);
         }
 
         public void Reset()
         {
-            LeftSpeaker = null;
-            RightSpeaker = null;
+            occupants.Clear();
+            brightness.Clear();
+        }
+
+        private void Place(DialogueSide side, string id, float value)
+        {
+            occupants[side] = id;
+            brightness[side] = value;
+        }
+
+        private bool TryFind(string id, out DialogueSide side)
+        {
+            foreach (var pair in occupants)
+            {
+                if (pair.Value != id) continue;
+                side = pair.Key;
+                return true;
+            }
+            side = default;
+            return false;
         }
     }
 }

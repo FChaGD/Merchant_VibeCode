@@ -48,6 +48,7 @@ namespace Game.Core.Tests
             public int ClickSubscribers => Clicked?.GetInvocationList().Length ?? 0;
             public void SetVisible(bool visible) => Visible = visible;
             public void SetBubble(string speakerName, string text) { }
+            public void SetWindow(DialogueWindow window, bool emphasis) { }
             public void SetVisibleCharacters(int count) => Chars = count;
             public void SetContinueMarker(bool shown) { }
             public void SetStanding(DialogueSide side, StandingState state) { }
@@ -342,6 +343,43 @@ namespace Game.Core.Tests
             Assert.AreEqual("blocked", rig.Director.CurrentDialogueId);
             Assert.IsFalse(rig.History.HasOccurred("dep"));
             Assert.IsFalse(rig.Director.DebugStart("missing"));
+        }
+
+        // 진행률 확정 대화(설계 140 §3) - 이벤트 검사 주기(5초)에 따로 판정한다.
+        [Test]
+        public void FixedCheck_StartsFixedDialogue()
+        {
+            var rig = new Rig(D("p20", DialogueOccurrence.Fixed));
+            rig.Director.OnFixedCheck();
+            CollectionAssert.AreEqual(new[] { "p20_node" }, rig.Runner.Started);
+        }
+
+        [Test]
+        public void FixedCheck_SkipsWhenRunningOrHalted()
+        {
+            var rig = new Rig(D("p20", DialogueOccurrence.Fixed), D("r", DialogueOccurrence.Random));
+            rig.Rolls.Enqueue(0f); rig.Rolls.Enqueue(0f);
+            rig.Director.OnDialogueCheck();          // 랜덤 대화 진행 중
+            rig.Director.OnFixedCheck();
+            CollectionAssert.AreEqual(new[] { "r_node" }, rig.Runner.Started);
+            rig.Runner.Complete();
+            rig.Halted = true;
+            rig.Director.OnFixedCheck();
+            CollectionAssert.AreEqual(new[] { "r_node" }, rig.Runner.Started);
+            rig.Halted = false;
+            rig.Director.OnFixedCheck();
+            CollectionAssert.AreEqual(new[] { "r_node", "p20_node" }, rig.Runner.Started);
+        }
+
+        [Test]
+        public void FixedDialogue_StoppedByHalt_RetriedLater()
+        {
+            var rig = new Rig(D("p20", DialogueOccurrence.Fixed));
+            rig.Director.OnFixedCheck();
+            rig.Director.OnHaltStarted();            // 같은 판정의 이벤트가 상행을 멈춤
+            rig.Director.OnHaltEnded();
+            rig.Director.OnFixedCheck();
+            CollectionAssert.AreEqual(new[] { "p20_node", "p20_node" }, rig.Runner.Started);
         }
     }
 }

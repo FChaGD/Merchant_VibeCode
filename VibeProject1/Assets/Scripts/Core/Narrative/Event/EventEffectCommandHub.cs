@@ -10,9 +10,19 @@ namespace Game.Core
     public class EventEffectCommandHub : MonoBehaviour, IManagedComponent
     {
         private readonly EventEffectCommandRouter router = new(message => Debug.LogWarning(message));
+        // 무대 연출 명령(설계 140 §5.2)도 같은 실행기에 한 번 등록한다 - 효과 명령과 등록 시점·중복 방지 조건이 같다.
+        private readonly DialogueStageCommandRouter stageRouter = new(message => Debug.LogWarning(message));
+        // 오프닝 연출 명령(설계 141) - 같은 이유로 여기서 한 번 등록한다.
+        private readonly OpeningStageCommandRouter openingRouter = new(message => Debug.LogWarning(message));
         private IDialogueCommandRegistry registeredOn;
 
-        public void RegisterSelf(IDependencyRegistrar registrar) => registrar.Register<IEventEffectRouter>(router);
+        public void RegisterSelf(IDependencyRegistrar registrar)
+        {
+            registrar.Register<IEventEffectRouter>(router);
+            registrar.Register<IDialogueStageRouter>(stageRouter);
+            registrar.Register<IDialogueIntroBinder>(stageRouter);
+            registrar.Register<IOpeningStageRouter>(openingRouter);
+        }
 
         public void ResolveDependencies(IDependencyResolver registrar)
         {
@@ -23,6 +33,8 @@ namespace Game.Core
             }
             if (commands == registeredOn) return;   // 같은 실행기에 같은 이름을 다시 등록하면 Yarn 오류
             router.Register(commands);
+            stageRouter.Register(commands);
+            openingRouter.Register(commands);
             registeredOn = commands;
         }
 
@@ -34,9 +46,12 @@ namespace Game.Core
         {
             registrar.TryResolve(out IGoldEventAdjuster gold);
             registrar.TryResolve(out ITradeGoodsInventoryRepository inventory);
+            registrar.TryResolve(out IPersonalItemInventoryRepository personal);
             registrar.TryResolve(out ITradeGoodsCargoSettlement settlement);
             registrar.TryResolve(out ICharacterCatalogReader catalog);
             registrar.TryResolve(out IHiredCharacterRoster roster);
+            registrar.TryResolve(out IOwnedCaravanAssetRoster owned);
+            registrar.TryResolve(out ICaravanAssetCatalogReader assetCatalog);
             registrar.TryResolve(out IHiredCharacterRemover remover);
             registrar.TryResolve(out IFormationRepository formation);
             registrar.TryResolve(out IFieldFormationActivityRepository activities);
@@ -44,6 +59,10 @@ namespace Game.Core
             return new EventEffectServices
             {
                 Gold = gold,
+                Personal = personal != null ? new EventPersonalItems(personal, personal) : null,
+                Wagons = owned != null && assetCatalog != null
+                    ? new EventWagonGrants(kind => assetCatalog.TryGet(kind, out var p) && p.Kind == FormationUnitKind.Wagon ? p.Name : null, kind => owned.TryAddOwned(kind, out _))
+                    : null,
                 Goods = inventory != null && settlement != null
                     ? new EventCargoGoods(inventory, settlement, id => gold != null && gold.IsGoldItem(id), n => Random.Range(0, n))
                     : null,

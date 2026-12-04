@@ -110,6 +110,7 @@ merc_b: 둘 #left
         {
             ItemExists = id => id == "wheat",
             CharacterExists = id => id == "Escort01",
+            WagonKindExists = id => id == "Wagon01",
             SpeakerExists = id => id == "bandit" || id == "Warrior01",
         };
 
@@ -170,7 +171,7 @@ bandit: 내라. #right
             {
                 [EventArgKind.Int] = "-1", [EventArgKind.PositiveInt] = "1", [EventArgKind.Seconds] = "1.5",
                 [EventArgKind.ItemId] = "wheat", [EventArgKind.ItemIdOrRandom] = "random", [EventArgKind.CharacterId] = "Escort01",
-                [EventArgKind.DifficultyMode] = "leg",
+                [EventArgKind.DifficultyMode] = "leg", [EventArgKind.WagonKindId] = "Wagon01",
             };
             // 명령마다 쓸 수 있는 장소가 다르므로(설계 109 §3.3) 장소별로 그 장소의 명령만 모아 검사한다.
             foreach (var place in new[] { EventPlace.Trip, EventPlace.Rest })

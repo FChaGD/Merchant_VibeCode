@@ -26,6 +26,8 @@ namespace Game.Core
         private Action<PointerEventData> onEndDrag;
         private TripRole? role;
         private Coroutine blinkRoutine;
+        private Sprite defaultIcon;
+        private bool hasDefaultIcon;
 
         public MapNodeId Node { get; private set; }
         public RectTransform RectTransform => rectTransform != null ? rectTransform : rectTransform = (RectTransform)transform;
@@ -38,6 +40,18 @@ namespace Game.Core
         }
 
         public void SetAnchoredPosition(Vector2 position) => RectTransform.anchoredPosition = position;
+
+        /// <summary>아이콘 교체('이동' 창, 설계 138 §4.2). null이면 프리팹 원래 그림으로 되돌린다.</summary>
+        public void SetIcon(Sprite sprite)
+        {
+            if (iconImage == null) return;
+            if (!hasDefaultIcon)
+            {
+                defaultIcon = iconImage.sprite;
+                hasDefaultIcon = true;
+            }
+            iconImage.sprite = sprite != null ? sprite : defaultIcon;
+        }
 
         /// <summary>
         /// 출발(현재 위치)/도착 강조(기획 02번 §3.1) - 색 곱하기 + 투명도 깜빡임(설계 134 §5.4). role이 null이면 원래 색·불투명.

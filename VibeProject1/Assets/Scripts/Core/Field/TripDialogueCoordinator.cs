@@ -46,6 +46,7 @@ namespace Game.Core
             registrar.TryResolve(out IHiredCharacterRoster hired);
             registrar.TryResolve(out ICaravanRosterProvider roster);
             registrar.TryResolve(out ICharacterCatalogReader catalog);
+            var speakers = new SpeakerDirectory(catalog, content);
             registrar.TryResolve(out IUIVisibilitySignal uiManager);
             // 판정 문맥은 이벤트 진행자(89)와 같은 공용 구성을 쓴다 - 같은 조건이 두 쪽에서 다르게 판정되지 않게.
             var context = new EncounterContextSource(registrar);
@@ -56,21 +57,26 @@ namespace Game.Core
             this.halt = halt;
             visibility = uiManager;
 
+            registrar.TryResolve<ITripRandomEncounterPolicy>(out var randomPolicy); // 시나리오 이동의 무작위 차단(설계 138 §4.3)
             director = new TripDialogueDirector(new TripDialogueSources
             {
                 Content = content,
                 History = history,
                 HistoryWriter = historyWriter,
                 Runner = runner,
+                StageRouter = registrar.TryResolve(out IDialogueStageRouter stageRouter) ? stageRouter : null, // 무대 연출 명령(설계 140 §5.2)
                 Context = context.Build,
                 IsHired = id => hired != null && hired.IsHired(id),
                 Crew = () => CrewOf(roster),
-                NameOf = id => NameOf(id, catalog, content),
+                NameOf = speakers.NameOf,
+                PortraitKeyOf = speakers.PortraitKeyOf,
                 Random01 = () => Random.value,
+                AllowRandom = () => randomPolicy == null || randomPolicy.AllowsRandomEncounters,
                 IsHalted = () => halt != null && halt.IsHalted,
             });
 
             if (checks != null) checks.DialogueCheck += director.OnDialogueCheck;
+            if (checks != null) checks.EventCheck += director.OnFixedCheck; // 진행률 확정 대화(설계 140 §3)
             if (session != null) session.OnProgressChanged += HandleProgressChanged;
             if (milestones != null) milestones.Raised += director.OnMilestone;
             if (halt != null)
@@ -124,16 +130,11 @@ namespace Game.Core
             return list;
         }
 
-        private static string NameOf(string id, ICharacterCatalogReader catalog, IEncounterContentReader content)
-        {
-            if (catalog != null && catalog.TryGet(id, out var profile)) return profile.Name;
-            return content.TryGetPerson(id, out var person) ? person.Name : null;
-        }
-
         private void Unsubscribe()
         {
             if (director == null) return;
             if (checks != null) checks.DialogueCheck -= director.OnDialogueCheck;
+            if (checks != null) checks.EventCheck -= director.OnFixedCheck;
             if (session != null) session.OnProgressChanged -= HandleProgressChanged;
             if (milestones != null) milestones.Raised -= director.OnMilestone;
             if (halt != null)

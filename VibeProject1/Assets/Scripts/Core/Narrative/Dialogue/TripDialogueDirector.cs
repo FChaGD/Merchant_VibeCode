@@ -9,13 +9,19 @@ namespace Game.Core
         public IEncounterContentReader Content;
         public IEncounterHistoryReader History;
         public IEncounterHistoryWriter HistoryWriter;
+        /// <summary>무대 연출 명령(설계 140 §5.2) - 없으면 stand/unstand가 경고만 낸다.</summary>
+        public IDialogueStageRouter StageRouter;
         public IDialogueScriptRunner Runner;
         public EncounterConditionRegistry Conditions = EncounterConditionRegistry.CreateDefault();
         public Func<EncounterConditionContext> Context = () => default;
         public Func<string, bool> IsHired = _ => true;
         public Func<IReadOnlyList<CrewMember>> Crew = () => Array.Empty<CrewMember>();
         public Func<string, string> NameOf = _ => null;
+        /// <summary>인물 그림 키(설계 140 §5.4) - 외부 인물 IllustrationKey. None = 그림 없이 이름만.</summary>
+        public Func<string, string> PortraitKeyOf = _ => null;
         public Func<float> Random01 = () => 0.99f;
+        /// <summary>무작위 대화 허용(설계 138 §4.3) - 시나리오 이동은 거짓.</summary>
+        public Func<bool> AllowRandom = () => true;
         public Func<bool> IsHalted = () => false;
     }
 
@@ -38,6 +44,7 @@ namespace Game.Core
         {
             public DialogueEntry Entry;
             public DialoguePlaybackController Controller;
+            public StagedDialogueView Stage;
         }
 
         private readonly TripDialogueSources sources;
@@ -52,7 +59,7 @@ namespace Game.Core
         public TripDialogueDirector(TripDialogueSources sources)
         {
             this.sources = sources;
-            speakers = new SpeakerPresentation(sources.NameOf);
+            speakers = new SpeakerPresentation(sources.NameOf, sources.PortraitKeyOf);
         }
 
         public bool IsRunning => current != null;
@@ -113,8 +120,19 @@ namespace Game.Core
                 pending.Clear();
                 return;
             }
-            var entry = TripDialogueSelector.PickForCheck(pending, sources.Content.Dialogues, sources.History, IsSpeakerAvailable, sources.Conditions, sources.Context(), sources.Random01);
+            var entry = TripDialogueSelector.PickForCheck(pending, sources.Content.Dialogues, sources.History, IsSpeakerAvailable, sources.Conditions, sources.Context(), sources.Random01, sources.AllowRandom());
             pending.Clear();
+            if (entry != null) Start(entry);
+        }
+
+        /// <summary>
+        /// 진행률 확정 대화 판정(설계 140 §3). 20초 대화 검사로는 20% 지점이 크게 늦어 이벤트 검사 주기(5초)에 붙인다. 진행 중·정지 중이면 건너뛴다 -
+        /// 같은 판정의 이벤트가 상행을 멈춰 대화가 끊기면 기록되지 않아 다음 판정에 다시 나온다.
+        /// </summary>
+        public void OnFixedCheck()
+        {
+            if (IsRunning || dialogueView == null || sources.IsHalted()) return;
+            var entry = TripDialogueSelector.PickFixed(sources.Content.Dialogues, sources.History, IsSpeakerAvailable, sources.Conditions, sources.Context());
             if (entry != null) Start(entry);
         }
 
@@ -160,12 +178,15 @@ namespace Game.Core
         private bool Start(DialogueEntry entry)
         {
             if (dialogueView == null) return false;
-            var controller = new DialoguePlaybackController(new StagedDialogueView(dialogueView, speakers, dialogueView), DialoguePlaybackOptions.Trip);
+            var stage = new StagedDialogueView(dialogueView, speakers, dialogueView);
+            var controller = new DialoguePlaybackController(stage, DialoguePlaybackOptions.Trip);
             if (modalOpen) controller.SetPaused(ModalPauseReason, true);
-            var run = new Run { Entry = entry, Controller = controller };
+            var run = new Run { Entry = entry, Controller = controller, Stage = stage };
             current = run;
+            sources.StageRouter?.Enter(stage);
             if (!sources.Runner.TryRun(entry.YarnNode, controller, completed => Finish(run, completed)))
             {
+                sources.StageRouter?.Exit(stage);
                 if (current == run) current = null;
                 return false;
             }
@@ -177,6 +198,7 @@ namespace Game.Core
         private void Finish(Run run, bool completed)
         {
             if (completed) sources.HistoryWriter?.RecordCompleted(run.Entry.Id);
+            sources.StageRouter?.Exit(run.Stage);
             if (current != run) return;
             current = null;
             RefreshTalkAllowed();

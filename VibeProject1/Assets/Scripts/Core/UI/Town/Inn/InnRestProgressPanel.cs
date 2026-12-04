@@ -122,7 +122,7 @@ namespace Game.Core
                 yield return null;
                 if (flow.Phase != RestDayPhase.Waiting) continue;   // 이벤트·하루 처리 중엔 게이지 정지
                 if (run.IsDayReady) run.BeginNextDay(flow.SettledDays);
-                if (run.Advance(Time.unscaledDeltaTime)) flow.OnWaitFinished();
+                if (run.Advance(GameTime.UnscaledDelta)) flow.OnWaitFinished();
                 RenderGauge();
             }
             ticking = null;

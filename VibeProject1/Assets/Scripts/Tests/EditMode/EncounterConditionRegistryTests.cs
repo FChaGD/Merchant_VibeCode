@@ -101,5 +101,13 @@ namespace Game.Core.Tests
         [Test]
         public void UnknownKeyAtRuntime_EvaluatesFalse()
             => Assert.IsFalse(Registry.Evaluate(new EncounterCondition("weather", false, "rain"), Ctx()));
+
+        // 도착 이벤트는 상행 문맥(설계 139 §3.1) - 상행 조건 허용, 휴식 조건 불허.
+        [Test]
+        public void IsAllowedAt_ArrivalFollowsTrip()
+        {
+            Assert.IsTrue(EncounterConditionKeys.IsAllowedAt(EncounterConditionKeys.To, EventPlace.Arrival));
+            Assert.IsFalse(EncounterConditionKeys.IsAllowedAt(EncounterConditionKeys.Town, EventPlace.Arrival));
+        }
     }
 }

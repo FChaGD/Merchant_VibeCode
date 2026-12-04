@@ -22,7 +22,7 @@ namespace Game.Core.DebugTools
         // 상수를 공유하지 않는 이유는 이 디버그 코드를 걷어낼 때 게임 코드를 고치지 않기 위해서다 - 어긋나도
         // 버튼 위치만 틀어진다.
         private const float HudWidthRatio = 0.3f;
-        private const float HudMarginRight = 32f;
+        private const float HudMarginRight = 56f;
         private const float HudMarginTop = 32f;
         // 재화 패널 높이는 콘텐츠 맞춤이라 추정값(아이콘 32 + 상하 패딩 8) - 겹치면 이 값만 조정한다.
         private const float HudEstimatedHeight = 40f;
@@ -126,6 +126,7 @@ namespace Game.Core.DebugTools
 
         private void OnGUI()
         {
+            if (GameTime.IsPaused) return; // OnGUI는 메뉴 화면 위에 그려진다
             if (!Application.isPlaying || wallet == null || !isHubLoaded) return;
             EnsureStyles();
 

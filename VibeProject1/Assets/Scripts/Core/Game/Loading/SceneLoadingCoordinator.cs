@@ -101,6 +101,7 @@ namespace Game.Core
                 {
                     ContentSceneId.Hub => "마을",
                     ContentSceneId.Field => "필드",
+                    ContentSceneId.Opening => "새 게임",
                     _ => sceneName,
                 }
                 : sceneName;

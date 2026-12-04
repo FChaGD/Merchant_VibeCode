@@ -63,6 +63,7 @@ namespace Game.Core.Editor
 
             BuildFormationUI(layers.ModalPopups);
             TripUIBuilder.Build(layers.ModalPopups);
+            ScenarioMoveUIBuilder.Build(layers.ModalPopups); // 시나리오 이동 '이동' 창(설계 138 §4.1)
             BuildTacticsUI(layers.RootDepth, layers.ModalPopups);
             StackActionButtonsAboveDeparture(sceneUIRoot);
             BuildTownCategoryColumn(layers.RootDepth);
@@ -70,6 +71,8 @@ namespace Game.Core.Editor
             HudUIBuilder.BuildCurrencyHud(layers.PopupExemptLayer);
             HudUIBuilder.BuildDateHud(layers.PopupExemptLayer);
             InventoryShortcutUIBuilder.Build(sceneUIRoot, layers.PersistentLayer);
+            // 기능 해금 숨김 대상(설계 137 §6.5) - 출발·정비창·방향성 버튼은 위에서 이미 만들어졌다.
+            EditorUIBuilder.EnsureCanvasGroupsOnMarkers(sceneUIRoot, UnlockHideRules.ElementIds(UnlockHideRules.Hub));
             // 비모달 인벤토리 팝업(Docs/설계/40번 §7, 42번 §4.4, 44번 §3). 형제 순서 = 렌더 순서라 계단식 배치에서
             // 뒤에 만든 팝업이 위에 그려진다(열 때는 패널이 맨 앞으로 올린다).
             InventoryPopupUIBuilder.Build(layers.ModelessPopups, InventoryPopupSpecs.TradeGoods);
@@ -94,6 +97,10 @@ namespace Game.Core.Editor
             var cargoRecovery = CargoRecoveryUIBuilder.Build(layers.ModalPopups, null);
             cargoRecovery.SetAsLastSibling();
             FieldEventUIBuilder.Build(layers.ModalPopups, cargoRecovery);
+            // 오프닝 화면(설계 141 §5.3~§5.6) - 이벤트 화면 위 대사창·비네팅, 배경 덮개, 획득 안내.
+            var hubBackground = EditorUIBuilder.FindMarker(sceneUIRoot, HubUIElementIds.Background);
+            if (hubBackground != null) OpeningUIBuilder.Build(hubBackground.transform, layers.ModalPopups, layers.PopupExemptLayer);
+            else Debug.LogWarning("Hub 배경이 없어 오프닝 화면을 만들지 않았다.");
             // AI 생성 아트(기획 117번) - 구조 빌더가 넣은 단색 배경·글자색을 덮어쓰므로 반드시 마지막에 돈다.
             HubArtSkinBuilder.Apply(sceneUIRoot);
 

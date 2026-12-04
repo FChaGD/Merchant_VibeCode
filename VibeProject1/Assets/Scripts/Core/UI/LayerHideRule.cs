@@ -62,6 +62,61 @@ namespace Game.Core
 
         public static IUIHideCondition From(IFieldUIHideReader reader) => new ReaderCondition(reader);
 
+        /// <summary>키가 잠겨 있으면 숨김(설계 137 §6.5).</summary>
+        public static IUIHideCondition Locked(IUnlockReader reader, string key) => new UnlockCondition(reader, () => !reader.IsUnlocked(key));
+
+        /// <summary>키가 전부 잠겨 있으면 숨김 - 패널은 소속 키 중 하나라도 열리면 보인다(설계 137 §4.2).</summary>
+        public static IUIHideCondition AllLocked(IUnlockReader reader, IReadOnlyList<string> keys) => new UnlockCondition(reader, () =>
+        {
+            foreach (var key in keys)
+            {
+                if (reader.IsUnlocked(key)) return false;
+            }
+            return true;
+        });
+
+        /// <summary>조건이 전부 참일 때만 숨김(AND) - 해금 잠김에 다른 조건을 더할 때(설계 138 §4.4 출발 버튼).</summary>
+        public static IUIHideCondition All(params IUIHideCondition[] conditions) => new AllCondition(conditions);
+
+        /// <summary>대기 중인 시나리오 이동이 없으면 참(설계 138 §4.4).</summary>
+        public static IUIHideCondition NoScenarioMovePending(IScenarioMovePending pending) => new PendingCondition(pending);
+
+        private sealed class AllCondition : IUIHideCondition
+        {
+            private readonly IUIHideCondition[] conditions;
+            public AllCondition(IUIHideCondition[] conditions) => this.conditions = conditions;
+
+            public bool IsActive
+            {
+                get
+                {
+                    foreach (var condition in conditions)
+                    {
+                        if (!condition.IsActive) return false;
+                    }
+                    return true;
+                }
+            }
+
+            public event Action Changed
+            {
+                add { foreach (var condition in conditions) condition.Changed += value; }
+                remove { foreach (var condition in conditions) condition.Changed -= value; }
+            }
+        }
+
+        private sealed class PendingCondition : IUIHideCondition
+        {
+            private readonly IScenarioMovePending pending;
+            public PendingCondition(IScenarioMovePending pending) => this.pending = pending;
+            public bool IsActive => !pending.HasPending;
+            public event Action Changed
+            {
+                add => pending.Changed += value;
+                remove => pending.Changed -= value;
+            }
+        }
+
         // 신호 구독은 조건의 Changed 구독자가 있을 때만 건다 - 게이트가 규칙을 교체하면 구독이 함께 풀린다.
         private sealed class SignalCondition : IUIHideCondition
         {
@@ -86,6 +141,27 @@ namespace Game.Core
             }
 
             private void Relay(bool _) => changed?.Invoke();
+        }
+
+        // 해금 알림 구독도 조건 구독자가 있을 때만 건다 - 게이트가 씬마다 규칙을 갈아 끼워도 해금 관리자(Bootstrap 상주)에 구독이 쌓이지 않는다.
+        private sealed class UnlockCondition : IUIHideCondition
+        {
+            private readonly IUnlockReader reader;
+            private readonly Func<bool> read;
+
+            public UnlockCondition(IUnlockReader reader, Func<bool> read)
+            {
+                this.reader = reader;
+                this.read = read;
+            }
+
+            public bool IsActive => read();
+
+            public event Action Changed
+            {
+                add => reader.Changed += value;
+                remove => reader.Changed -= value;
+            }
         }
 
         private sealed class ReaderCondition : IUIHideCondition

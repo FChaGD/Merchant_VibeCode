@@ -30,7 +30,8 @@ namespace Game.Core.Editor
             rootRect.anchorMax = new Vector2(1f, 1f);
             rootRect.pivot = new Vector2(1f, 1f);
             // 화면 우상단 모서리로부터의 마진 2배 확대(사용자 확정, 2026-09-23: -16 -> -32).
-            rootRect.anchoredPosition = new Vector2(-32f, -32f);
+            // 오른쪽 여백은 메뉴 버튼(설계 142) 자리만큼 더 비켜 둔다(사용자 결정, 2026-12-04: -32 -> -56).
+            rootRect.anchoredPosition = new Vector2(-56f, -32f);
             rootRect.sizeDelta = new Vector2(0f, rootRect.sizeDelta.y);
             EditorUIBuilder.EnsureMarker(root, HubUIElementIds.CurrencyPanelRoot);
             // 패널 배경 - 이게 없으면 아이콘/텍스트만 화면에 떠 있는 것처럼 보여 "패널 형태"로 보이지

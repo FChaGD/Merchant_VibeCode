@@ -5,13 +5,13 @@ namespace Game.Core
 {
     public enum EventOccurrence { Random, Fixed }
 
-    /// <summary>발생 장소(설계 109 §3.1) - 상행 이벤트와 숙소 휴식 이벤트는 후보 목록을 섞지 않는다.</summary>
-    public enum EventPlace { Trip, Rest }
+    /// <summary>발생 장소(설계 109 §3.1) - 장소별 후보 목록을 섞지 않는다. Arrival = 최종 도착 순간의 확정 이벤트(설계 139 §3.1, 조건·명령 규칙은 상행과 같다).</summary>
+    public enum EventPlace { Trip, Rest, Arrival, Opening }
 
     /// <summary>장소 오류 문구용 이름 - 임포터(표 검사)와 검증기(대본 검사)가 같은 말로 알린다.</summary>
     public static class EventPlaceNames
     {
-        public static string Of(EventPlace place) => place == EventPlace.Rest ? "휴식" : "상행";
+        public static string Of(EventPlace place) => place switch { EventPlace.Rest => "휴식", EventPlace.Arrival => "도착", EventPlace.Opening => "오프닝", _ => "상행" };
     }
 
     /// <summary>확정 이벤트 대기열 우선순위(설계 87 §5.4) - 선언 순서가 곧 우선순위다(작을수록 먼저). 값 순서를 바꾸지 말 것.</summary>
@@ -20,7 +20,8 @@ namespace Game.Core
     /// <summary>Once = 게임 전체 1회, PerTrip = 상행마다 1회까지(기획 86 §3.1).</summary>
     public enum EventRepeat { Once, PerTrip }
 
-    public enum DialogueOccurrence { Random, Trigger, Manual, ManualRepeat }
+    /// <summary>Fixed = 조건(progress 등)이 성립하면 이벤트 검사 주기에 확정 발생(설계 140 §3) - 무작위 차단과 무관.</summary>
+    public enum DialogueOccurrence { Random, Trigger, Manual, ManualRepeat, Fixed }
 
     public enum DialogueTrigger { None, Departure, AfterBattle, AfterEvent, MidCityArrival }
 
@@ -59,6 +60,11 @@ namespace Game.Core
     {
         public string Id;
         public string Name;
+        /// <summary>인물 그림 키(설계 140 §5.4) - 빈칸 = Placeholder 색, None = 그림 없이 이름만.</summary>
         public string IllustrationKey;
+        /// <summary>등장 연출(설계 140 §6) - 이름 워드아트 그림 키(그림이 없으면 이 글자를 그대로, 빈칸 = 인물 이름), 상체 확대 영역, 필터. 해석은 CharacterIntroSpec.</summary>
+        public string IntroName = string.Empty;
+        public string IntroCrop = string.Empty;
+        public string IntroFilter = string.Empty;
     }
 }

@@ -25,12 +25,12 @@ namespace Game.Core
         }
 
         public static DialogueEntry PickForCheck(IReadOnlyList<DialogueTrigger> pending, IReadOnlyList<DialogueEntry> dialogues, IEncounterHistoryReader history,
-            Func<string, bool> isSpeakerAvailable, EncounterConditionRegistry conditions, EncounterConditionContext context, Func<float> random01)
+            Func<string, bool> isSpeakerAvailable, EncounterConditionRegistry conditions, EncounterConditionContext context, Func<float> random01, bool allowRandom = true)
         {
             var triggered = PickTriggered(pending, dialogues, history, isSpeakerAvailable, conditions, context);
             if (triggered != null) return triggered;
 
-            if (random01() >= RandomDialogueChance) return null;
+            if (!allowRandom || random01() >= RandomDialogueChance) return null; // 시나리오 이동은 상황·수동만(설계 138 §4.3)
             var randoms = EncounterCandidatePicker.FilterDialogues(dialogues, d => d.Occurrence == DialogueOccurrence.Random, history, isSpeakerAvailable, conditions, context);
             return EncounterCandidatePicker.PickWeighted(randoms, d => d.Weight, random01);
         }
@@ -51,6 +51,14 @@ namespace Game.Core
                 if (entry != null) return entry;
             }
             return null;
+        }
+
+        /// <summary>진행률 확정 대화(설계 140 §3) - 조건이 성립한 확정 대화 중 테이블 순서 첫 행. 무작위 차단과 무관하다.</summary>
+        public static DialogueEntry PickFixed(IReadOnlyList<DialogueEntry> dialogues, IEncounterHistoryReader history,
+            Func<string, bool> isSpeakerAvailable, EncounterConditionRegistry conditions, EncounterConditionContext context)
+        {
+            var candidates = EncounterCandidatePicker.FilterDialogues(dialogues, d => d.Occurrence == DialogueOccurrence.Fixed, history, isSpeakerAvailable, conditions, context);
+            return candidates.Count > 0 ? candidates[0] : null;
         }
 
         public static DialogueEntry PickManual(string characterId, IReadOnlyList<DialogueEntry> dialogues, IEncounterHistoryReader history,

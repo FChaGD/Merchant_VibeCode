@@ -22,5 +22,8 @@ namespace Game.Core
             var hasTown = cityId > 0;
             return new EncounterConditionContext(today, false, 0, 0, 0, 0, 0f, history, null, hasTown, hasTown ? cityId : 0, hasTown ? regionOfCity(cityId) : 0);
         }
+
+        /// <summary>장소 없는 문맥(설계 137 §5.3) - 해금 판정처럼 상행·휴식 밖에서 쓴다. 날짜·이력만 실제 값이고 장소·진행률·퀘스트 조건은 거짓이다.</summary>
+        public static EncounterConditionContext CreateGlobal(GameDate today, IEncounterHistoryReader history) => CreateForTown(today, 0, _ => 0, history);
     }
 }

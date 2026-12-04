@@ -13,14 +13,24 @@ namespace Game.Core
         public EncounterConditionRegistry Conditions = EncounterConditionRegistry.CreateDefault();
         public Func<EncounterConditionContext> Context = () => default;
         public Func<float> Random01 = () => 0.99f;
+        /// <summary>무작위 이벤트 허용(설계 138 §4.3) - 시나리오 이동은 거짓.</summary>
+        public Func<bool> AllowRandom = () => true;
         public Func<string, string> NameOf = _ => null;
+        /// <summary>인물 그림 키(설계 140 §5.4) - 외부 인물 IllustrationKey. None = 그림 없이 이름만.</summary>
+        public Func<string, string> PortraitKeyOf = _ => null;
+        /// <summary>사물 그림(설계 141 §7) - item:·wagon: 대상의 아이콘.</summary>
+        public Func<string, UnityEngine.Sprite> SpriteOf = _ => null;
         public ITripHaltControl Halt;
         public ITripMilestoneSink Milestones;
         public IEventBattleRequester Battle;
         public IFieldUIHideControl UIHide;
         /// <summary>효과 명령 맥락(설계 109 §5.1) - 시작에 Enter, 끝에 Exit. 없으면 효과 명령이 이 진행자를 보지 못한다(테스트·명령 없는 구성).</summary>
         public IEventEffectRouter Router;
+        /// <summary>무대 연출 명령(설계 140 §5.2) - 없으면 stand/unstand가 경고만 낸다.</summary>
+        public IDialogueStageRouter StageRouter;
         public EventEffectServices Services;
+        /// <summary>효과 결과 수신처(설계 141 §5.5) - 있으면 결과 줄을 띄우지 않고 여기로 보낸 뒤 바로 진행한다(오프닝 획득 안내).</summary>
+        public Action<string> ResultSink;
         /// <summary>
         /// 이 진행자가 고르는 이벤트의 장소(설계 109 §3.1). null이면 전체. 목록이 아니라 장소를 받아 쓸 때마다 콘텐츠에 묻는다 - 진행자는 DI 해결 단계에서
         /// 만들어지는데, 그때 콘텐츠 제공자의 장소별 목록이 아직 비어 있을 수 있다(해결 순서가 뒤면 빈 목록을 붙잡아 이벤트가 영영 안 뜬다).
@@ -64,6 +74,7 @@ namespace Game.Core
         {
             public EventEntry Entry;
             public DialoguePlaybackController Playback;
+            public StagedDialogueView Stage;
             public EventPresentationTarget Target;
             public bool HadBattle;
             public bool Started;   // 대본 실행까지 갔는지 - 실행 실패는 끝 알림을 내지 않는다(TryBegin이 false를 돌려준다)
@@ -85,7 +96,7 @@ namespace Game.Core
         public EventEncounterDirector(EventEncounterSources sources)
         {
             this.sources = sources;
-            speakers = new SpeakerPresentation(sources.NameOf);
+            speakers = new SpeakerPresentation(sources.NameOf, sources.PortraitKeyOf, sources.SpriteOf);
         }
 
         public bool IsRunning => phase == Phase.Running;
@@ -119,7 +130,7 @@ namespace Game.Core
         public void OnEventCheck()
         {
             if (phase != Phase.Idle || !HasScreens) return;
-            var entry = EventEncounterSelector.PickForCheck(queue, CandidateEvents, sources.History, sources.Conditions, sources.Context(), sources.Random01);
+            var entry = EventEncounterSelector.PickForCheck(queue, CandidateEvents, sources.History, sources.Conditions, sources.Context(), sources.Random01, sources.AllowRandom());
             if (entry != null) Begin(entry);
         }
 
@@ -203,6 +214,12 @@ namespace Game.Core
                 return;
             }
             current.ResultLines.Add(text);
+            if (sources.ResultSink != null)
+            {
+                sources.ResultSink(text);
+                onDone?.Invoke();
+                return;
+            }
             current.Target.PresentResult(text, onDone);
         }
 
@@ -285,8 +302,10 @@ namespace Game.Core
             sources.Halt?.Acquire(TripHaltReason.Event);
             sources.Halt?.Release(TripHaltReason.EventPending);
 
-            var playback = new DialoguePlaybackController(new StagedDialogueView(screens.DialogueStage, speakers), DialoguePlaybackOptions.Event);
-            var run = new Run { Entry = entry, Playback = playback, Target = new EventPresentationTarget(playback, screens, speakers) };
+            var stage = new StagedDialogueView(screens.DialogueStage, speakers);
+            var playback = new DialoguePlaybackController(stage, DialoguePlaybackOptions.Event);
+            var run = new Run { Entry = entry, Playback = playback, Stage = stage, Target = new EventPresentationTarget(playback, screens, speakers) };
+            sources.StageRouter?.Enter(stage);
             current = run;
             phase = Phase.Running;
             sources.Router?.Enter(this, sources.Services);
@@ -315,6 +334,7 @@ namespace Game.Core
         private void End(Run run, bool record, bool signal, bool notify = true)
         {
             if (current != run) return;
+            sources.StageRouter?.Exit(run.Stage);
             Reset();
             sources.UIHide?.Release(FieldUIHideReason.Event);
             if (record) sources.HistoryWriter?.RecordCompleted(run.Entry.Id);

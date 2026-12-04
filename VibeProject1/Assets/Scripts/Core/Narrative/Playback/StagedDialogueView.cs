@@ -9,12 +9,16 @@ namespace Game.Core
     /// 선택지 화면은 선택적이다(Docs/Refactor/2026-10-26_씬전용.md G-1) - 없는 화면(이벤트 대화)에 선택지가 오면 대본이 그 자리에서 멈추므로 경고로 드러낸다.
     /// 이벤트는 선택지를 선택 화면으로 보내 이 경로로 오지 않는다(EventPresentationTarget).
     /// </summary>
-    public sealed class StagedDialogueView : IDialogueView
+    public sealed class StagedDialogueView : IDialogueView, IDialogueStageCommandTarget
     {
         private readonly IDialogueStageView stage;
         private readonly IDialogueOptionsView options;
         private readonly SpeakerPresentation speakers;
         private readonly DialogueStageLayout layout = new();
+        private DialogueSide? activeSide;
+        // 화자별 마지막 표시 이름 - 말하기 전에 세워 둔 인물의 이름이 먼저 드러나지 않게, 서술 줄에서 본명으로 돌아가지 않게(기획 135 39~60행).
+        private readonly Dictionary<string, string> shownNames = new();
+        private DialogueWindow window;
 
         public StagedDialogueView(IDialogueStageView stage, SpeakerPresentation speakers, IDialogueOptionsView options = null)
         {
@@ -25,11 +29,31 @@ namespace Game.Core
 
         public void ShowLine(DialogueLineData line)
         {
+            (stage as IDialogueLineObserver)?.OnLine(line);
             stage.SetVisible(true);
-            var active = layout.Apply(line);
-            ApplyStanding(DialogueSide.Left, layout.LeftSpeaker, active);
-            ApplyStanding(DialogueSide.Right, layout.RightSpeaker, active);
-            stage.SetBubble(speakers.NameOf(line.SpeakerId), line.Text);
+            stage.SetWindow(window, line.HasTag(DialogueTags.Emphasis));
+            activeSide = layout.Apply(line);
+            // 이름 칸 덮어쓰기는 그 줄에만(설계 140 §5.3). 공백은 `_`로 쓴다.
+            var name = line.TryGetTagValue(DialogueTags.As, out var shown) && !string.IsNullOrEmpty(shown) ? shown.Replace('_', ' ') : speakers.NameOf(line.SpeakerId);
+            if (!string.IsNullOrEmpty(line.SpeakerId)) shownNames[line.SpeakerId] = name;
+            DrawStanding();
+            stage.SetBubble(name, line.Text);
+        }
+
+        /// <summary>이후 줄을 낼 창(`frame`) - 대본이 끝나면 대사창으로 돌아간다.</summary>
+        public void SetFrame(DialogueWindow frame) => window = frame;
+
+        /// <summary>대사 없이 자리에 세운다(`stand`, 설계 140 §5.2). brightnessPercent = 원래 색이 보이는 정도 0~100.</summary>
+        public void Stand(DialogueSide side, string speakerId, float brightnessPercent)
+        {
+            layout.Stand(side, speakerId, brightnessPercent / 100f);
+            DrawStanding();
+        }
+
+        public void Unstand(DialogueSide side)
+        {
+            layout.Unstand(side);
+            DrawStanding();
         }
 
         public void SetVisibleLength(int length) => stage.SetVisibleCharacters(length);
@@ -50,20 +74,30 @@ namespace Game.Core
         public void Hide()
         {
             layout.Reset();
+            activeSide = null;
+            shownNames.Clear();
+            window = DialogueWindow.Speech;
             options?.HideOptions();
-            stage.SetStanding(DialogueSide.Left, StandingState.Hidden);
-            stage.SetStanding(DialogueSide.Right, StandingState.Hidden);
+            foreach (var side in DialogueStageLayout.Sides) stage.SetStanding(side, StandingState.Hidden);
             stage.SetVisible(false);
         }
 
-        private void ApplyStanding(DialogueSide side, string speakerId, DialogueSide? active)
+        private void DrawStanding()
         {
-            if (string.IsNullOrEmpty(speakerId))
+            foreach (var side in DialogueStageLayout.Sides) ApplyStanding(side, layout.OccupantOf(side));
+        }
+
+        // 그림 키 None = 그림 없이 이름만(설계 140 §5.4) - 자리를 비운다.
+        private void ApplyStanding(DialogueSide side, string speakerId)
+        {
+            if (string.IsNullOrEmpty(speakerId) || speakers.HasNoPortrait(speakerId))
             {
                 stage.SetStanding(side, StandingState.Hidden);
                 return;
             }
-            stage.SetStanding(side, new StandingState(true, speakers.NameOf(speakerId), SpeakerPresentation.ColorOf(speakerId), active == side));
+            var active = activeSide == side;
+            shownNames.TryGetValue(speakerId, out var name);
+            stage.SetStanding(side, new StandingState(true, name ?? string.Empty, SpeakerPresentation.ColorOf(speakerId), active, layout.BrightnessOf(side), speakers.PortraitKeyOf(speakerId), speakers.SpriteOf(speakerId)));
         }
     }
 }

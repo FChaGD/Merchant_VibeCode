@@ -84,6 +84,8 @@ namespace Game.Core.Editor
             var cargoRecoveryPanel = CargoRecoveryUIBuilder.Build(contentRoot, resultPopup);
             // 이벤트 대화·선택 화면(Docs/설계/89번 §6) - 회수 적재와 같은 모달 묶음 화면이라 그 뒤 형제로 둔다.
             FieldEventUIBuilder.Build(contentRoot, cargoRecoveryPanel);
+            // 인물 등장 연출(설계 140 §6) - 이벤트 화면 위에 그린다.
+            FieldIntroUIBuilder.Build(contentRoot, contentRoot.Find("EventChoice"));
             BuildTransitionCurtain(contentRoot);
 
             // 방향성 지시 UI(정비창 Formation UI와 같은 자리 - MovementView 하위가 아니라 ContentRoot
@@ -107,6 +109,7 @@ namespace Game.Core.Editor
 
             // AI 생성 버튼 프레임(기획 117번) - 구조 빌더가 넣은 단색 배경·글자색을 덮어쓰므로 모든 빌드 뒤에 돈다.
             FieldArtSkinBuilder.Apply(sceneUIRoot, contentRoot);
+            EditorUIBuilder.EnsureCanvasGroupsOnMarkers(sceneUIRoot, UnlockHideRules.ElementIds(UnlockHideRules.Field)); // 기능 해금 숨김 대상(설계 137 §6.5)
 
             EditorUIBuilder.WarnIfOutsideTransitionRoot(sceneUIRoot.transform, contentRoot, "Field");
 

@@ -9,7 +9,7 @@ namespace Game.Core
     /// 인벤토리 팝업은 조율자에 위임한다(Docs/Refactor/2026-10-26_공통.md B-2). 소비자가 쓰는 계약을 각각 DI에 등록한다 -
     /// 등록하지 않은 계약 타입은 TryResolve가 조용히 null을 돌려준다.
     /// </summary>
-    public class UIManager : MonoBehaviour, IUIManager, IPanelRegistrar, IInventoryPopupRegistrar, IManagedComponent
+    public class UIManager : MonoBehaviour, IUIManager, IPanelRegistrar, IInventoryPopupRegistrar, IMenuOpenSignal, IManagedComponent
     {
         private IDependencyResolver registrar;
         private ISceneLoader sceneLoader;
@@ -18,6 +18,7 @@ namespace Game.Core
         private readonly Dictionary<ContentSceneId, IContentSceneUIWiring> wiringBySceneId = new();
 
         private readonly PanelRouter router = new();
+        private MenuPauseController menuPause;
 
         public void RegisterSelf(IDependencyRegistrar registrar)
         {
@@ -25,6 +26,7 @@ namespace Game.Core
             registrar.Register<IPanelNavigator>(this);
             registrar.Register<IInventoryPopupToggle>(this);
             registrar.Register<IUIVisibilitySignal>(this);
+            registrar.Register<IMenuOpenSignal>(this);
         }
 
         public void ResolveDependencies(IDependencyResolver registrar)
@@ -39,6 +41,8 @@ namespace Game.Core
             {
                 throw new InvalidOperationException($"{nameof(UIManager)}와 같은 GameObject에 {nameof(IInventoryPopupCoordinator)} 구현체가 없다.");
             }
+
+            RegisterMenu(registrar);
 
             // 씬별 UI 배선(IContentSceneUIWiring)은 전역 DI 대상이 아니라 UIManager 산하 컴포넌트다 -
             // 같은 GameObject에서 전부 수집해 씬 id로 찾아 위임한다. 새 콘텐츠 씬이 늘어나도 이 목록
@@ -62,12 +66,30 @@ namespace Game.Core
             }
         }
 
+        // 메뉴 화면은 Bootstrap에 하나뿐이라 씬 로드와 무관하게 한 번만 등록한다(설계 143 §5).
+        private void RegisterMenu(IDependencyResolver registrar)
+        {
+            if (!TryGetComponent<MenuPanel>(out var menu))
+            {
+                Debug.LogWarning($"{nameof(MenuPanel)}이 없어 메뉴 버튼이 동작하지 않는다(Tools > Game > Build Bootstrap Scene).");
+                return;
+            }
+            registrar.TryResolve(out IUnlockReader unlocks);
+            registrar.TryResolve(out IInputSuspender input);
+            menu.RegisterMenuUI(this, unlocks);
+            router.RegisterMenuPanel(menu);
+            menuPause = new MenuPauseController(this, input, () => Time.timeScale, scale => Time.timeScale = scale);
+        }
+
         public bool IsAtRootDepth => router.IsAtRootDepth;
         public event Action<bool> RootDepthChanged { add => router.RootDepthChanged += value; remove => router.RootDepthChanged -= value; }
         public bool IsScreenOpen => router.IsScreenOpen;
         public event Action<bool> ScreenOpenChanged { add => router.ScreenOpenChanged += value; remove => router.ScreenOpenChanged -= value; }
         public bool IsModalPopupOpen => router.IsModalPopupOpen;
         public event Action<bool> ModalPopupOpenChanged { add => router.ModalPopupOpenChanged += value; remove => router.ModalPopupOpenChanged -= value; }
+
+        public bool IsMenuOpen => router.IsMenuOpen;
+        public event Action<bool> MenuOpenChanged { add => router.MenuOpenChanged += value; remove => router.MenuOpenChanged -= value; }
 
         public void RegisterDepthPanel(IUIPanel panel) => router.RegisterDepthPanel(panel);
         public void RegisterScreenPanel(IUIPanel panel) => router.RegisterScreenPanel(panel);
@@ -106,6 +128,7 @@ namespace Game.Core
 
         private void OnDestroy()
         {
+            menuPause?.Dispose();
             if (sceneLoader != null)
             {
                 sceneLoader.OnSceneLoaded -= HandleSceneLoaded;

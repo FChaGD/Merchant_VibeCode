@@ -15,7 +15,7 @@ namespace Game.Core
     /// 합쳐 조회한다(Docs/설계/50번 §5.2).
     /// 전투 정산 계약(ITradeGoodsCargoSettlement)은 이제 일반 경로와 동작이 같지만 battle 브랜치 소비자가 있어 유지한다(설계 83번 §10).
     /// </summary>
-    public class PlaceholderTradeGoodsInventoryRepository : MonoBehaviour, ITradeGoodsInventoryRepository, ITradeGoodsCargoSettlement, IManagedComponent
+    public class PlaceholderTradeGoodsInventoryRepository : MonoBehaviour, ITradeGoodsInventoryRepository, ITradeGoodsCargoSettlement, INewGameReset, IManagedComponent
     {
         // 상단 물류품 팝업의 드래그/교환/회전 검증용 초기 배치(Docs/기획/시스템/39번 §3.5/§4.4). 품목은 실제
         // 아이템 테이블(TradeGoods.xlsx)의 "placeholder-*" 행 - 실제 아이템 획득 시스템이 생기면 이 목록과
@@ -47,6 +47,19 @@ namespace Game.Core
 
         public IReadOnlyList<IInventoryItemDefinition> CatalogItems => catalog.CatalogItems;
         public bool TryGetDefinition(string id, out IInventoryItemDefinition definition) => catalog.TryGetDefinition(id, out definition);
+
+        // 새 게임(설계 141 §4.2) - 물품·임시 보관을 비우고, 이후 첫 마차가 생겨도 Placeholder 초기 물품을 놓지 않는다.
+        public int NewGameResetOrder => NewGameResetOrders.TradeGoods;
+
+        public void ResetForNewGame()
+        {
+            var ids = new List<string>();
+            foreach (var item in grid.Items) ids.Add(item.InstanceId);
+            if (ids.Count > 0) grid.RemoveAll(ids);
+            grid.ClearStaged();
+            seeded = true;
+            OnChanged?.Invoke();
+        }
 
         public void RegisterSelf(IDependencyRegistrar registrar)
         {

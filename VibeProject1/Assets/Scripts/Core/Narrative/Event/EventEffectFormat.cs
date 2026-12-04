@@ -16,6 +16,9 @@ namespace Game.Core
 
         public static string Gold(int signedAmount) => signedAmount >= 0 ? $"+{signedAmount} Dr" : $"{Minus}{-signedAmount} Dr";
         public static string GoodsGained(string name, int count) => $"{name} ×{count} 획득";
+        public static string WagonGained(string name) => $"{name} 획득";
+        /// <summary>개인 물품(설계 140 §4) - 1개면 이름만.</summary>
+        public static string PersonalGained(string name, int count) => count == 1 ? $"{name} 획득" : $"{name} ×{count} 획득";
         public static string GoodsLost(string name, int count) => $"{name} ×{count} 잃음";
         public static string GoodsNoneLost(string name) => $"{name} — 잃은 것 없음";
 

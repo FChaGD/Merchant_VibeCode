@@ -20,8 +20,8 @@ namespace Game.Core.DebugTools
         private const float DatePanelTop = 32f;
         private const float DatePanelWidth = 200f;
         private const float DatePanelHeight = 40f;
-        // 날짜 패널 오른쪽 같은 줄에 둔다 - 패널 아래 줄은 720p에서 시설 화면 헤더·전술 카드와 겹쳤다(2026-10-11 실측). 오른쪽은
-        // 재화 HUD(화면 우측 30%)까지 1280x720 기준 약 116px뿐이라 버튼을 좁히고 문구를 "+N"으로 줄였다.
+        // 날짜 패널 왼쪽 같은 줄에 둔다 - 패널 아래 줄은 720p에서 시설 화면 헤더·전술 카드와 겹쳤고(2026-10-11 실측), 오른쪽은 메뉴 버튼 때문에
+        // 왼쪽으로 옮긴 재화 HUD와 겹친다(2026-12-04).
         private const float RowGap = 6f;
         private const float ButtonWidth = 36f;
         private const float ButtonHeight = 28f;
@@ -65,9 +65,10 @@ namespace Game.Core.DebugTools
 
         private void OnGUI()
         {
+            if (GameTime.IsPaused) return; // OnGUI는 메뉴 화면 위에 그려진다
             if (!Application.isPlaying || dateAdvancer == null || !isHubLoaded) return;
 
-            var x = (Screen.width + DatePanelWidth) / 2f + RowGap;
+            var x = (Screen.width - DatePanelWidth) / 2f - RowGap - Steps.Length * (ButtonWidth + Gap) + Gap;
             var y = DatePanelTop + (DatePanelHeight - ButtonHeight) / 2f;
             for (var i = 0; i < Steps.Length; i++)
             {

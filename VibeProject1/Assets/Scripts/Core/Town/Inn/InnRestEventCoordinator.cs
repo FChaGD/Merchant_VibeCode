@@ -41,6 +41,7 @@ namespace Game.Core
             }
 
             registrar.TryResolve(out ICharacterCatalogReader catalog);
+            var speakers = new SpeakerDirectory(catalog, content);
             var context = new RestEncounterContextSource(registrar);
             session = new RestEventSession(new RestEventSessionSources
             {
@@ -49,10 +50,12 @@ namespace Game.Core
                 HistoryWriter = historyWriter,
                 Runner = runner,
                 Router = router,
+                StageRouter = registrar.TryResolve(out IDialogueStageRouter restStage) ? restStage : null, // 무대 연출 명령(설계 140 §5.2)
                 Services = EventEffectCommandHub.CreateBaseServices(registrar),
                 Context = context.Build,
                 Random01 = () => Random.value,
-                NameOf = id => NameOf(id, catalog, content),
+                NameOf = speakers.NameOf,
+                PortraitKeyOf = speakers.PortraitKeyOf,
                 RandomChancePerDay = randomChancePerDay,
                 Warn = message => Debug.LogWarning(message),
             });
@@ -85,13 +88,7 @@ namespace Game.Core
                 BindScreens(null);
                 return;
             }
-            session.Tick(Time.unscaledDeltaTime);
-        }
-
-        private static string NameOf(string id, ICharacterCatalogReader catalog, IEncounterContentReader content)
-        {
-            if (catalog != null && catalog.TryGet(id, out var profile)) return profile.Name;
-            return content.TryGetPerson(id, out var person) ? person.Name : null;
+            session.Tick(GameTime.UnscaledDelta);
         }
     }
 }

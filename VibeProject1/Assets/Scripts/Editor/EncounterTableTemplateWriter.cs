@@ -26,7 +26,7 @@ namespace Game.Core.Editor
             using var workbook = new XLWorkbook();
             AddSheet(workbook, "Event", "Id", "YarnNode", "Occurrence", "Importance", "Repeat", "Weight", "Conditions");
             AddSheet(workbook, "Dialogue", "Id", "YarnNode", "Occurrence", "Trigger", "Speakers", "Weight", "Conditions");
-            AddSheet(workbook, "Person", "Id", "IllustrationKey");
+            AddSheet(workbook, "Person", "Id", "IllustrationKey", "IntroName", "IntroCrop", "IntroFilter");
             AddSheet(workbook, "PersonStrings", "Id", "Name");
             workbook.SaveAs(path);
             AssetDatabase.Refresh();

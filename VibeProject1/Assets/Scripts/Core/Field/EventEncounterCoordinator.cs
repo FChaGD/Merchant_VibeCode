@@ -11,11 +11,13 @@ namespace Game.Core
     /// 없으면(Bootstrap 미재빌드) 이벤트 없이 상행만 진행한다. 효과 서비스는 전부 선택적 - 없는 효과 명령만 경고 후 건너뛴다.
     /// Yarn 명령 등록은 효과 명령 라우터(EventEffectCommandHub)가 한 번만 한다 - 진행자가 이벤트 시작·끝에 라우터 맥락을 넣고 뺀다(설계 109 §5.1).
     /// </summary>
-    public class EventEncounterCoordinator : MonoBehaviour, IEventEncounterViewBinder, IEventEncounterDebug, IEventBattleOutcomeSink
+    public class EventEncounterCoordinator : MonoBehaviour, IEventEncounterViewBinder, IEventEncounterDebug, IEventBattleOutcomeSink, IArrivalEventRunner
     {
         private static readonly IReadOnlyList<EventEntry> NoEvents = new EventEntry[0];
 
         private EventEncounterDirector director;
+        // 최종 도착 이벤트(설계 139 §3.2) - 상행 진행자와 같은 화면·효과를 쓰되 판정·계기 신호·상행 정지에는 붙지 않는다.
+        private ArrivalEventRunner arrival;
         private ITripCheckSignal checks;
         private ITripMilestoneSource milestones;
         private IUIVisibilitySignal visibility;
@@ -32,6 +34,7 @@ namespace Game.Core
         {
             Unsubscribe();
             director = null;
+            arrival = null;
 
             registrar.TryResolve(out IEncounterContentReader content);
             registrar.TryResolve(out IEncounterHistoryReader history);
@@ -44,6 +47,7 @@ namespace Game.Core
             }
 
             registrar.TryResolve(out ICharacterCatalogReader catalog);
+            var speakers = new SpeakerDirectory(catalog, content);
             registrar.TryResolve(out IEventBattleRequester battle);
             registrar.TryResolve(out IUIVisibilitySignal uiManager);
             registrar.TryResolve(out IFieldUIHideControl uiHide); // 이벤트 중 Field UI 가림(설계 89 §13) - 없으면 숨기지 않는다
@@ -52,11 +56,13 @@ namespace Game.Core
                 Debug.LogWarning($"{nameof(EventEncounterCoordinator)}: 효과 명령 라우터가 없어 이벤트 효과가 적용되지 않는다(Tools > Game > Build Bootstrap Scene).");
             }
             var context = new EncounterContextSource(registrar);
+            registrar.TryResolve(out IDialogueStageRouter stageRouter); // 무대 연출 명령(설계 140 §5.2)
 
             this.checks = checks;
             this.milestones = milestones;
             visibility = uiManager;
 
+            registrar.TryResolve<ITripRandomEncounterPolicy>(out var randomPolicy); // 시나리오 이동의 무작위 차단(설계 138 §4.3)
             director = new EventEncounterDirector(new EventEncounterSources
             {
                 Content = content,
@@ -65,14 +71,34 @@ namespace Game.Core
                 Runner = runner,
                 Context = context.Build,
                 Random01 = () => Random.value,
-                NameOf = id => NameOf(id, catalog, content),
+                AllowRandom = () => randomPolicy == null || randomPolicy.AllowsRandomEncounters,
+                NameOf = speakers.NameOf,
+                PortraitKeyOf = speakers.PortraitKeyOf,
                 Halt = halt,
                 Milestones = milestoneSink,
                 Battle = battle,
                 UIHide = uiHide,
                 Router = router,
+                StageRouter = stageRouter,
                 Services = BuildTripServices(registrar),
                 Place = EventPlace.Trip,
+                Warn = message => Debug.LogWarning(message),
+            });
+
+            // 전투 명령(Battle)은 넘기지 않는다 - 도착 이벤트의 명령 제한은 이후 검문 시스템에서 정한다(설계 139 §4).
+            arrival = new ArrivalEventRunner(new EventEncounterSources
+            {
+                Content = content,
+                History = history,
+                HistoryWriter = historyWriter,
+                Runner = runner,
+                Context = context.Build,
+                NameOf = speakers.NameOf,
+                PortraitKeyOf = speakers.PortraitKeyOf,
+                UIHide = uiHide,
+                Router = router,
+                StageRouter = stageRouter,
+                Services = BuildTripServices(registrar),
                 Warn = message => Debug.LogWarning(message),
             });
 
@@ -83,14 +109,18 @@ namespace Game.Core
             {
                 visibility.ModalPopupOpenChanged += director.SetModalOpen;
                 director.SetModalOpen(visibility.IsModalPopupOpen);
+                visibility.ModalPopupOpenChanged += arrival.SetModalOpen;
+                arrival.SetModalOpen(visibility.IsModalPopupOpen);
             }
             director.BindScreens(boundScreens);
+            arrival.BindScreens(boundScreens);
         }
 
         public void BindScreens(IEventEncounterScreens screens)
         {
             boundScreens = screens;
             director?.BindScreens(screens);
+            arrival?.BindScreens(screens);
         }
 
         public bool DebugStart(string eventId) => director != null && director.DebugStart(eventId);
@@ -106,6 +136,7 @@ namespace Game.Core
                 return;
             }
             director.Tick(Time.deltaTime);
+            arrival?.Tick(Time.deltaTime);
         }
 
         // 공용 묶음(골드·무역품·명단)에 상행 전용(상행 시계·도로 난이도)을 더한다(설계 109 §5.1).
@@ -124,11 +155,7 @@ namespace Game.Core
             return services;
         }
 
-        private static string NameOf(string id, ICharacterCatalogReader catalog, IEncounterContentReader content)
-        {
-            if (catalog != null && catalog.TryGet(id, out var profile)) return profile.Name;
-            return content.TryGetPerson(id, out var person) ? person.Name : null;
-        }
+        public bool TryRun(Action onDone) => arrival != null && arrival.TryRun(onDone);
 
         private void RelayEventStarted(string eventId) => EventStarted?.Invoke(eventId);
 
@@ -139,6 +166,7 @@ namespace Game.Core
             if (checks != null) checks.EventCheck -= director.OnEventCheck;
             if (milestones != null) milestones.Raised -= director.OnMilestone;
             if (visibility != null) visibility.ModalPopupOpenChanged -= director.SetModalOpen;
+            if (visibility != null && arrival != null) visibility.ModalPopupOpenChanged -= arrival.SetModalOpen;
         }
 
         private void OnDestroy() => Unsubscribe();

@@ -24,6 +24,7 @@ namespace Game.Core
         public RectTransform MovementViewRoot => movementViewRoot;
 
         private FieldProgressGaugeView gaugeView;
+        private bool fadeGauge;
         private FieldLegArrivalNoticeView legArrivalNoticeView;
         // 구간 단위 진행(Docs/설계/76번 §6.2) - 씬을 로드할 때마다 이번 씬의 뷰로 새로 만든다.
         private FieldTripLegCoordinator legCoordinator;
@@ -54,6 +55,10 @@ namespace Game.Core
         private FieldQuestRewardCleanup questRewardCleanup;
 
         public void SetQuestRewardCleanup(FieldQuestRewardCleanup cleanup) => questRewardCleanup = cleanup;
+        // 최종 도착 이벤트(설계 139 §3.2) - Field 로드마다 배선이 넣는다. 없으면 기존 도착 팝업만.
+        private IArrivalEventRunner arrivalEvents;
+
+        public void SetArrivalEventRunner(IArrivalEventRunner runner) => arrivalEvents = runner;
 
         public void RegisterFieldUI(SceneUIRoot sceneUIRoot, IPanelNavigator uiManager, ISessionState sessionState, IEncounterManager encounterManager, IBattleController battleController, IBattleResultSource battleResultSource, IDefeatConsequenceSource defeatConsequenceSource, IBattleSimulationEvents battleSimulationEvents, IGameManager gameManager, ISceneRevealSignal sceneRevealSignal, FieldTripLifecycle lifecycle, ITripCurrentLocationRepository currentLocationRepository, IFieldFormationActivityRepository fieldActivityRepository, ITripItinerary itinerary, IWorldMapReader worldMap, IBattleAftermathApplier aftermathApplier, ITradeGoodsCargoSettlement cargoSettlement, IFormationRepairMode repairMode, FieldCargoRecoveryPanel cargoRecoveryPanel, ITripDayRout dayRout, FieldTripSignals tripSignals, ICurrentLegDifficulty legDifficulty)
         {
@@ -66,6 +71,8 @@ namespace Game.Core
             this.sessionState = sessionState;
             this.uiManager = uiManager;
             this.lifecycle = lifecycle;
+            fadeGauge = itinerary != null && itinerary.IsScenarioTrip; // 첫 이동에만 게이지를 천천히 드러낸다(기획 135 §5.3)
+            if (fadeGauge) gaugeView.PrepareFadeIn();
             legCoordinator = new FieldTripLegCoordinator(sessionState, itinerary, currentLocationRepository, worldMap, gaugeView, legArrivalNoticeView, HandleTripArrived, tripSignals?.Milestones, legDifficulty);
             // 여정 상태는 Bootstrap 상주라 Field 재로드마다 해제 후 재구독한다(sessionState와 같은 규칙, 설계 89 §4.3 구간 라벨).
             if (this.legDifficulty != null) this.legDifficulty.Changed -= HandleLegDifficultyChanged;
@@ -123,6 +130,7 @@ namespace Game.Core
             SetTopLevelButtonsInteractable(true);
             lifecycle.BeginTrip(); // 전원 만피 출발 + 상행 시작 신호
             legCoordinator.BeginFirstLeg(); // 구간마다 소요시간이 다르다(Docs/설계/76번 §6.2)
+            if (fadeGauge) gaugeView.FadeIn();
         }
 
         public void SetTopLevelButtonsInteractable(bool interactable)
@@ -157,21 +165,33 @@ namespace Game.Core
         // 재사용한다(문구·버튼 라벨·콜백만 다름). 중간 도시 도착은 여기 오지 않는다(FieldTripLegCoordinator).
         private void HandleTripArrived()
         {
-            questRewardCleanup?.BeginArrival(); // 도착 처리 안의 퀘스트 완료가 정리 화면을 먼저 열지 않게
-            lifecycle.CompleteArrival(); // 진행 배치 확정 → 상행 종료 → 현재 위치 갱신·도착지 초기화(+ 최종 도착 신호 → 퀘스트 즉시 완료)
-
             // 인카운터 발생 시 FieldEncounterFlowCoordinator.HandleEncounterTriggered가 배치/방향성
             // 지시를 닫는 것과 같은 이유 - 열려있는 채로 도착 팝업이 뜨면 그 위로 안 닫힌 패널이 남는다.
-            // 둘 다 Close가 멱등이라 열려있지 않아도 안전하다.
+            // 도착 이벤트보다 먼저 닫는다 - 모달이 열려 있으면 이벤트가 대기에 걸린다. 둘 다 Close가 멱등이라 열려있지 않아도 안전하다.
             uiManager.Close(UIPanelIds.Formation);
             uiManager.Close(UIPanelIds.Tactics);
-            // 보상이 임시 보관으로 갔으면 정리 화면을 먼저 열고 닫힌 뒤 도착 팝업(설계 107번 §8.3).
-            if (questRewardCleanup != null) questRewardCleanup.TryRunBeforeArrival(ShowArrivalPopup);
-            else ShowArrivalPopup();
+
+            // 도착 이벤트는 상행 종료 앞에서 실행한다 - 종료가 도착지·구간을 지우면 조건(to 등)으로 도착 마을을 판정할 수 없다(설계 139 §3.2).
+            // 실행했으면 끝난 뒤 팝업 없이 Hub로, 없으면 기존 팝업.
+            if (arrivalEvents != null && arrivalEvents.TryRun(() => CompleteArrival(showPopup: false))) return;
+            CompleteArrival(showPopup: true);
         }
 
+        private void CompleteArrival(bool showPopup)
+        {
+            legCoordinator?.ClearItinerary(); // 도착 이벤트가 끝난 뒤에 지운다(설계 139 §3.2)
+            questRewardCleanup?.BeginArrival(); // 도착 처리 안의 퀘스트 완료가 정리 화면을 먼저 열지 않게
+            lifecycle.CompleteArrival(); // 진행 배치 확정 → 상행 종료 → 현재 위치 갱신·도착지 초기화(+ 최종 도착 신호 → 퀘스트 즉시 완료)
+            System.Action next = showPopup ? ShowArrivalPopup : EnterTown;
+            // 보상이 임시 보관으로 갔으면 정리 화면을 먼저 열고 닫힌 뒤 도착 팝업(설계 107번 §8.3).
+            if (questRewardCleanup != null) questRewardCleanup.TryRunBeforeArrival(next);
+            else next();
+        }
+
+        private void EnterTown() => gameManager.RequestSceneTransition(ContentSceneId.Hub);
+
         private void ShowArrivalPopup()
-            => resultPopupView.Show("도착 성공", "도시 입장", onConfirm: () => gameManager.RequestSceneTransition(ContentSceneId.Hub));
+            => resultPopupView.Show("도착 성공", "도시 입장", onConfirm: EnterTown);
 
         private bool TryBind(SceneUIRoot sceneUIRoot)
         {

@@ -106,6 +106,48 @@ MonoBehaviour:
     Repeat: 1
     Weight: 100
     Conditions: []
+  - Id: S1_Corpses
+    YarnNode: S1_Corpses
+    Occurrence: 1
+    Place: 0
+    Title: 
+    Importance: 0
+    Repeat: 0
+    Weight: 100
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: Opening
+    - Key: progress
+      Negated: 0
+      Argument: 0.5-1
+  - Id: S1_Ifine
+    YarnNode: S1_Ifine
+    Occurrence: 1
+    Place: 0
+    Title: 
+    Importance: 0
+    Repeat: 0
+    Weight: 100
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: Opening
+    - Key: progress
+      Negated: 0
+      Argument: 0.8-1
+  - Id: S1_Checkpoint
+    YarnNode: S1_Checkpoint
+    Occurrence: 1
+    Place: 2
+    Title: 
+    Importance: 0
+    Repeat: 0
+    Weight: 100
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: Opening
   dialogues:
   - Id: D1
     YarnNode: D1_Departure
@@ -140,10 +182,44 @@ MonoBehaviour:
     - Warrior01
     Weight: 100
     Conditions: []
+  - Id: S1_ForestRoad
+    YarnNode: S1_ForestRoad
+    Occurrence: 4
+    Trigger: 0
+    Speakers: []
+    Weight: 100
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: Opening
+    - Key: seen
+      Negated: 1
+      Argument: S1_ForestRoad
+    - Key: progress
+      Negated: 0
+      Argument: 0.2-1
   people:
   - Id: cart_owner
     Name: "\uC218\uB808 \uC8FC\uC778"
     IllustrationKey: 
+    IntroName: 
+    IntroCrop: 
+    IntroFilter: 
   - Id: bandit_leader
     Name: "\uC0B0\uC801 \uB450\uBAA9"
     IllustrationKey: 
+    IntroName: 
+    IntroCrop: 
+    IntroFilter: 
+  - Id: ifine
+    Name: "\uC774\uD53C\uB124"
+    IllustrationKey: 
+    IntroName: "\uC758\uBB38\uC758 \uC5EC\uC790"
+    IntroCrop: 
+    IntroFilter: 
+  - Id: village_guard
+    Name: "\uB9C8\uC744 \uC790\uACBD\uB300"
+    IllustrationKey: None
+    IntroName: 
+    IntroCrop: 
+    IntroFilter: 

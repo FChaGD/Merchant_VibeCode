@@ -774,6 +774,24 @@ namespace Game.Core.Editor
             label.fontSizeMax = maxFontSize;
         }
 
+        /// <summary>
+        /// 해금 숨김 대상(설계 137 §6.5)에 CanvasGroup을 붙인다. 이미 있으면 그대로 둔다(값을 초기화하지 않는다 - 다른 용도로 쓰는 그룹일 수 있다).
+        /// 대상 목록은 UnlockHideRules 표에서 받는다 - 씬 배선과 같은 표라 부착·등록이 어긋나지 않는다.
+        /// </summary>
+        public static void EnsureCanvasGroupsOnMarkers(SceneUIRoot sceneUIRoot, IEnumerable<string> ids)
+        {
+            foreach (var id in ids)
+            {
+                var marker = FindMarker(sceneUIRoot, id);
+                if (marker == null)
+                {
+                    Debug.LogWarning($"'{id}' 요소를 찾을 수 없어 해금 숨김용 CanvasGroup을 붙이지 못했다.");
+                    continue;
+                }
+                GetOrAddComponent<CanvasGroup>(marker.gameObject);
+            }
+        }
+
         public static UIElementMarker FindMarker(SceneUIRoot sceneUIRoot, string id)
         {
             foreach (var marker in sceneUIRoot.GetComponentsInChildren<UIElementMarker>(true))

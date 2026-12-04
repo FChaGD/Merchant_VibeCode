@@ -7,5 +7,7 @@ namespace Game.Core
     {
         Hub,
         Field,
+        /// <summary>새 게임 진입 전용(설계 141 §4.1) - 화면 없이 새 게임 처리 후 Hub로 넘어간다.</summary>
+        Opening,
     }
 }

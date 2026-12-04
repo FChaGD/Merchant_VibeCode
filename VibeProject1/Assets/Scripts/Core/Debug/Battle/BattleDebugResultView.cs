@@ -36,6 +36,7 @@ namespace Game.Core.DebugTools
 
         private void OnGUI()
         {
+            if (GameTime.IsPaused) return; // OnGUI는 메뉴 화면 위에 그려진다
             if (!Application.isPlaying || simulation == null) return;
 
             GUILayout.BeginArea(new Rect(10, 10, 180, 70));

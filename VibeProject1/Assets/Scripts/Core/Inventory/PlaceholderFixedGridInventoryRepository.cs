@@ -11,7 +11,7 @@ namespace Game.Core
     /// 직렬화 필드 이름(itemTable/itemStrings)은 기존 하위 클래스와 같게 유지한다 - 기존 씬 직렬화 값과
     /// ManagerHierarchyInstaller.WireItemCatalog(필드 이름으로 배선)가 그대로 동작한다.
     /// </summary>
-    public abstract class PlaceholderFixedGridInventoryRepository : MonoBehaviour, IInventoryRepository, IItemCatalogReader, IInventoryArrangement, IManagedComponent
+    public abstract class PlaceholderFixedGridInventoryRepository : MonoBehaviour, IInventoryRepository, IItemCatalogReader, IInventoryArrangement, INewGameReset, IManagedComponent
     {
         [SerializeField] private ItemDefinitionTableAsset itemTable;
         [SerializeField] private ItemStringTableAsset itemStrings;
@@ -42,6 +42,15 @@ namespace Game.Core
             grid = new InventoryGrid(Width, Height);
             catalog = new TableItemCatalog(itemTable, itemStrings);
             PlaceholderInventorySeeder.PlaceAll(grid, catalog, InitialItems, GetType().Name);
+        }
+
+        // 새 게임(설계 141 §4.2) - 빈 격자.
+        public int NewGameResetOrder => NewGameResetOrders.Default;
+
+        public void ResetForNewGame()
+        {
+            grid = new InventoryGrid(Width, Height);
+            OnChanged?.Invoke();
         }
 
         public bool TryGetItemAt(string sectionId, GridPosition position, out InventoryItemInstance item) => grid.TryGetAt(sectionId, position, out item);

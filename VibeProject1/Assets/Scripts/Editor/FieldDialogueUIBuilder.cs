@@ -46,9 +46,9 @@ namespace Game.Core.Editor
             var body = EditorUIBuilder.GetOrCreateUIObject(root.transform, "Body");
             EditorUIBuilder.SetStretch(body.GetComponent<RectTransform>());
 
-            // 말풍선 x .34~.66, y .30~.44
+            // 대사창: 중앙 하단 x .34~.66, y .04~.18(사용자 결정 2026-12-04)
             var bubble = EditorUIBuilder.GetOrCreateUIObject(body.transform, "Bubble");
-            EditorUIBuilder.SetAnchors(bubble.GetComponent<RectTransform>(), new Vector2(0.34f, 0.30f), new Vector2(0.66f, 0.44f));
+            EditorUIBuilder.SetAnchors(bubble.GetComponent<RectTransform>(), new Vector2(0.34f, 0.04f), new Vector2(0.66f, 0.18f));
             EditorUIBuilder.EnsureImage(bubble, BubbleColor).raycastTarget = false;
             var speakerName = Text(bubble.transform, "SpeakerName", new Vector2(0.03f, 0.72f), new Vector2(0.97f, 0.97f), 22f, TextAlignmentOptions.Left, new Color(1f, 0.9f, 0.6f));
             var line = Text(bubble.transform, "Line", new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.72f), 24f, TextAlignmentOptions.TopLeft, Color.white);
@@ -59,10 +59,12 @@ namespace Game.Core.Editor
             // 스탠딩: 일러1(왼쪽, 그림만 좌우반전) x .16~.32, 일러2(오른쪽, 원본) x .68~.84, y .06~.34
             EditorDialogueBuilder.BuildStanding(body.transform, "LeftStanding", new Vector2(0.16f, 0.06f), new Vector2(0.32f, 0.34f), flip: true, figureMinY: 0.15f, nameMaxY: 0.14f, nameFontSize: 20f, out var leftRoot, out var leftFigure, out var leftName);
             EditorDialogueBuilder.BuildStanding(body.transform, "RightStanding", new Vector2(0.68f, 0.06f), new Vector2(0.84f, 0.34f), flip: false, figureMinY: 0.15f, nameMaxY: 0.14f, nameFontSize: 20f, out var rightRoot, out var rightFigure, out var rightName);
+            // 중간 자리(설계 140 §5.1): 선택지 위 x .42~.58, y .37~.65 - 선택지(y .21~.35)와 겹치지 않게.
+            EditorDialogueBuilder.BuildStanding(body.transform, "CenterStanding", new Vector2(0.42f, 0.37f), new Vector2(0.58f, 0.65f), flip: false, figureMinY: 0.15f, nameMaxY: 0.14f, nameFontSize: 20f, out var centerRoot, out var centerFigure, out var centerName);
 
-            // 선택지 x .34~.66, y .14~.28 / 남은 시간 막대 y .12~.135
+            // 선택지 x .34~.66, y .21~.35 / 남은 시간 막대 y .19~.205
             var options = EditorUIBuilder.GetOrCreateUIObject(body.transform, "Options");
-            EditorUIBuilder.SetAnchors(options.GetComponent<RectTransform>(), new Vector2(0.34f, 0.14f), new Vector2(0.66f, 0.28f));
+            EditorUIBuilder.SetAnchors(options.GetComponent<RectTransform>(), new Vector2(0.34f, 0.21f), new Vector2(0.66f, 0.35f));
             var layout = EditorUIBuilder.GetOrAddComponent<VerticalLayoutGroup>(options);
             layout.spacing = 4f;
             layout.childControlWidth = true;
@@ -72,7 +74,7 @@ namespace Game.Core.Editor
             var optionTemplate = BuildRowTemplate(options.transform, "OptionTemplate", OptionColor, 32f);
 
             var timer = EditorUIBuilder.GetOrCreateUIObject(body.transform, "TimerBar");
-            EditorUIBuilder.SetAnchors(timer.GetComponent<RectTransform>(), new Vector2(0.34f, 0.12f), new Vector2(0.66f, 0.135f));
+            EditorUIBuilder.SetAnchors(timer.GetComponent<RectTransform>(), new Vector2(0.34f, 0.19f), new Vector2(0.66f, 0.205f));
             var timerFill = EditorUIBuilder.EnsureImage(timer, new Color(0.95f, 0.75f, 0.2f, 1f));
             timerFill.sprite = EditorUIBuilder.GetOrCreateSolidSprite();
             timerFill.type = Image.Type.Filled;
@@ -83,15 +85,17 @@ namespace Game.Core.Editor
             var so = new SerializedObject(view);
             so.FindProperty("body").objectReferenceValue = body;
             so.FindProperty("clickCatcher").objectReferenceValue = catcher;
-            so.FindProperty("speakerNameText").objectReferenceValue = speakerName;
-            so.FindProperty("lineText").objectReferenceValue = line;
-            so.FindProperty("continueMarker").objectReferenceValue = marker.gameObject;
+            so.FindProperty("windows").objectReferenceValue = EditorDialogueBuilder.BuildWindows(body, speakerName, line, marker.gameObject, new Vector2(0.30f, 0.04f), new Vector2(0.70f, 0.18f), 24f);
             so.FindProperty("leftRoot").objectReferenceValue = leftRoot;
             so.FindProperty("leftFigure").objectReferenceValue = leftFigure;
             so.FindProperty("leftName").objectReferenceValue = leftName;
             so.FindProperty("rightRoot").objectReferenceValue = rightRoot;
             so.FindProperty("rightFigure").objectReferenceValue = rightFigure;
             so.FindProperty("rightName").objectReferenceValue = rightName;
+            so.FindProperty("centerRoot").objectReferenceValue = centerRoot;
+            so.FindProperty("centerFigure").objectReferenceValue = centerFigure;
+            so.FindProperty("centerName").objectReferenceValue = centerName;
+            so.FindProperty("portraits").objectReferenceValue = EditorDialogueBuilder.GetOrCreatePortraitCatalog();
             so.FindProperty("optionsRoot").objectReferenceValue = options;
             so.FindProperty("optionTemplate").objectReferenceValue = optionTemplate;
             so.FindProperty("timerFill").objectReferenceValue = timerFill;

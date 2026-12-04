@@ -40,10 +40,15 @@ namespace Game.Core.Tests
             // 이벤트 대본(설계 89 §5.4) - 명령·인자·Id·#choice.
             var eventNodes = new Dictionary<string, EventPlace>();
             foreach (var e in table.Events) eventNodes[e.YarnNode] = e.Place;
+            // 오프닝 대본(설계 141) - 테이블 행 없이 코드 상수 노드로 실행한다. 이어지는 노드(Opening_*)도 같은 장소로 검사한다.
+            foreach (var n in nodes) if (n.Title == OpeningDirector.Node || n.Title.StartsWith(OpeningDirector.Node + "_")) eventNodes[n.Title] = EventPlace.Opening;
+            var personalItems = AssetDatabase.LoadAssetAtPath<ItemDefinitionTableAsset>(TableAssetPaths.PersonalItemItemTable);
+            var wagons = AssetDatabase.LoadAssetAtPath<CaravanAssetTableAsset>(TableAssetPaths.WagonTable);
             var items = AssetDatabase.LoadAssetAtPath<ItemDefinitionTableAsset>(TableAssetPaths.TradeGoodsItemTable);
             errors.AddRange(EncounterContentValidator.ValidateEventScripts(nodes, eventNodes, new EventScriptRules
             {
-                ItemExists = id => items != null && items.TryGetEntry(id, out _),
+                ItemExists = id => (items != null && items.TryGetEntry(id, out _)) || (personalItems != null && personalItems.TryGetEntry(id, out _)),
+                WagonKindExists = id => wagons != null && System.Linq.Enumerable.Any(wagons.Entries, w => w.Id == id),
                 CharacterExists = id => stats != null && stats.TryGetEntry(id, out _),
                 SpeakerExists = id => personIds.Contains(id) || (stats != null && stats.TryGetEntry(id, out _)),
             }));

@@ -19,6 +19,10 @@ namespace Game.Core
     {
         public IGoldEventAdjuster Gold;
         public EventCargoGoods Goods;
+        /// <summary>개인 물품 지급(설계 140 §4).</summary>
+        public EventPersonalItems Personal;
+        /// <summary>마차 지급(설계 141 §6).</summary>
+        public EventWagonGrants Wagons;
         public EventRosterEffects Roster;
         public ISessionState Session;
         public ITripClockAdjuster Clock;
@@ -71,6 +75,8 @@ namespace Game.Core
             registry.AddCommand(EventCommandSpecs.Join, (Func<string, IEnumerator>)Join);
             registry.AddCommand(EventCommandSpecs.Leave, (Func<string, IEnumerator>)Leave);
             registry.AddCommand(EventCommandSpecs.RestEnd, (Func<IEnumerator>)RestEnd);
+            registry.AddCommand(EventCommandSpecs.PersonalAdd, (Func<string, int, IEnumerator>)PersonalAdd);
+            registry.AddCommand(EventCommandSpecs.WagonAdd, (Func<string, IEnumerator>)WagonAdd);
             registry.AddFunction(EventCommandSpecs.GoldFunction, (Func<int>)OwnedGold);
             registry.AddFunction(EventCommandSpecs.GoodsFunction, (Func<string, int>)GoodsCount);
             registry.AddFunction(EventCommandSpecs.HiredFunction, (Func<string, bool>)IsHired);
@@ -123,6 +129,39 @@ namespace Game.Core
             {
                 Services.Warn("<<goods_add>>: 정리 화면이 없어 넘친 무역품이 임시 보관에 남는다(Tools > Game > Build Field Scene).");
             }
+        }
+
+        public IEnumerator PersonalAdd(string itemId, int count = 1)
+        {
+            if (!host.IsRunning) yield break;
+            if (Services.Personal == null || count <= 0)
+            {
+                Services.Warn($"<<personal_add {itemId} {count}>>: 실행 불가 - 건너뜀");
+                yield break;
+            }
+            if (!Services.Personal.TryAdd(itemId, count, out var name, out var placed))
+            {
+                Services.Warn($"<<personal_add>>: 없는 품목 '{itemId}' - 건너뜀");
+                yield break;
+            }
+            if (placed < count) Services.Warn($"<<personal_add {itemId} {count}>>: 개인 물품 자리가 부족해 {count - placed}개를 넣지 못했다.");
+            if (placed > 0) yield return Show(EventEffectFormat.PersonalGained(name, placed));
+        }
+
+        public IEnumerator WagonAdd(string kindId)
+        {
+            if (!host.IsRunning) yield break;
+            if (Services.Wagons == null)
+            {
+                Services.Warn($"<<wagon_add {kindId}>>: 실행 불가 - 건너뜀");
+                yield break;
+            }
+            if (!Services.Wagons.TryAdd(kindId, out var name))
+            {
+                Services.Warn($"<<wagon_add>>: 없는 마차 종류 '{kindId}' - 건너뜀");
+                yield break;
+            }
+            yield return Show(EventEffectFormat.WagonGained(name));
         }
 
         public IEnumerator GoodsRemove(string target, int count)

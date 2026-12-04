@@ -14,12 +14,12 @@ namespace Game.Core
         public static float RandomEventChance => TripTravelRules.ComputeCheckProbability(RandomEventsPerFiveMinutes, TripCheckSchedule.EventIntervalSeconds);
 
         public static EventEntry PickForCheck(FixedEventQueue queue, IReadOnlyList<EventEntry> events, IEncounterHistoryReader history,
-            EncounterConditionRegistry conditions, EncounterConditionContext context, Func<float> random01)
+            EncounterConditionRegistry conditions, EncounterConditionContext context, Func<float> random01, bool allowRandom = true)
         {
             queue.EnqueueSatisfied(SatisfiedFixed(events, history, conditions, context));
             if (queue.TryDequeue(e => IsAvailable(e, history, conditions, context), out var fixedEvent)) return fixedEvent;
 
-            if (random01() >= RandomEventChance) return null;
+            if (!allowRandom || random01() >= RandomEventChance) return null; // 시나리오 이동은 확정만(설계 138 §4.3)
             var randoms = EncounterCandidatePicker.FilterEvents(events, EventOccurrence.Random, history, conditions, context);
             return EncounterCandidatePicker.PickWeighted(randoms, e => e.Weight, random01);
         }

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Game.Core
 {
     /// <summary>효과 명령 인자 종류(설계 89 §5.6). 품목·캐릭터 존재는 검증기가 테이블 조회 함수로 확인한다.</summary>
-    public enum EventArgKind { Int, PositiveInt, Seconds, ItemId, ItemIdOrRandom, CharacterId, DifficultyMode }
+    public enum EventArgKind { Int, PositiveInt, Seconds, ItemId, ItemIdOrRandom, CharacterId, DifficultyMode, WagonKindId }
 
     /// <summary>명령을 쓸 수 있는 이벤트 장소(설계 109 §3.4) - 상행 시계·도로·전투가 없는 휴식에서 상행 명령을 막는다.</summary>
     public enum EventCommandPlaces { Trip, Rest, Both }
@@ -60,6 +60,8 @@ namespace Game.Core
         public const string Join = "join";
         public const string Leave = "leave";
         public const string RestEnd = "rest_end";
+        public const string PersonalAdd = "personal_add";
+        public const string WagonAdd = "wagon_add";
 
         public const string GoldFunction = "gold";
         public const string GoodsFunction = "goods";
@@ -79,6 +81,10 @@ namespace Game.Core
             new EventCommandSpec(Leave, "<<leave 캐릭터Id>>", 1, EventArgKind.CharacterId),
             // 휴식 강제 종료(설계 109 §5.4) - 그날을 미성립으로 끝낸다. 대본은 끝까지 진행한다.
             new EventCommandSpec(RestEnd, "<<rest_end>>", EventCommandPlaces.Rest, 0),
+            // 개인 물품 지급(설계 140 §4) - 개수 생략 시 1.
+            new EventCommandSpec(PersonalAdd, "<<personal_add 아이템Id [양수]>>", 1, EventArgKind.ItemId, EventArgKind.PositiveInt),
+            // 마차 지급(설계 141 §6) - 마차 로스터에 1대.
+            new EventCommandSpec(WagonAdd, "<<wagon_add 마차종류Id>>", 1, EventArgKind.WagonKindId),
         };
 
         public static readonly IReadOnlyList<EventFunctionSpec> Functions = new[]
@@ -101,7 +107,8 @@ namespace Game.Core
         }
 
         public static bool IsAllowedAt(EventCommandSpec spec, EventPlace place)
-            => spec.Places == EventCommandPlaces.Both || (spec.Places == EventCommandPlaces.Rest) == (place == EventPlace.Rest);
+            => spec.Places == EventCommandPlaces.Both
+               || (place != EventPlace.Opening && (spec.Places == EventCommandPlaces.Rest) == (place == EventPlace.Rest)); // 도착은 상행과 같게(설계 139 §3.1), 오프닝은 공용 명령만(설계 141)
 
         /// <summary>인자 종류가 Yarn 명령 처리기에서 받는 형식.</summary>
         public static Type ClrTypeOf(EventArgKind kind) => kind switch

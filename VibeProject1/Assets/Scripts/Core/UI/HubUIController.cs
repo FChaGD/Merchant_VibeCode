@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -30,8 +31,17 @@ namespace Game.Core
         private CurrentTownFacilityFilter townFacilityFilter;
         private ISceneRevealSignal sceneRevealSignal;
         private IUIManager uiManager;
+        // 출발 버튼 '이동'/'상행'(설계 138 §4.4) - 대기는 Bootstrap 상주라 Hub 재로드마다 구독을 갈아 끼운다.
+        private const string MoveLabel = "이동";
+        private const string TripLabel = "상행";
+        private const float MoveFadeSeconds = 4f;
+        private IScenarioMovePending scenarioMove;
+        private Button departureButton;
+        private TMP_Text departureLabel;
+        private GraphicFadeIn departureFade;
+        private Coroutine departureFadeRoutine;
 
-        public void RegisterHubUI(SceneUIRoot sceneUIRoot, IUIManager uiManager, ISceneRevealSignal sceneRevealSignal, CurrentTownFacilityFilter townFacilityFilter)
+        public void RegisterHubUI(SceneUIRoot sceneUIRoot, IUIManager uiManager, ISceneRevealSignal sceneRevealSignal, CurrentTownFacilityFilter townFacilityFilter, IScenarioMovePending scenarioMove = null)
         {
             this.uiManager = uiManager;
             this.sceneRevealSignal = sceneRevealSignal;
@@ -54,7 +64,7 @@ namespace Game.Core
                 WarnMissing(HubUIElementIds.RootDepth);
             }
 
-            BindButton(sceneUIRoot, HubUIElementIds.DepartureButton, () => uiManager.Open(UIPanelIds.Trip));
+            BindDeparture(sceneUIRoot, scenarioMove);
             BindButton(sceneUIRoot, HubUIElementIds.FormationButton, () => uiManager.Open(UIPanelIds.Formation));
             BindButton(sceneUIRoot, HubUIElementIds.TacticsButton, () => uiManager.Open(UIPanelIds.Tactics));
             BindTownCategories(sceneUIRoot, townFacilityFilter);
@@ -170,6 +180,34 @@ namespace Game.Core
             background.sprite = backgroundSprite;
         }
 
+        // 대기 중인 시나리오 이동이 있으면 '이동' 창, 없으면 정식 상행 준비 창(설계 138 §4.4). 숨김(대기 없음 AND 미해금)은 해금 숨김 규칙이 맡는다.
+        private void BindDeparture(SceneUIRoot sceneUIRoot, IScenarioMovePending pending)
+        {
+            if (scenarioMove != null) scenarioMove.Changed -= HandleScenarioMoveChanged;
+            scenarioMove = pending;
+            departureButton = BindButton(sceneUIRoot, HubUIElementIds.DepartureButton,
+                () => uiManager.Open(scenarioMove != null && scenarioMove.HasPending ? UIPanelIds.ScenarioMove : UIPanelIds.Trip));
+            departureLabel = departureButton != null ? departureButton.GetComponentInChildren<TMP_Text>(true) : null;
+            departureFade = departureButton != null ? new GraphicFadeIn(departureButton) : null;
+            if (scenarioMove != null) scenarioMove.Changed += HandleScenarioMoveChanged;
+            RefreshDepartureLabel();
+        }
+
+        private void RefreshDepartureLabel()
+        {
+            if (departureLabel != null) departureLabel.text = scenarioMove != null && scenarioMove.HasPending ? MoveLabel : TripLabel;
+        }
+
+        // Hub에 있는 동안 대기가 생기면(오프닝 대본 끝) 버튼을 느리게 드러낸다 - 이미 대기 중인 채로 Hub를 불러오면 바로 보인다.
+        private void HandleScenarioMoveChanged()
+        {
+            if (departureButton == null) return; // Hub 언로드 후의 신호
+            RefreshDepartureLabel();
+            if (!scenarioMove.HasPending) return;
+            if (departureFadeRoutine != null) StopCoroutine(departureFadeRoutine);
+            departureFadeRoutine = StartCoroutine(departureFade.Run(MoveFadeSeconds));
+        }
+
         private static Button BindButton(SceneUIRoot sceneUIRoot, string id, UnityAction action)
         {
             if (!sceneUIRoot.TryGetElement<Button>(id, out var button))
@@ -190,6 +228,7 @@ namespace Game.Core
 
         private void OnDestroy()
         {
+            if (scenarioMove != null) scenarioMove.Changed -= HandleScenarioMoveChanged;
             if (townFacilityFilter != null)
             {
                 townFacilityFilter.Changed -= ArrangeTownCategories;

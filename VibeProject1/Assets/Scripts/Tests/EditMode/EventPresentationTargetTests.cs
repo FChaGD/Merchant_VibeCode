@@ -13,7 +13,7 @@ namespace Game.Core.Tests
             public Action<int> ChoiceCallback;
             public Action CargoDone;
             public bool HasCargoScreen = true;
-            public bool IsAvailable => true;
+            public bool IsAvailable { get; set; } = true;
             public IDialogueStageView DialogueStage { get; } = new FakeStage();
             public event Action Clicked;
             public event Action FormationViewRequested;
@@ -37,10 +37,12 @@ namespace Game.Core.Tests
             public string Text;
             public bool Visible;
             public void SetVisible(bool visible) => Visible = visible;
+            public void SetWindow(DialogueWindow window, bool emphasis) { }
             public void SetBubble(string speakerName, string text) { Name = speakerName; Text = text; }
             public void SetVisibleCharacters(int count) { }
             public void SetContinueMarker(bool shown) { }
-            public void SetStanding(DialogueSide side, StandingState state) { }
+            public bool Destroyed;
+            public void SetStanding(DialogueSide side, StandingState state) { if (Destroyed) throw new System.InvalidOperationException("파괴된 화면"); }
         }
 
         private static (EventPresentationTarget target, FakeScreens screens, DialoguePlaybackController playback) Make()
@@ -87,6 +89,19 @@ namespace Game.Core.Tests
             target.PresentOptions(new[] { new DialogueOptionData(0, "낸다", false, null) }, i => chosen = i);
             Assert.AreEqual(-1, chosen);
             CollectionAssert.DoesNotContain(screens.Calls, "ShowChoice");
+        }
+
+        [Test]
+        public void Abort_ScreenDestroyed_StillAdvancesScript()
+        {
+            var (target, screens, _) = Make();
+            var advanced = false;
+            target.PresentLine(Line("", "쉬는 중."), () => advanced = true);
+            screens.IsAvailable = false;
+            ((FakeStage)screens.DialogueStage).Destroyed = true;
+
+            Assert.DoesNotThrow(target.Abort);
+            Assert.IsTrue(advanced, "대본은 화면 없이 흘려보낸다");
         }
 
         [Test]

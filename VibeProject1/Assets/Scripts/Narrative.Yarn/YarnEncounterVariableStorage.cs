@@ -40,6 +40,8 @@ namespace Game.Core
                 result = typed;
                 return true;
             }
+            // 저장된 적 없는 변수는 선언 초기값을 돌려준다 - Yarn은 노드 방문 횟수를 이 조회로 읽어 더하므로, 실패하면 visited()가 계속 거짓이다.
+            if (Program != null) return Program.TryGetInitialValue(variableName, out result);
             result = default;
             return false;
         }

@@ -28,7 +28,6 @@ namespace Game.Core
             this.speakers = speakers;
         }
 
-        /// <summary>이벤트가 끝났다 - 이후 대본은 화면 없이 흘려보낸다.</summary>
         /// <summary>
         /// 이벤트가 끝났다 - 이후 대본은 화면 없이 흘려보낸다. 떠 있던 대사·선택지가 있으면(상행 종료로 끝난 경우) 그 줄을 넘겨야 Yarn이 다음 줄로 간다 -
         /// 대사 실행기를 멈추기만 하면 넘김 콜백이 버려져 대본이 그 자리에 멈춘다.
@@ -41,10 +40,11 @@ namespace Game.Core
             var choose = pendingChoice;
             pendingAdvance = null;
             pendingChoice = null;
-            playback.Stop();
+            var hasScreens = screens.IsAvailable; // Play 종료 때는 화면이 먼저 파괴된다
+            if (hasScreens) playback.Stop();
             if (choose != null)
             {
-                screens.HideChoice();
+                if (hasScreens) screens.HideChoice();
                 choose(-1);
             }
             advance?.Invoke();
@@ -120,7 +120,8 @@ namespace Game.Core
 
         public void EndPresentation()
         {
-            if (!aborted) playback.EndPresentation();   // 끝난 이벤트의 화면은 진행자가 이미 닫았다
+            // 끝난 이벤트의 화면은 진행자가 이미 닫았다. Play 종료 때는 화면이 먼저 파괴되고 Yarn이 나중에 끝을 알린다.
+            if (!aborted && screens.IsAvailable) playback.EndPresentation();
         }
 
         /// <summary>효과 결과 줄(설계 89 §2 - 효과 실행마다 한 줄, 클릭 넘김).</summary>

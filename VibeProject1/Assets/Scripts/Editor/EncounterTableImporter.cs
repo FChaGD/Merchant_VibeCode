@@ -60,10 +60,14 @@ namespace Game.Core.Editor
                 var id = EditorTableReader.ParseRequiredString(row, "Id").Trim();
                 var placeText = Optional(row, "Place");
                 var place = placeText == null ? EventPlace.Trip : ParseNameText<EventPlace>(placeText, "Place", id);
+                // 오프닝은 코드가 정한 대본 하나만 실행한다(OpeningDirector) - 표에 적으면 상행 이벤트로 섞인다.
+                if (place == EventPlace.Opening) throw new FormatException($"Event '{id}': Place에 {place}은(는) 쓸 수 없다.");
                 titles.TryGetValue(id, out var title);
                 // 휴식 이벤트는 진행 화면 기록 목록에 제목을 보인다(설계 109 §3.1) - 상행 이벤트는 제목을 쓰는 곳이 없어 선택.
                 if (place == EventPlace.Rest && string.IsNullOrWhiteSpace(title)) throw new FormatException($"Event '{id}': {EventPlaceNames.Of(place)} 이벤트는 EventStrings 시트에 제목이 있어야 한다.");
                 var conditions = ParseConditions(row, id, registry);
+                // 도착 이벤트는 도착 순간 확정 실행만 있다(설계 139 §3.2) - 무작위 도착 이벤트는 실행될 길이 없어 작성 실수다.
+                if (place == EventPlace.Arrival && Optional(row, "Occurrence") != nameof(EventOccurrence.Fixed)) throw new FormatException($"Event '{id}': {EventPlaceNames.Of(place)} 이벤트는 Occurrence가 Fixed여야 한다.");
                 // 장소에 없는 값을 보는 조건은 항상 거짓이라 작성 실수다(설계 109 §3.4) - 조건을 읽은 행에서 바로 막는다.
                 foreach (var c in conditions)
                 {
@@ -140,7 +144,20 @@ namespace Game.Core.Editor
             {
                 var id = EditorTableReader.ParseRequiredString(row, "Id").Trim();
                 if (!names.TryGetValue(id, out var name)) throw new FormatException($"Person '{id}'의 이름이 PersonStrings 시트에 없다.");
-                list.Add(new PersonEntry { Id = id, Name = name, IllustrationKey = Optional(row, "IllustrationKey") ?? string.Empty });
+                var introCrop = Optional(row, "IntroCrop") ?? string.Empty;
+                var introFilter = Optional(row, "IntroFilter") ?? string.Empty;
+                // 등장 연출 값은 실행 때 해석 실패하면 기본값으로 조용히 바뀐다 - 작성 실수를 임포트에서 막는다(설계 140 §6).
+                if (!CharacterIntroSpec.TryParseCrop(introCrop, out _)) throw new FormatException($"Person '{id}': IntroCrop '{introCrop}'은(는) \"x,y,w,h\"(0~1 비율) 형식이어야 한다.");
+                if (!CharacterIntroSpec.TryParseFilter(introFilter, out _)) throw new FormatException($"Person '{id}': IntroFilter '{introFilter}'은(는) Gray 또는 Tint:#RRGGBB여야 한다.");
+                list.Add(new PersonEntry
+                {
+                    Id = id,
+                    Name = name,
+                    IllustrationKey = Optional(row, "IllustrationKey") ?? string.Empty,
+                    IntroName = Optional(row, "IntroName") ?? string.Empty,
+                    IntroCrop = introCrop,
+                    IntroFilter = introFilter,
+                });
             }
             return list;
         }
@@ -281,6 +298,9 @@ namespace Game.Core.Editor
                 p.FindPropertyRelative("Id").stringValue = people[i].Id;
                 p.FindPropertyRelative("Name").stringValue = people[i].Name;
                 p.FindPropertyRelative("IllustrationKey").stringValue = people[i].IllustrationKey;
+                p.FindPropertyRelative("IntroName").stringValue = people[i].IntroName;
+                p.FindPropertyRelative("IntroCrop").stringValue = people[i].IntroCrop;
+                p.FindPropertyRelative("IntroFilter").stringValue = people[i].IntroFilter;
             }
         }
 

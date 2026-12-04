@@ -25,5 +25,7 @@ namespace Game.Core
 
         /// <summary>최종 도착 시 퀘스트 보상 정리 화면을 도착 팝업보다 먼저 연다(설계 107번 §8.3). null이면 바로 도착 팝업.</summary>
         void SetQuestRewardCleanup(FieldQuestRewardCleanup cleanup);
+        /// <summary>최종 도착 이벤트(설계 139 §3.2) - 없으면 기존 도착 팝업만.</summary>
+        void SetArrivalEventRunner(IArrivalEventRunner runner);
     }
 }

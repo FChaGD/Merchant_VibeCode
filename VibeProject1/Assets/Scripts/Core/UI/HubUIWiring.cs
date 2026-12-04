@@ -112,7 +112,8 @@ namespace Game.Core
             // 마을별 시설 데이터 시스템이 아직 없어(Placeholder) 선택적으로 조회한다 - 없으면 전부 제공으로
             // 간주한다(CurrentTownFacilityFilter 참고).
             registrar.TryResolve<ITownFacilityAvailabilityReader>(out var townFacilityAvailability);
-            var townFacilityFilter = new CurrentTownFacilityFilter(townFacilityAvailability, currentLocationRepository);
+            registrar.TryResolve<IUnlockReader>(out var unlocks); // 기능 해금(설계 137 §4.3·§6.5)
+            var townFacilityFilter = new CurrentTownFacilityFilter(townFacilityAvailability, currentLocationRepository, unlocks);
             // 입력 구독(설계 99번 §5) - 없으면 키 단축키·Q 회전·누른 팝업 맨 위로만 빠지고 클릭은 정상 동작한다.
             registrar.TryResolve<IInputManager>(out var input);
             // 버리기 경고의 골드 상자 줄(설계 102번 §4.2) - 상단 물류품 화면에만 넘긴다. 없으면 골드 줄 없이 버린다.
@@ -130,7 +131,8 @@ namespace Game.Core
                 if (source.Spec.HasStaging) inventoryStaging.Add(source.Arrangement);
             }
 
-            hubUIController.RegisterHubUI(sceneUIRoot, uiManager, sceneRevealSignal, townFacilityFilter);
+            registrar.TryResolve<IScenarioMovePending>(out var scenarioMovePending); // 출발 버튼 '이동'(설계 138 §4.4)
+            hubUIController.RegisterHubUI(sceneUIRoot, uiManager, sceneRevealSignal, townFacilityFilter, scenarioMovePending);
             registrar.TryResolve<IReputationReader>(out var reputation); // 평판 칸(설계 107번 §10)
             currencyHudController.RegisterCurrencyUI(sceneUIRoot, goldHoldings, uiManager, caravanRosterProvider, reputation);
             dateHudController.RegisterDateUI(sceneUIRoot, dateReader);
@@ -145,6 +147,16 @@ namespace Game.Core
             if (registrar.TryResolve<IWorldMapEditor>(out var worldMapEditor)) tripPanel.RegisterDebugMapEditor(worldMapEditor);
 #endif
             panelRegistrar.RegisterPopupPanel(tripPanel);
+
+            // 시나리오 이동 '이동' 창(설계 138 §4.2) - 컴포넌트가 없으면(Bootstrap 미재빌드) 창 없이 '상행'만 동작한다.
+            if (GetComponent<ScenarioMovePanel>() is { } scenarioMovePanel && registrar.TryResolve<IScenarioMoveTableReader>(out var scenarioMoveTable))
+            {
+                registrar.TryResolve<IScenarioTripDeparture>(out var scenarioDeparture);
+                var scenarioMoveDeparture = new ScenarioMoveDeparture(currentLocationRepository, destinationAssigner, routeReader, scenarioDeparture, scenarioMovePending,
+                    () => gameManager.RequestSceneTransition(ContentSceneId.Field), message => Debug.LogWarning(message));
+                scenarioMovePanel.RegisterScenarioMoveUI(sceneUIRoot, scenarioMovePending, scenarioMoveTable, worldMap, scenarioMoveDeparture);
+                panelRegistrar.RegisterPopupPanel(scenarioMovePanel);
+            }
 
             tacticsPanel.RegisterTacticsUI(sceneUIRoot, tacticsRepository, uiManager);
             panelRegistrar.RegisterPopupPanel(tacticsPanel);
@@ -172,7 +184,8 @@ namespace Game.Core
             };
             var screenContext = new HubScreenContext(registrar, sceneUIRoot, uiManager, panelRegistrar, GetTooltipController(), inventoryPopupSources, input, goldItemInfo, currentLocationRepository, this);
             foreach (var binding in screenBindings) binding.Bind(screenContext);
-            BindRestEvents(registrar, sceneUIRoot, uiManager, panelRegistrar, input, goldItemInfo, questCargoWarnings);
+            var eventScreens = BindRestEvents(registrar, sceneUIRoot, uiManager, panelRegistrar, input, goldItemInfo, questCargoWarnings);
+            BindOpening(registrar, sceneUIRoot, eventScreens);
 
             // 팝업 축(Docs/설계/38번 §5·§6, Docs/Refactor/2026-10-26_공통.md B-4) - 모달 팝업이나 시설 화면이 열리면 DepthLayer/PersistentLayer를 숨긴다.
             // PersistentLayer에는 인벤토리 버튼이 있다. PopupExemptLayer(재화 HUD)는 숨기지 않고 휴식 진행 중 입력만 막는다. PopupLayer는 대상이 아니다.
@@ -184,6 +197,11 @@ namespace Game.Core
             };
             // 바인딩이 기여하는 규칙(숙소 - 휴식 진행 중 재화·날짜 HUD 입력 차단, 설계 103번 §3).
             foreach (var binding in screenBindings) (binding as IHideRuleSource)?.CollectHideRules(sceneUIRoot, hideRules);
+            // 기능 해금(설계 137 §6.5). 출발 버튼은 대기 중인 시나리오 이동이 있으면 잠겨 있어도 '이동'으로 보인다(설계 138 §4.4).
+            var departureExtra = scenarioMovePending != null
+                ? new Dictionary<string, IUIHideCondition> { [UnlockKeys.Departure] = UIHideConditions.NoScenarioMovePending(scenarioMovePending) }
+                : null;
+            UnlockHideRules.Add(UnlockHideRules.Hub, sceneUIRoot, unlocks, hideRules, departureExtra);
             layerHideGate.Register(hideRules);
 
             // Hub↔Field 씬 전환 연출(SceneTransitionEffectController)이 다음 전환 때 슬라이드시킬
@@ -242,11 +260,11 @@ namespace Game.Core
 
         // 휴식 중 이벤트 화면(설계 109 §6.2) - Field와 같은 화면 묶음(FieldEventScreens)을 Hub 화면으로 만들어 휴식 진행자에 연결한다. 상단 버튼·정비창 열람
         // 모드는 Hub에 없어 넘기지 않고, 정비창 보기 버튼은 숨긴다(Hub 정비창은 편집 화면). 회수 적재 패널은 없으면 넘친 무역품이 임시 보관에 남는다.
-        private void BindRestEvents(IDependencyResolver registrar, SceneUIRoot sceneUIRoot, IUIManager uiManager, IPanelRegistrar panelRegistrar, IInputManager input,
+        private IEventEncounterScreens BindRestEvents(IDependencyResolver registrar, SceneUIRoot sceneUIRoot, IUIManager uiManager, IPanelRegistrar panelRegistrar, IInputManager input,
             IGoldItemInfo goldItemInfo, IQuestCargoWarnings questCargoWarnings)
         {
             DisposeRestCargoRecovery();
-            if (!registrar.TryResolve<IRestEventViewBinder>(out var binder)) return;
+            registrar.TryResolve<IRestEventViewBinder>(out var binder);
 
             registrar.TryResolve<ITradeGoodsInventoryRepository>(out var inventory);
             registrar.TryResolve<ITradeGoodsCargoSettlement>(out var settlement);
@@ -263,7 +281,27 @@ namespace Game.Core
             {
                 Debug.LogWarning("Hub에 이벤트 화면 요소가 없어 휴식 중 이벤트가 발생하지 않는다(Tools > Game > Build Hub Scene).");
             }
-            binder.BindScreens(screens);
+            binder?.BindScreens(screens);
+            return screens;
+        }
+
+        // Hub 오프닝(설계 141 §5.1) - 휴식 이벤트와 같은 이벤트 화면 묶음을 오프닝 무대로 감싸 넘기고, 새 게임 오프닝 대기 중이면 시작한다. 휴식과 오프닝은 동시에
+        // 돌지 않는다(오프닝 동안 숙소는 해금 전). 화면 요소가 없으면(Hub 미재빌드) 경고만 한다.
+        private static void BindOpening(IDependencyResolver registrar, SceneUIRoot sceneUIRoot, IEventEncounterScreens eventScreens)
+        {
+            if (!registrar.TryResolve<IOpeningBinder>(out var binder)) return;
+            if (eventScreens == null
+                || !sceneUIRoot.TryGetElement<AcquisitionNoticeView>(OpeningUIElementIds.Notices, out var notices)
+                || !sceneUIRoot.TryGetElement<OpeningEffectsView>(OpeningUIElementIds.Effects, out var effects))
+            {
+                binder.BindScreens(null);
+                if (registrar.TryResolve<INewGameState>(out var state) && state.OpeningPending)
+                    Debug.LogWarning("Hub에 오프닝 화면 요소가 없어 오프닝을 시작할 수 없다(Tools > Game > Build Hub Scene).");
+                return;
+            }
+            effects.BindMenuButton(registrar.TryResolve(out IMenuButtonVisibility menuButton) ? menuButton : null);
+            binder.BindScreens(new OpeningScreens(eventScreens, notices, effects));
+            binder.TryStart();
         }
 
         private void DisposeRestCargoRecovery()

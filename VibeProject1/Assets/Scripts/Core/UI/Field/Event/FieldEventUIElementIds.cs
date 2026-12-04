@@ -5,5 +5,7 @@ namespace Game.Core
     {
         public const string DialogueRoot = "FieldEvent.DialogueRoot";
         public const string ChoiceRoot = "FieldEvent.ChoiceRoot";
+        public const string DialogueFormationButton = "FieldEvent.DialogueFormationButton";
+        public const string ChoiceFormationButton = "FieldEvent.ChoiceFormationButton";
     }
 }

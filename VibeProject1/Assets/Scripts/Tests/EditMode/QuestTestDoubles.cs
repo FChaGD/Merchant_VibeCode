@@ -57,6 +57,7 @@ namespace Game.Core.Tests
         public int CurrentLegIndex { get; set; }
         public TripLeg CurrentLeg => HasItinerary ? CurrentPlan.Legs[CurrentLegIndex] : default;
         public bool HasNextLeg => HasItinerary && CurrentLegIndex < LegCount - 1;
+        public bool IsScenarioTrip => false;
         public void AdvanceLeg() => CurrentLegIndex++;
         public void Clear() => CurrentPlan = null;
 

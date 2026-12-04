@@ -119,6 +119,25 @@ namespace Game.Core
             var name = line.CommandName;
             var args = line.CommandArgs;
             if (YarnBuiltIns.Contains(name)) return;
+            // 시나리오 이동 대기(설계 138 §4.1) - 등록은 ScenarioMoveManager가 한다.
+            if (name == ScenarioMoveCommands.Name)
+            {
+                if (args.Count != 1 || !int.TryParse(args[0], out _)) errors.Add($"{at} <<{name} 이동Id>> 형식이 아니다.");
+                return;
+            }
+            // 무대 연출 명령(설계 140 §5.2) - 효과 명령이 아니라 장소 제한이 없다.
+            if (DialogueStageCommands.IsKnown(name))
+            {
+                if (!DialogueStageCommands.IsValid(name, args)) errors.Add($"{at} {DialogueStageCommands.UsageOf(name)} 형식이 아니다.");
+                return;
+            }
+            // 오프닝 연출 명령(설계 141) - 오프닝 대본에서만 쓴다.
+            if (OpeningStageCommands.IsKnown(name))
+            {
+                if (place != EventPlace.Opening) errors.Add($"{at} <<{name}>>은(는) 오프닝 대본에서만 쓸 수 있다.");
+                else if (!OpeningStageCommands.IsValid(name, args)) errors.Add($"{at} {OpeningStageCommands.UsageOf(name)} 형식이 아니다.");
+                return;
+            }
             // 이름·인자 종류는 명세 표(EventCommandSpecs, 설계 89 §5.6)를 따른다 - 명령 한 줄에 오류는 최대 1개.
             if (!EventCommandSpecs.TryGetCommand(name, out var spec))
             {
@@ -152,6 +171,7 @@ namespace Game.Core
             EventArgKind.ItemId => rules.ItemExists(value),
             EventArgKind.ItemIdOrRandom => value == EventCargoGoods.RandomTarget || rules.ItemExists(value),
             EventArgKind.CharacterId => rules.CharacterExists(value),
+            EventArgKind.WagonKindId => rules.WagonKindExists(value),
             EventArgKind.DifficultyMode => EventRoadDifficultyEffects.IsMode(value),
             _ => false,
         };
@@ -211,6 +231,7 @@ namespace Game.Core
     {
         public Func<string, bool> ItemExists = _ => false;
         public Func<string, bool> CharacterExists = _ => false;
+        public Func<string, bool> WagonKindExists = _ => false;
         public Func<string, bool> SpeakerExists = _ => false;
     }
 }

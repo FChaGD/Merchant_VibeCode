@@ -14,7 +14,8 @@ namespace Game.Core
             => entry.Repeat == EventRepeat.Once ? history.HasOccurred(entry.Id) : history.OccurredThisTrip(entry.Id);
 
         public static bool IsDialogueExhausted(DialogueEntry entry, IEncounterHistoryReader history)
-            => (entry.Occurrence == DialogueOccurrence.Random || entry.Occurrence == DialogueOccurrence.Manual) && history.OccurredThisTrip(entry.Id);
+            => (entry.Occurrence == DialogueOccurrence.Random || entry.Occurrence == DialogueOccurrence.Manual || entry.Occurrence == DialogueOccurrence.Fixed)
+               && history.OccurredThisTrip(entry.Id); // 확정 대화도 이번 상행 1회 - 대화 테이블엔 반복 열이 없다(설계 140 제작 확인)
 
         public static List<EventEntry> FilterEvents(IReadOnlyList<EventEntry> entries, EventOccurrence occurrence, IEncounterHistoryReader history,
             EncounterConditionRegistry conditions, EncounterConditionContext context)

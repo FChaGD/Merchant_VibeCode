@@ -31,6 +31,11 @@ namespace Game.Core
         public static bool IsAllowedAt(string key, EventPlace place)
             => place == EventPlace.Rest ? !TripOnly.Contains(key) : !RestOnly.Contains(key);
 
+        // 장소 없는 판정(해금)에서 값이 있는 조건은 날짜·이력뿐이다(EncounterConditionContextFactory.CreateGlobal).
+        private static readonly HashSet<string> Global = new() { Month, Date, Flag, Seen };
+
+        public static bool IsAllowedWithoutPlace(string key) => Global.Contains(key);
+
         public static IReadOnlyCollection<string> All => Known;
 
         public static bool IsKnown(string key) => key != null && Known.Contains(key);

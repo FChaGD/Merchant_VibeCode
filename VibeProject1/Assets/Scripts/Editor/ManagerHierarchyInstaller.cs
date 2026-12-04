@@ -124,7 +124,9 @@ namespace Game.Core.Editor
             // 유지 - RegisterSelf 전부 끝난 뒤 ResolveDependencies를 호출하는 2단계 구조라 실제
             // 순서 의존성은 없다) - coreManagers와 분리된 배열로 두어 "순서에 민감한 부분"과
             // "무관한 부분"의 경계를 코드 구조 자체로 드러낸다.
-            SyncManagedComponents(dependencyManager, coreManagers.Concat(dataRepositories).Append(dialogueScriptRunner).Append(eventEffectCommandHub).ToArray());
+            var menuButton = MenuButtonUIBuilder.Build(root.transform);
+            MenuScreenUIBuilder.Build(menuButton, uiManager);
+            SyncManagedComponents(dependencyManager, coreManagers.Concat(dataRepositories).Append(dialogueScriptRunner).Append(eventEffectCommandHub).Append(menuButton).ToArray());
 
             EditorSceneManager.MarkSceneDirty(root.scene);
             Debug.Log("매니저 하이어라키 생성/동기화 완료. 씬을 저장(Ctrl+S)해야 변경사항이 파일에 반영된다.");
@@ -228,6 +230,7 @@ namespace Game.Core.Editor
             EditorUIBuilder.GetOrAddComponent<HubFormationPanel>(uiManager.gameObject);
             EditorUIBuilder.GetOrAddComponent<FieldFormationPanel>(uiManager.gameObject);
             WireTripMapPrefabs(EditorUIBuilder.GetOrAddComponent<TripPanel>(uiManager.gameObject));
+            WireScenarioMovePanel(EditorUIBuilder.GetOrAddComponent<ScenarioMovePanel>(uiManager.gameObject)); // '이동' 창(설계 138 §4.2)
             var tacticsPanel = EditorUIBuilder.GetOrAddComponent<TacticsPanel>(uiManager.gameObject);
             EditorTableWiring.WirePartyPolicyCatalog(tacticsPanel);
             EditorTableWiring.WireRoleGroupCatalog(tacticsPanel);
@@ -240,6 +243,7 @@ namespace Game.Core.Editor
 
             EditorUIBuilder.GetOrAddComponent<HubUIWiring>(uiManager.gameObject);
             EditorUIBuilder.GetOrAddComponent<FieldUIWiring>(uiManager.gameObject);
+            EditorUIBuilder.GetOrAddComponent<OpeningSceneWiring>(uiManager.gameObject);
         }
 
         // 상행 관리/전투 데이터 시스템이 아직 없어(Placeholder 패턴), 그 자리를 메우는 임시/인메모리
@@ -377,6 +381,17 @@ namespace Game.Core.Editor
             var tripArrivalSignal = EditorUIBuilder.GetOrCreateManager<TripArrivalSignal>(uiManager.transform, nameof(TripArrivalSignal));
             var guildQuestBoard = EditorUIBuilder.GetOrCreateManager<GuildQuestBoard>(uiManager.transform, nameof(GuildQuestBoard));
 
+            // 기능 해금(설계 137 §6.2) - 이력·날짜 알림으로 재판정한다.
+            var unlockManager = EditorUIBuilder.GetOrCreateManager<UnlockManager>(uiManager.transform, nameof(UnlockManager));
+            WireUnlockTable(unlockManager);
+            // 시나리오 이동(설계 138 §4.1) - 테이블 조회·대기·대본 명령 `scenario_move`.
+            var scenarioMoveManager = EditorUIBuilder.GetOrCreateManager<ScenarioMoveManager>(uiManager.transform, nameof(ScenarioMoveManager));
+            WireScenarioMoveTable(scenarioMoveManager);
+            // 새 게임 시작·오프닝 대기(설계 141 §4.2).
+            var newGameManager = EditorUIBuilder.GetOrCreateManager<NewGameManager>(uiManager.transform, nameof(NewGameManager));
+            // Hub 오프닝 진행(설계 141 §5.2).
+            var openingCoordinator = EditorUIBuilder.GetOrCreateManager<OpeningCoordinator>(uiManager.transform, nameof(OpeningCoordinator));
+
             return new MonoBehaviour[]
             {
                 placeholderRosterProvider,
@@ -416,6 +431,10 @@ namespace Game.Core.Editor
                 reputationManager,
                 tripArrivalSignal,
                 guildQuestBoard,
+                unlockManager,
+                scenarioMoveManager,
+                newGameManager,
+                openingCoordinator,
             };
         }
 
@@ -424,6 +443,32 @@ namespace Game.Core.Editor
         {
             var so = new SerializedObject(manager);
             so.FindProperty("questTable").objectReferenceValue = AssetDatabase.LoadAssetAtPath<QuestTableAsset>(TableAssetPaths.QuestTable);
+            so.ApplyModifiedProperties();
+        }
+
+        // 해금 테이블(설계 137 §5) - 워크북이 없어 자산이 없으면 null로 두고 UnlockManager가 경고한다(조건 모드에서 전부 잠김).
+        private static void WireUnlockTable(UnlockManager manager)
+        {
+            var so = new SerializedObject(manager);
+            so.FindProperty("table").objectReferenceValue = AssetDatabase.LoadAssetAtPath<UnlockTableAsset>(TableAssetPaths.UnlockTable);
+            so.ApplyModifiedProperties();
+        }
+
+        // 표식·도로는 상행 준비 지도와 같은 프리팹. '현 위치'·'?' 아이콘은 이 창 전용(설계 138 §4.2).
+        private static void WireScenarioMovePanel(ScenarioMovePanel panel)
+        {
+            var so = new SerializedObject(panel);
+            so.FindProperty("cityMarkerPrefab").objectReferenceValue = TripMapPrefabs.GetOrCreateCityMarker();
+            so.FindProperty("roadLinePrefab").objectReferenceValue = TripMapPrefabs.GetOrCreateRoadLine();
+            so.FindProperty("currentLocationIcon").objectReferenceValue = UIArtAssets.LoadIcon(UIArtAssets.CurrentLocationIcon);
+            so.FindProperty("unknownIcon").objectReferenceValue = UIArtAssets.LoadIcon(UIArtAssets.UnknownPlaceIcon);
+            so.ApplyModifiedProperties();
+        }
+
+        private static void WireScenarioMoveTable(ScenarioMoveManager manager)
+        {
+            var so = new SerializedObject(manager);
+            so.FindProperty("table").objectReferenceValue = AssetDatabase.LoadAssetAtPath<ScenarioMoveTableAsset>(TableAssetPaths.ScenarioMoveTable);
             so.ApplyModifiedProperties();
         }
 

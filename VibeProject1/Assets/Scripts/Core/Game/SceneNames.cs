@@ -10,5 +10,6 @@ namespace Game.Core
     {
         public const string Hub = nameof(ContentSceneId.Hub);
         public const string Field = nameof(ContentSceneId.Field);
+        public const string Opening = nameof(ContentSceneId.Opening);
     }
 }

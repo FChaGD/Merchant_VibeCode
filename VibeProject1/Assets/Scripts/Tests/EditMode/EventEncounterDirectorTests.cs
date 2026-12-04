@@ -516,5 +516,27 @@ namespace Game.Core.Tests
             content.List.Add(new EventEntry { Id = "E2", YarnNode = "E2_Node", Occurrence = EventOccurrence.Fixed });
             Assert.IsTrue(director.DebugStart("E2"), "생성 뒤 추가된 상행 이벤트도 디버그 시작 대상");
         }
+
+        // 결과 수신처(설계 141 §5.5) - 결과 줄을 띄우지 않고 수신처로 보낸 뒤 바로 진행한다.
+        [Test]
+        public void ResultSink_TakesResults_ContinuesImmediately()
+        {
+            content.List.Add(new EventEntry { Id = "E1", YarnNode = "E1_Node", Occurrence = EventOccurrence.Fixed });
+            var received = new List<string>();
+            var director = new EventEncounterDirector(new EventEncounterSources
+            {
+                Content = content, History = history, HistoryWriter = history, Runner = runner, ResultSink = received.Add,
+            });
+            director.BindScreens(screens);
+            EventFinish? finish = null;
+            director.Finished += f => finish = f;
+            director.TryBegin(content.List[0]);
+            var done = false;
+            director.PresentResult("쪽지 획득", () => done = true);
+            Assert.IsTrue(done);
+            CollectionAssert.AreEqual(new[] { "쪽지 획득" }, received);
+            runner.Complete(true);
+            CollectionAssert.AreEqual(new[] { "쪽지 획득" }, finish.Value.ResultLines);
+        }
     }
 }

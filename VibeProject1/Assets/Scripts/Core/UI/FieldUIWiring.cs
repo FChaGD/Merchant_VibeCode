@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -116,9 +117,10 @@ namespace Game.Core
 
             fieldUIController.RegisterFieldUI(sceneUIRoot, uiManager, sessionState, encounterManager, battleController, battleResultSource, defeatConsequenceSource, battleSimulationEvents, gameManager, sceneRevealSignal, lifecycle, currentLocationRepository, fieldActivityRepository, tripItinerary, worldMap, aftermathApplier, cargoSettlement, repairMode, cargoRecoveryPanel, dayRout, tripSignals, legDifficulty);
             BindQuestRewardCleanup(registrar, uiManager, fieldUIController, tripSignals);
-            BindMovementViewHider(registrar, fieldUIController.MovementViewRoot);
+            BindMovementViewHider(registrar, sceneUIRoot, fieldUIController.MovementViewRoot);
             BindTripDialogue(registrar, sceneUIRoot);
             BindEventEncounter(registrar, sceneUIRoot, uiManager, panelRegistrar, topButtons, formationPanel.GetComponent<IFormationViewOnlyMode>());
+            BindCharacterIntro(registrar, sceneUIRoot);
             BindBattleFloor(registrar);
 
             // Hub↔Field 씬 전환 연출(SceneTransitionEffectController)이 다음 전환 때 슬라이드시킬 대상을
@@ -172,6 +174,8 @@ namespace Game.Core
                     });
             }
             fieldUIController.SetQuestRewardCleanup(questRewardCleanup);
+            registrar.TryResolve<IArrivalEventRunner>(out var arrivalEvents); // 최종 도착 이벤트(설계 139 §3.2)
+            fieldUIController.SetArrivalEventRunner(arrivalEvents);
         }
 
         // 상행 대화 화면(설계 88 §2 씬 연결) - 진행자는 Bootstrap 상주라 Field를 로드할 때마다 이번 씬의 화면으로 바꿔 끼운다.
@@ -199,6 +203,23 @@ namespace Game.Core
             binder.BindScreens(screens);
         }
 
+        // 인물 등장 연출 화면(설계 140 §6) - 라우터는 Bootstrap 상주라 Field 로드마다 이번 씬의 화면으로 바꿔 끼운다. 언로드된 화면은 IsAvailable이 거짓이다.
+        private static void BindCharacterIntro(IDependencyResolver registrar, SceneUIRoot sceneUIRoot)
+        {
+            if (!registrar.TryResolve<IDialogueIntroBinder>(out var binder)) return;
+            if (!sceneUIRoot.TryGetElement<CharacterIntroView>(FieldUIElementIds.CharacterIntro, out var view))
+            {
+                Debug.LogWarning("등장 연출 화면 요소가 없다 - <<intro>>는 건너뛴다(Tools > Game > Build Field Scene).");
+                binder.BindIntro(null);
+                return;
+            }
+            registrar.TryResolve<IEncounterContentReader>(out var content);
+            registrar.TryResolve<ICharacterCatalogReader>(out var catalog);
+            view.Configure(content, new SpeakerDirectory(catalog, content).NameOf,
+                registrar.TryResolve(out IMenuButtonVisibility menuButton) ? menuButton : null);
+            binder.BindIntro(view);
+        }
+
         // 전투 바닥 배치 맵 창구 연결(Docs/설계/120번 §5.2) - 바닥 뷰는 Field 씬 소속이라 로드마다 새로 연결한다. 매니저가 없으면(Bootstrap 미재빌드)
         // 뷰는 단일 그림 바닥으로 물러난다.
         private static void BindBattleFloor(IDependencyResolver registrar)
@@ -213,7 +234,7 @@ namespace Game.Core
         // 이벤트 중 이동 뷰 가림(설계 89 §13.2) - Hub와 같은 레이어 숨김 규칙 게이트에 규칙으로 등록한다(Docs/Refactor/2026-10-26_공통.md B-4).
         // Field 모달(정비창·전술·회수 적재·이벤트)이 열릴 때 숨기는 레이어는 없다(사용자 결정 2026-10-26 - 화면 현행 유지).
         // 게이트는 Hub와 공유하는 한 인스턴스라 조건이 없어도 빈 규칙표로 등록해 이전 씬 규칙을 지운다.
-        private void BindMovementViewHider(IDependencyResolver registrar, RectTransform movementViewRoot)
+        private void BindMovementViewHider(IDependencyResolver registrar, SceneUIRoot sceneUIRoot, RectTransform movementViewRoot)
         {
             var gate = GetComponent<ILayerHideGate>();
             if (gate == null)
@@ -227,12 +248,15 @@ namespace Game.Core
                 Debug.LogWarning("이동 뷰에 CanvasGroup이 없어 이벤트 중 가림이 동작하지 않는다(Tools > Game > Build Field Scene).");
             }
 
-            if (group == null || !registrar.TryResolve<IFieldUIHideReader>(out var reader))
+            var rules = new List<LayerHideRule>();
+            if (group != null && registrar.TryResolve<IFieldUIHideReader>(out var reader))
             {
-                gate.Register(Array.Empty<LayerHideRule>());
-                return;
+                // 이벤트 중 가림(E11, 설계 137 §6.6) - 대화 버튼·정비창·방향성 버튼은 이동 뷰 아래라 이 규칙으로 함께 가려진다.
+                rules.Add(new LayerHideRule(UIHideConditions.From(reader), new[] { group }));
             }
-            gate.Register(new[] { new LayerHideRule(UIHideConditions.From(reader), new[] { group }) });
+            registrar.TryResolve<IUnlockReader>(out var unlocks);
+            UnlockHideRules.Add(UnlockHideRules.Field, sceneUIRoot, unlocks, rules); // 기능 해금(설계 137 §6.5)
+            gate.Register(rules);
         }
 
         private void DisposeQuestRewardCleanup()

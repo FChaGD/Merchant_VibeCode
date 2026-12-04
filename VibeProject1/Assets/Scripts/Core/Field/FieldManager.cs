@@ -46,6 +46,7 @@ namespace Game.Core
             registrar.Register<IEventEncounterDebug>(events);
             registrar.Register<IEventEncounterStatus>(events);   // 퀘스트(설계 107번)는 조회·시작 신호만 쓴다 - 읽기 타입은 따로 등록해야 조회된다
             registrar.Register<IEventBattleOutcomeSink>(events);
+            registrar.Register<IArrivalEventRunner>(events);   // 최종 도착 이벤트(설계 139 §3.2)
 
             uiHide = Require<FieldUIHideCoordinator>();
             registrar.Register<IFieldUIHideControl>(uiHide);

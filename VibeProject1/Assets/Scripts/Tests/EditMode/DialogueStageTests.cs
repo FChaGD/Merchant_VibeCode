@@ -18,6 +18,9 @@ namespace Game.Core.Tests
             public readonly Dictionary<DialogueSide, StandingState> Standing = new();
             public List<DialogueOptionData> Options;
             public void SetVisible(bool visible) => Visible = visible;
+            public void SetWindow(DialogueWindow window, bool emphasis) { Window = window; Emphasis = emphasis; }
+            public DialogueWindow Window;
+            public bool Emphasis;
             public void SetBubble(string speakerName, string text) { Name = speakerName; Text = text; }
             public void SetVisibleCharacters(int count) => Chars = count;
             public void SetContinueMarker(bool shown) => Marker = shown;
@@ -134,6 +137,126 @@ namespace Game.Core.Tests
         {
             Assert.AreEqual(SpeakerPresentation.ColorOf("Warrior01"), SpeakerPresentation.ColorOf("Warrior01"));
             Assert.AreNotEqual(SpeakerPresentation.ColorOf("Warrior01"), SpeakerPresentation.ColorOf("Archer01"));
+        }
+
+        // 3자리 무대·명시 배치·밝기·이름 덮어쓰기·그림 없음(설계 140 §5)
+        [Test]
+        public void Center_TagAssignsCenter()
+        {
+            var layout = new DialogueStageLayout();
+            Assert.AreEqual(DialogueSide.Center, layout.Apply(L("a", "1", "center")));
+            Assert.AreEqual("a", layout.CenterSpeaker);
+        }
+
+        [Test]
+        public void Stand_PlacesWithoutSpeaking_SpeakerKeepsStoodSlot()
+        {
+            var stage = new FakeStage();
+            var view = new StagedDialogueView(stage, new SpeakerPresentation(id => id));
+            view.ShowLine(L("", "서술"));
+            view.Stand(DialogueSide.Right, "ifine", 20);
+            Assert.IsTrue(stage.Standing[DialogueSide.Right].Visible);
+            Assert.AreEqual(0.2f, stage.Standing[DialogueSide.Right].Brightness, 1e-4f);
+            view.ShowLine(L("ifine", "누구시죠?", "left"));   // 이미 선 인물은 새 자리를 받지 않는다
+            Assert.IsTrue(stage.Standing[DialogueSide.Right].Highlighted);
+            Assert.IsFalse(stage.Standing[DialogueSide.Left].Visible);
+        }
+
+        [Test]
+        public void Stand_MovesExistingFigure_UnstandClears()
+        {
+            var stage = new FakeStage();
+            var view = new StagedDialogueView(stage, new SpeakerPresentation(id => id));
+            view.Stand(DialogueSide.Right, "ifine", 100);
+            view.Stand(DialogueSide.Center, "ifine", 100);
+            Assert.IsFalse(stage.Standing[DialogueSide.Right].Visible, "같은 인물은 한 자리에만 선다");
+            Assert.IsTrue(stage.Standing[DialogueSide.Center].Visible);
+            view.Unstand(DialogueSide.Center);
+            Assert.IsFalse(stage.Standing[DialogueSide.Center].Visible);
+        }
+
+        // 대사창·해설용 대사창·강조창(기획 135 §4) - 강조는 그 줄에만, 창 선택은 대본이 끝날 때까지.
+        [Test]
+        public void Frame_SelectsWindow_EmphasisIsPerLine_HideResets()
+        {
+            var stage = new FakeStage();
+            var view = new StagedDialogueView(stage, new SpeakerPresentation(id => id));
+            view.ShowLine(L("", "a"));
+            Assert.AreEqual(DialogueWindow.Speech, stage.Window);
+            view.SetFrame(DialogueWindow.Narration);
+            view.ShowLine(L("", "b", DialogueTags.Emphasis));
+            Assert.AreEqual(DialogueWindow.Narration, stage.Window);
+            Assert.IsTrue(stage.Emphasis);
+            view.ShowLine(L("", "c"));
+            Assert.AreEqual(DialogueWindow.Narration, stage.Window);
+            Assert.IsFalse(stage.Emphasis);
+            view.Hide();
+            view.ShowLine(L("", "d"));
+            Assert.AreEqual(DialogueWindow.Speech, stage.Window);
+        }
+
+        [Test]
+        public void AsTag_OverridesNameOnly()
+        {
+            var stage = new FakeStage();
+            var view = new StagedDialogueView(stage, new SpeakerPresentation(id => "이피네"));
+            view.ShowLine(L("ifine", "누구시죠?", "center", "as:의문의_여자"));
+            Assert.AreEqual("의문의 여자", stage.Name);
+            Assert.AreEqual("의문의 여자", stage.Standing[DialogueSide.Center].Name);
+            view.ShowLine(L("ifine", "다음"));
+            Assert.AreEqual("이피네", stage.Name, "덮어쓰기는 그 줄에만");
+        }
+
+        // 이름을 밝히기 전 인물(기획 135 39~60행) - 말하기 전엔 이름이 없고, 서술 줄에서도 마지막 표시 이름을 유지한다.
+        [Test]
+        public void StandingName_FollowsLastShownName()
+        {
+            var stage = new FakeStage();
+            var view = new StagedDialogueView(stage, new SpeakerPresentation(id => "이피네"));
+            view.Stand(DialogueSide.Center, "ifine", 20);
+            view.ShowLine(L("", "형체가 보였다."));
+            Assert.AreEqual(string.Empty, stage.Standing[DialogueSide.Center].Name);
+            view.ShowLine(L("ifine", "누구시죠?", "as:의문의_여자"));
+            view.ShowLine(L("", "서술"));
+            Assert.AreEqual("의문의 여자", stage.Standing[DialogueSide.Center].Name);
+            view.ShowLine(L("ifine", "잘 부탁드려요."));
+            Assert.AreEqual("이피네", stage.Standing[DialogueSide.Center].Name);
+        }
+
+        [Test]
+        public void PortraitNone_NameOnly()
+        {
+            var stage = new FakeStage();
+            var view = new StagedDialogueView(stage, new SpeakerPresentation(id => "자경대", id => SpeakerPresentation.NoPortrait));
+            view.ShowLine(L("guard", "멈춰라", "left"));
+            Assert.AreEqual("자경대", stage.Name);
+            Assert.IsFalse(stage.Standing[DialogueSide.Left].Visible);
+        }
+
+        [Test]
+        public void Hide_ClearsStoodSlots()
+        {
+            var stage = new FakeStage();
+            var view = new StagedDialogueView(stage, new SpeakerPresentation(id => id));
+            view.Stand(DialogueSide.Right, "ifine", 100);
+            view.Hide();
+            view.ShowLine(L("", "서술"));
+            Assert.IsFalse(stage.Standing[DialogueSide.Right].Visible);
+        }
+
+        // 아이템·마차 그림(설계 141 §7) - 이름 칸 없이 그림만.
+        [Test]
+        public void StandObject_UsesSpriteAndNoName()
+        {
+            var stage = new FakeStage();
+            var sprite = UnityEngine.Sprite.Create(new UnityEngine.Texture2D(2, 2), new UnityEngine.Rect(0, 0, 2, 2), UnityEngine.Vector2.zero);
+            var view = new StagedDialogueView(stage, new SpeakerPresentation(id => null, null, id => id == "item:note" ? sprite : null));
+            view.Stand(DialogueSide.Center, "item:note", 100);
+            var state = stage.Standing[DialogueSide.Center];
+            Assert.IsTrue(state.Visible);
+            Assert.AreSame(sprite, state.Sprite);
+            Assert.AreEqual(string.Empty, state.Name);
+            UnityEngine.Object.DestroyImmediate(sprite.texture);
         }
     }
 }

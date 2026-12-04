@@ -63,5 +63,21 @@ namespace Game.Core.Tests
             Assert.AreEqual("S", Pick(queue, events, new EncounterHistory(), out _, 0f).Id);
             Assert.AreEqual(1, queue.Count, "N은 대기열에 남는다");
         }
+
+        // 시나리오 이동(설계 138 §4.3) - 무작위 차단 중에도 확정 이벤트는 고른다.
+        [Test]
+        public void RandomBlocked_FixedStillPicked()
+        {
+            var events = new List<EventEntry> { Ev("R", EventOccurrence.Random), Ev("F", EventOccurrence.Fixed) };
+            var picked = EventEncounterSelector.PickForCheck(new FixedEventQueue(), events, new EncounterHistory(), EncounterConditionRegistry.CreateDefault(), default, () => 0f, allowRandom: false);
+            Assert.AreEqual("F", picked.Id);
+        }
+
+        [Test]
+        public void RandomBlocked_NoRandomPick()
+        {
+            var events = new List<EventEntry> { Ev("R", EventOccurrence.Random) };
+            Assert.IsNull(EventEncounterSelector.PickForCheck(new FixedEventQueue(), events, new EncounterHistory(), EncounterConditionRegistry.CreateDefault(), default, () => 0f, allowRandom: false));
+        }
     }
 }

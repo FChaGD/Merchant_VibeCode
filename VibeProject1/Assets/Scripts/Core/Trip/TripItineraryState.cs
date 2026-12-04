@@ -11,7 +11,7 @@ namespace Game.Core
     /// 포함)은 그대로 둔다(설계 89 §4.3).
     /// 여정이 없을 때(Field에서 바로 Play 등)는 보통 등급 빈도를 내놓는다.
     /// </summary>
-    public class TripItineraryState : MonoBehaviour, ITripItinerary, ITripDeparture, ITripPlanner, IEncounterRateSource, ITripTravelSettingsReader, ICurrentLegDifficulty, IManagedComponent
+    public class TripItineraryState : MonoBehaviour, ITripItinerary, ITripDeparture, ITripPlanner, IEncounterRateSource, ITripTravelSettingsReader, ICurrentLegDifficulty, ITripRandomEncounterPolicy, IScenarioTripDeparture, INewGameReset, IManagedComponent
     {
         [SerializeField] private TripTravelSettings settings = TripTravelSettings.Default();
 
@@ -22,6 +22,10 @@ namespace Game.Core
         private ICityPairDifficultyReader pairs;
         private ITripClockAdjuster clock; // 선택적 - 없으면 빈도만 바뀌고 시간은 그대로
         private IQuestDifficultyModifier quests; // 선택적 - 퀘스트 난이도 가산(설계 107번 §9.2)
+        // 시나리오 이동(설계 138 §4.3) - 다음 출발·Clear에서 지운다. 일반 상행은 고정 시간 없음·무작위 허용.
+        private float? fixedDurationSeconds;
+        private bool allowRandomEncounters = true;
+        public bool IsScenarioTrip { get; private set; }
 
         public event Action Changed;
 
@@ -44,7 +48,8 @@ namespace Game.Core
         public int CurrentDifficulty => HasLeg ? runtime.Difficulty : TripTravelSettings.DefaultRoadDifficulty;
         public int LegOnlyChange => HasLeg ? runtime.LegOnlyChange : 0;
         public string CurrentGradeName => HasLeg ? runtime.GradeName : string.Empty;
-        public float CurrentBaseDurationSeconds => HasLeg ? runtime.BaseDurationSeconds : CurrentLeg.DurationSeconds;
+        public float CurrentBaseDurationSeconds => ScenarioTripPlan.ResolveDuration(fixedDurationSeconds, HasLeg ? runtime.BaseDurationSeconds : CurrentLeg.DurationSeconds);
+        public bool AllowsRandomEncounters => allowRandomEncounters;
 
         public void RegisterSelf(IDependencyRegistrar registrar)
         {
@@ -57,6 +62,8 @@ namespace Game.Core
             // 상행 날짜 시계(설계 93 §4.3)가 같은 이동 수치로 초→일 환산을 하도록 조회 계약을 따로 등록한다.
             registrar.Register<ITripTravelSettingsReader>(this);
             registrar.Register<ICurrentLegDifficulty>(this);
+            registrar.Register<ITripRandomEncounterPolicy>(this);
+            registrar.Register<IScenarioTripDeparture>(this);
         }
 
         public void ResolveDependencies(IDependencyResolver registrar)
@@ -98,6 +105,18 @@ namespace Game.Core
             return true;
         }
 
+        public bool TryDepartScenario(int fromCityId, int toCityId, float? durationSeconds, bool allowRandom)
+        {
+            Clear();
+            if (!TryPlan(fromCityId, toCityId, out var newPlan)) return false;
+            plan = durationSeconds is { } seconds ? ScenarioTripPlan.WithFixedDuration(newPlan, seconds, Settings) : newPlan;
+            fixedDurationSeconds = durationSeconds;
+            allowRandomEncounters = allowRandom;
+            IsScenarioTrip = true;
+            ResetRuntime();
+            return true;
+        }
+
         public void AdvanceLeg()
         {
             if (!HasNextLeg) return;
@@ -105,10 +124,16 @@ namespace Game.Core
             ResetRuntime();
         }
 
+        public int NewGameResetOrder => NewGameResetOrders.Default;
+        public void ResetForNewGame() => Clear();
+
         public void Clear()
         {
             plan = null;
             currentLegIndex = 0;
+            fixedDurationSeconds = null;
+            allowRandomEncounters = true;
+            IsScenarioTrip = false;
             runtime?.Clear();
         }
 
@@ -137,7 +162,7 @@ namespace Game.Core
         // 진행 비율 유지·추가 시간 보존은 시계가 맡는다(TripLegClock.Rebase).
         private void ApplyRuntimeChange()
         {
-            clock?.RebaseDuration(runtime.BaseDurationSeconds);
+            clock?.RebaseDuration(CurrentBaseDurationSeconds);
             Changed?.Invoke();
         }
 

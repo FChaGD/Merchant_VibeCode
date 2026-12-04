@@ -15,6 +15,11 @@ namespace Game.Core
         public const string People = "people:";
         public const string Left = "left";
         public const string Right = "right";
+        public const string Center = "center";
+        /// <summary>이름 칸 덮어쓰기(설계 140 §5.3) - `#as:의문의_여자`. 그림·자리는 화자 Id 그대로.</summary>
+        public const string As = "as:";
+        /// <summary>이 줄을 지금 창 위 강조창에 띄운다(기획 135 §4 뒤덮기).</summary>
+        public const string Emphasis = "emphasis";
     }
 
     /// <summary>표시할 줄 1개 - Yarn 타입을 숨긴 값. 화자 Id가 비면 서술 줄이다.</summary>
@@ -84,6 +89,12 @@ namespace Game.Core
             value = null;
             return false;
         }
+    }
+
+    /// <summary>무대 화면이 줄마다 먼저 알림을 받는 선택 계약(설계 141 §5.5) - 오프닝 획득 안내.</summary>
+    public interface IDialogueLineObserver
+    {
+        void OnLine(DialogueLineData line);
     }
 
     /// <summary>대사 화면 계약(88 말풍선, 89 이벤트 대화 화면이 구현).</summary>

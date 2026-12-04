@@ -7,7 +7,11 @@ namespace Game.Core
     {
         public const string Formation = "Formation";
         public const string Trip = "Trip";
+        /// <summary>시나리오 이동 '이동' 창(Hub, 설계 138 §4.2).</summary>
+        public const string ScenarioMove = "ScenarioMove";
         public const string Tactics = "Tactics";
+        /// <summary>메뉴 화면(Bootstrap, 설계 143).</summary>
+        public const string Menu = "Menu";
         /// <summary>전투 후 회수 적재 패널(Field, 설계 79번 §7).</summary>
         public const string CargoRecovery = "CargoRecovery";
         /// <summary>개인 골드 → 골드 상자 변환 모달(Hub, 설계 83번 §6.2).</summary>

@@ -18,6 +18,8 @@ namespace Game.Core
         // BattleAllyLayer/BattleEnemyLayer는 전투 뷰 월드 오브젝트 전환(Docs/설계/13번)으로 폐기됨 -
         // 이제 UI 마커가 아니라 BattleWorldRoot 컴포넌트(씬 루트, Canvas 밖)로 조회한다.
         public const string ResultPopup = "Field.ResultPopup";
+        /// <summary>인물 등장 연출 화면(설계 140 §6).</summary>
+        public const string CharacterIntro = "Field.CharacterIntro";
         public const string TransitionCurtain = "Field.TransitionCurtain";
     }
 }

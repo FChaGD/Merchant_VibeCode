@@ -17,15 +17,18 @@ namespace Game.Core
 
         [SerializeField] private GameObject body;
         [SerializeField] private FieldDialogueClickCatcher clickCatcher;
-        [SerializeField] private TMP_Text speakerNameText;
-        [SerializeField] private TMP_Text lineText;
-        [SerializeField] private GameObject continueMarker;
+        [SerializeField] private DialogueWindowView windows;
         [SerializeField] private GameObject leftRoot;
         [SerializeField] private Image leftFigure;
         [SerializeField] private TMP_Text leftName;
         [SerializeField] private GameObject rightRoot;
         [SerializeField] private Image rightFigure;
         [SerializeField] private TMP_Text rightName;
+        // 중간 자리·인물 그림(설계 140 §5.1·§5.4) - 인스톨러 재실행 전이면 비어 있다(중간 자리는 그리지 않고 Placeholder 색).
+        [SerializeField] private GameObject centerRoot;
+        [SerializeField] private Image centerFigure;
+        [SerializeField] private TMP_Text centerName;
+        [SerializeField] private DialoguePortraitCatalog portraits;
         [SerializeField] private GameObject optionsRoot;
         [SerializeField] private Button optionTemplate;
         [SerializeField] private Image timerFill;
@@ -61,21 +64,21 @@ namespace Game.Core
             if (!visible) HideOptions();
         }
 
-        public void SetBubble(string speakerName, string text)
-        {
-            DialogueStageRenderer.SetBubble(speakerNameText, lineText, speakerName, text);
-        }
+        public void SetWindow(DialogueWindow window, bool emphasis) => windows.SetWindow(window, emphasis);
 
-        public void SetVisibleCharacters(int count) => lineText.maxVisibleCharacters = count;
+        public void SetBubble(string speakerName, string text) => windows.SetBubble(speakerName, text);
 
-        public void SetContinueMarker(bool shown) => continueMarker.SetActive(shown);
+        public void SetVisibleCharacters(int count) => windows.SetVisibleCharacters(count);
+
+        public void SetContinueMarker(bool shown) => windows.SetContinueMarker(shown);
 
         public void SetStanding(DialogueSide side, StandingState state)
         {
-            var root = side == DialogueSide.Left ? leftRoot : rightRoot;
-            var figure = side == DialogueSide.Left ? leftFigure : rightFigure;
-            var nameText = side == DialogueSide.Left ? leftName : rightName;
-            DialogueStageRenderer.SetStanding(root, figure, nameText, state);
+            if (side == DialogueSide.Center && centerRoot == null) return;
+            var root = side switch { DialogueSide.Left => leftRoot, DialogueSide.Center => centerRoot, _ => rightRoot };
+            var figure = side switch { DialogueSide.Left => leftFigure, DialogueSide.Center => centerFigure, _ => rightFigure };
+            var nameText = side switch { DialogueSide.Left => leftName, DialogueSide.Center => centerName, _ => rightName };
+            DialogueStageRenderer.SetStanding(root, figure, nameText, state, portraits);
         }
 
         public void ShowOptions(IReadOnlyList<DialogueOptionData> options, Action<int> onChosen)

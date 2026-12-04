@@ -19,6 +19,7 @@ namespace Game.Core
         private readonly RandomEncounterRule randomRule = new();
         // 여정 상태가 없으면(인스톨러 미실행) 보통 등급 빈도로 판정한다.
         private IEncounterRateSource rateSource;
+        private ITripRandomEncounterPolicy randomPolicy; // 시나리오 이동의 무작위 차단(설계 138 §4.3) - 없으면 허용
 
         public void RegisterSelf(IDependencyRegistrar registrar)
         {
@@ -30,6 +31,7 @@ namespace Game.Core
         {
             sessionState = registrar.Resolve<ISessionState>();
             registrar.TryResolve(out rateSource);
+            registrar.TryResolve(out randomPolicy);
             registrar.TryResolve(out halt);
             if (checks != null) checks.BattleCheck -= HandleBattleCheck;
             if (registrar.TryResolve(out checks)) checks.BattleCheck += HandleBattleCheck;
@@ -39,6 +41,7 @@ namespace Game.Core
         // 판정 시계의 전투 판정 신호(5초 축 0초 지점). 도착 틱 제외는 시계가 처리한다. 판정 성공 여부와 무관하게 매 주기 독립 판정(기획 07번 §3).
         private void HandleBattleCheck()
         {
+            if (randomPolicy != null && !randomPolicy.AllowsRandomEncounters) return;
             var encountersPerFiveMinutes = rateSource?.EncountersPerFiveMinutes ?? TripTravelRules.ResolveGrade(TripTravelSettings.Default(), TripTravelSettings.DefaultRoadDifficulty).EncountersPerFiveMinutes;
             randomRule.Probability = TripTravelRules.ComputeCheckProbability(encountersPerFiveMinutes, TripCheckSchedule.BattleIntervalSeconds);
             if (randomRule.ShouldTrigger())

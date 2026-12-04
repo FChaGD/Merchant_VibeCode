@@ -8,10 +8,11 @@ namespace Game.Core
     /// 화면 상태 판단은 구독자가 맡는다(사용자 지시 2026-10-20, Docs/설계/99번 §4.3).
     /// 전역 액션 자산은 Play 사이에 살아 있으므로 파괴 시 처리기를 떼어 낸다.
     /// </summary>
-    public class InputManager : MonoBehaviour, IInputManager, IManagedComponent
+    public class InputManager : MonoBehaviour, IInputManager, IInputSuspender, IManagedComponent
     {
         private IGameInputActionSource source;
         private InputActionDispatcher dispatcher;
+        private bool suspended;
 
         private void Awake()
         {
@@ -26,7 +27,7 @@ namespace Game.Core
 
         private void OnEnable()
         {
-            source?.SetEnabled(true);
+            source?.SetEnabled(!suspended);
         }
 
         private void OnDisable()
@@ -42,10 +43,17 @@ namespace Game.Core
         public void RegisterSelf(IDependencyRegistrar registrar)
         {
             registrar.Register<IInputManager>(this);
+            registrar.Register<IInputSuspender>(this);
         }
 
         public void ResolveDependencies(IDependencyResolver registrar)
         {
+        }
+
+        public void SetSuspended(bool value)
+        {
+            suspended = value;
+            if (isActiveAndEnabled) source?.SetEnabled(!suspended);
         }
 
         public IDisposable Subscribe(string actionId, Action onPerformed)

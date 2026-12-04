@@ -40,5 +40,14 @@ namespace Game.Core.Tests
             foreach (var e in events) ids.Add(e.Id);
             return ids;
         }
+
+        // 도착 이벤트(설계 139 §3.1)
+        [Test]
+        public void At_SplitsArrival()
+        {
+            var lists = new EncounterEventLists(new List<EventEntry> { Ev("t1", EventPlace.Trip), Ev("a1", EventPlace.Arrival), Ev("r1", EventPlace.Rest) });
+            CollectionAssert.AreEqual(new[] { "a1" }, Ids(lists.At(EventPlace.Arrival)));
+            CollectionAssert.AreEqual(new[] { "t1" }, Ids(lists.At(EventPlace.Trip)));
+        }
     }
 }

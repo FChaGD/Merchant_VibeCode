@@ -260,5 +260,87 @@ namespace Game.Core.Tests
                 CollectionAssert.AreEqual(spec.Parameters, method.GetParameters().Select(p => p.ParameterType), spec.Name);
             }
         }
+
+        // 개인 물품 지급(설계 140 §4) - 자리 부족은 경고만, 결과 줄 없음.
+        private EventEffectCommands PersonalCommands(Host host, GoldTestInventory inventory)
+            => new(new EventEffectServices { Personal = new EventPersonalItems(inventory, inventory), Warn = warnings.Add }, host);
+
+        [Test]
+        public void PersonalAdd_AddsAndShowsResult()
+        {
+            var inventory = new GoldTestInventory(GoldTestInventory.Section("P", 2, 2));
+            inventory.AddDefinition(new GoldTestItem("pack", 1, 1));
+            var host = new Host();
+            var routine = Start(PersonalCommands(host, inventory).PersonalAdd("pack", 1));
+            Assert.IsFalse(Step(routine));
+            CollectionAssert.AreEqual(new[] { "pack 획득" }, host.Lines);
+            Assert.AreEqual(1, inventory.Items.Count);
+            host.PendingResult();
+            Assert.IsTrue(Step(routine));
+        }
+
+        [Test]
+        public void PersonalAdd_NoSpace_WarnsNoResult()
+        {
+            var inventory = new GoldTestInventory(GoldTestInventory.Section("P", 1, 1));
+            inventory.AddDefinition(new GoldTestItem("big", 2, 2));
+            var host = new Host();
+            Assert.IsTrue(Step(Start(PersonalCommands(host, inventory).PersonalAdd("big", 1))));
+            Assert.IsEmpty(host.Lines);
+            Assert.AreEqual(1, warnings.Count);
+        }
+
+        [Test]
+        public void PersonalAdd_UnknownItem_Warns()
+        {
+            var inventory = new GoldTestInventory(GoldTestInventory.Section("P", 1, 1));
+            var host = new Host();
+            Assert.IsTrue(Step(Start(PersonalCommands(host, inventory).PersonalAdd("ghost", 1))));
+            Assert.IsEmpty(host.Lines);
+            Assert.AreEqual(1, warnings.Count);
+        }
+
+        // 마차 지급(설계 141 §6).
+        private EventEffectCommands WagonCommands(Host host, List<string> added)
+            => new(new EventEffectServices
+            {
+                Wagons = new EventWagonGrants(kind => kind == "cart" ? "낡은 짐마차" : null, kind => { added.Add(kind); return true; }),
+                Warn = warnings.Add,
+            }, host);
+
+        [Test]
+        public void WagonAdd_AddsAndShowsResult()
+        {
+            var added = new List<string>();
+            var host = new Host();
+            var routine = Start(WagonCommands(host, added).WagonAdd("cart"));
+            Assert.IsFalse(Step(routine));
+            CollectionAssert.AreEqual(new[] { "cart" }, added);
+            CollectionAssert.AreEqual(new[] { "낡은 짐마차 획득" }, host.Lines);
+            host.PendingResult();
+            Assert.IsTrue(Step(routine));
+        }
+
+        [Test]
+        public void WagonAdd_UnknownKind_Warns()
+        {
+            var added = new List<string>();
+            Assert.IsTrue(Step(Start(WagonCommands(new Host(), added).WagonAdd("ghost"))));
+            Assert.IsEmpty(added);
+            Assert.AreEqual(1, warnings.Count);
+        }
+
+        [Test]
+        public void OpeningPlace_AllowsOnlyBoth()
+        {
+            EventCommandSpecs.TryGetCommand(EventCommandSpecs.Gold, out var gold);
+            EventCommandSpecs.TryGetCommand(EventCommandSpecs.Delay, out var delay);
+            EventCommandSpecs.TryGetCommand(EventCommandSpecs.RestEnd, out var restEnd);
+            EventCommandSpecs.TryGetCommand(EventCommandSpecs.WagonAdd, out var wagon);
+            Assert.IsTrue(EventCommandSpecs.IsAllowedAt(gold, EventPlace.Opening));
+            Assert.IsTrue(EventCommandSpecs.IsAllowedAt(wagon, EventPlace.Opening));
+            Assert.IsFalse(EventCommandSpecs.IsAllowedAt(delay, EventPlace.Opening));
+            Assert.IsFalse(EventCommandSpecs.IsAllowedAt(restEnd, EventPlace.Opening));
+        }
     }
 }

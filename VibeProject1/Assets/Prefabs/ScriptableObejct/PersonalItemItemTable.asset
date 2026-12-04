@@ -33,3 +33,18 @@ MonoBehaviour:
     FootprintHeight: 1
     Icon: {fileID: 0}
     Price: 100
+  - Id: note
+    FootprintWidth: 1
+    FootprintHeight: 1
+    Icon: {fileID: 0}
+    Price: 0
+  - Id: pendant
+    FootprintWidth: 1
+    FootprintHeight: 1
+    Icon: {fileID: 0}
+    Price: 0
+  - Id: old-hidden-pack
+    FootprintWidth: 1
+    FootprintHeight: 1
+    Icon: {fileID: 0}
+    Price: 0

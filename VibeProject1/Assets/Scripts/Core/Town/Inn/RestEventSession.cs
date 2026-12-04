@@ -11,12 +11,15 @@ namespace Game.Core
         public IEncounterHistoryWriter HistoryWriter;
         public IDialogueScriptRunner Runner;
         public IEventEffectRouter Router;
+        public IDialogueStageRouter StageRouter;
         /// <summary>공용 효과 서비스(골드·무역품·명단). 휴식 종료 요청은 세션이 더한다.</summary>
         public EventEffectServices Services = new();
         public EncounterConditionRegistry Conditions = EncounterConditionRegistry.CreateDefault();
         public Func<EncounterConditionContext> Context = () => default;
         public Func<float> Random01 = () => 0.99f;
         public Func<string, string> NameOf = _ => null;
+        /// <summary>인물 그림 키(설계 140 §5.4) - 외부 인물 IllustrationKey. None = 그림 없이 이름만.</summary>
+        public Func<string, string> PortraitKeyOf = _ => null;
         public float RandomChancePerDay = 0.35f;
         public Action<string> Warn = _ => { };
     }
@@ -49,7 +52,9 @@ namespace Game.Core
                 Context = sources.Context,
                 Random01 = sources.Random01,
                 NameOf = sources.NameOf,
+                PortraitKeyOf = sources.PortraitKeyOf,
                 Router = sources.Router,
+                StageRouter = sources.StageRouter,
                 Services = services,
                 Place = EventPlace.Rest,
                 Warn = sources.Warn,

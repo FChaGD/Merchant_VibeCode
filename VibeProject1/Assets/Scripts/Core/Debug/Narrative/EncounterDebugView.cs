@@ -84,16 +84,17 @@ namespace Game.Core.DebugTools
 
         private void OnGUI()
         {
+            if (GameTime.IsPaused) return; // OnGUI는 메뉴 화면 위에 그려진다
             if (isHubLoaded) DrawRestRow();
             if (!isFieldLoaded) return;
             if (uiHide != null && uiHide.IsHidden) return;
 
-            var toggle = new Rect(Screen.width - ToggleWidth - Margin, Margin, ToggleWidth, ToggleHeight);
+            var toggle = new Rect(Screen.width - ToggleWidth - NarrativeDebugPanels.MarginRight, Margin, ToggleWidth, ToggleHeight);
             var expanded = NarrativeDebugPanels.Expanded == NarrativeDebugPanels.History;
             if (GUI.Button(toggle, expanded ? "이력 닫기" : "이력")) NarrativeDebugPanels.Toggle(NarrativeDebugPanels.History);
             if (NarrativeDebugPanels.Expanded != NarrativeDebugPanels.History) return;
 
-            var area = new Rect(Screen.width - PanelWidth - Margin, Screen.height * PanelTopRatio, PanelWidth, PanelHeight);
+            var area = new Rect(Screen.width - PanelWidth - NarrativeDebugPanels.MarginRight, Screen.height * PanelTopRatio, PanelWidth, PanelHeight);
             GUI.Box(area, GUIContent.none);
             GUILayout.BeginArea(new Rect(area.x + 6f, area.y + 6f, area.width - 12f, area.height - 12f));
             if (checks != null)

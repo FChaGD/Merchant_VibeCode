@@ -47,10 +47,12 @@ namespace Game.Core.Editor
             // 스탠딩 왼쪽 x .04~.28, 오른쪽 x .72~.96, y .14~.86 - 말풍선보다 먼저 만들어 뒤에 그린다.
             EditorDialogueBuilder.BuildStanding(body.transform, "LeftStanding", new Vector2(0.04f, 0.14f), new Vector2(0.28f, 0.86f), flip: true, figureMinY: 0.08f, nameMaxY: 0.07f, nameFontSize: 22f, out var leftRoot, out var leftFigure, out var leftName);
             EditorDialogueBuilder.BuildStanding(body.transform, "RightStanding", new Vector2(0.72f, 0.14f), new Vector2(0.96f, 0.86f), flip: false, figureMinY: 0.08f, nameMaxY: 0.07f, nameFontSize: 22f, out var rightRoot, out var rightFigure, out var rightName);
+            // 중간 자리(설계 140 §5.1): 말풍선 위 x .38~.62, y .32~.86 - 말풍선(y .04~.28)과 겹치지 않게. 말풍선보다 먼저 만들어 뒤에 그린다.
+            EditorDialogueBuilder.BuildStanding(body.transform, "CenterStanding", new Vector2(0.38f, 0.32f), new Vector2(0.62f, 0.86f), flip: false, figureMinY: 0.12f, nameMaxY: 0.11f, nameFontSize: 22f, out var centerRoot, out var centerFigure, out var centerName);
 
-            // 말풍선 x .30~.70, y .36~.62
+            // 대사창: 중앙 하단 x .30~.70, y .04~.28(사용자 결정 2026-12-04)
             var bubble = EditorUIBuilder.GetOrCreateUIObject(body.transform, "Bubble");
-            EditorUIBuilder.SetAnchors(bubble.GetComponent<RectTransform>(), new Vector2(0.30f, 0.36f), new Vector2(0.70f, 0.62f));
+            EditorUIBuilder.SetAnchors(bubble.GetComponent<RectTransform>(), new Vector2(0.30f, 0.04f), new Vector2(0.70f, 0.28f));
             EditorUIBuilder.EnsureImage(bubble, BubbleColor).raycastTarget = false;
             var speakerName = EditorUIBuilder.EnsureTextBlock(bubble.transform, "SpeakerName", new Vector2(0.03f, 0.80f), new Vector2(0.97f, 0.97f), 24f, TextAlignmentOptions.Left, NameColor);
             var line = EditorUIBuilder.EnsureTextBlock(bubble.transform, "Line", new Vector2(0.03f, 0.06f), new Vector2(0.97f, 0.80f), 26f, TextAlignmentOptions.TopLeft, Color.white);
@@ -61,15 +63,13 @@ namespace Game.Core.Editor
             var leftTail = Tail(bubble.transform, "LeftTail", new Vector2(-0.03f, 0.40f), new Vector2(0f, 0.60f));
             var rightTail = Tail(bubble.transform, "RightTail", new Vector2(1f, 0.40f), new Vector2(1.03f, 0.60f));
 
-            var formation = FormationButton(root.transform);
+            var formation = FormationButton(root.transform, FieldEventUIElementIds.DialogueFormationButton);
 
             var view = EditorUIBuilder.GetOrAddComponent<FieldEventDialogueView>(root);
             var so = new SerializedObject(view);
             so.FindProperty("body").objectReferenceValue = body;
             so.FindProperty("clickCatcher").objectReferenceValue = catcher;
-            so.FindProperty("speakerNameText").objectReferenceValue = speakerName;
-            so.FindProperty("lineText").objectReferenceValue = line;
-            so.FindProperty("continueMarker").objectReferenceValue = marker.gameObject;
+            so.FindProperty("windows").objectReferenceValue = EditorDialogueBuilder.BuildWindows(body, speakerName, line, marker.gameObject, new Vector2(0.22f, 0.05f), new Vector2(0.78f, 0.25f), 28f);
             so.FindProperty("leftTail").objectReferenceValue = leftTail;
             so.FindProperty("rightTail").objectReferenceValue = rightTail;
             so.FindProperty("leftRoot").objectReferenceValue = leftRoot;
@@ -78,6 +78,10 @@ namespace Game.Core.Editor
             so.FindProperty("rightRoot").objectReferenceValue = rightRoot;
             so.FindProperty("rightFigure").objectReferenceValue = rightFigure;
             so.FindProperty("rightName").objectReferenceValue = rightName;
+            so.FindProperty("centerRoot").objectReferenceValue = centerRoot;
+            so.FindProperty("centerFigure").objectReferenceValue = centerFigure;
+            so.FindProperty("centerName").objectReferenceValue = centerName;
+            so.FindProperty("portraits").objectReferenceValue = EditorDialogueBuilder.GetOrCreatePortraitCatalog();
             so.FindProperty("formationButton").objectReferenceValue = formation;
             so.ApplyModifiedProperties();
 
@@ -151,7 +155,7 @@ namespace Game.Core.Editor
             optionSo.ApplyModifiedProperties();
             option.SetActive(false);
 
-            var formation = FormationButton(root.transform);
+            var formation = FormationButton(root.transform, FieldEventUIElementIds.ChoiceFormationButton);
 
             var view = EditorUIBuilder.GetOrAddComponent<FieldEventChoiceView>(root);
             var so = new SerializedObject(view);
@@ -166,10 +170,11 @@ namespace Game.Core.Editor
         }
 
         // "정비창 보기"(설계 89 §6.3) - 두 화면 모두 좌하단. 배경보다 위(마지막 형제)에 둔다.
-        private static Button FormationButton(Transform parent)
+        private static Button FormationButton(Transform parent, string markerId)
         {
             var go = EditorUIBuilder.GetOrCreateUIObject(parent, "FormationViewButton");
             EditorUIBuilder.SetAnchors(go.GetComponent<RectTransform>(), FormationMin, FormationMax);
+            EditorUIBuilder.EnsureMarker(go, markerId); // 정비창 해금 전 숨김(UnlockHideRules)
             EditorUIBuilder.EnsureImage(go, ButtonColor);
             var button = EditorUIBuilder.EnsureButton(go);
             EditorUIBuilder.EnsureLabel(go.transform, "정비창 보기", autoSize: true, minFontSize: 16f, maxFontSize: 26f);
