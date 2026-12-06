@@ -42,6 +42,7 @@ namespace Game.Core.DebugTools
         private string dayPreviewText; // 3줄 캐시 - 표시 값이 바뀔 때만 다시 만든다
         private float dayPreviewWidth;
         private (int, int, int, int, int) dayPreviewKey;
+        private bool resetScalePending; // 메뉴가 열린 채 Field가 언로드됐다 - 메뉴가 닫힌 뒤 1×로 되돌린다
 
         private void Awake()
         {
@@ -73,7 +74,8 @@ namespace Game.Core.DebugTools
             SceneManager.sceneUnloaded -= HandleSceneUnloaded;
             if (sessionState != null) sessionState.OnProgressChanged -= HandleProgressChanged;
             if (encounterManager != null) encounterManager.OnEncounterTriggered -= HandleEncounterTriggered;
-            Time.timeScale = 1f;
+            if (!GameTime.IsPaused) Time.timeScale = 1f; // 메뉴 정지 중이면 건드리지 않는다 - 비활성화 뒤라 미룰 수도 없다(제거·Play 종료 때만 온다)
+            resetScalePending = false;
         }
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -86,7 +88,26 @@ namespace Game.Core.DebugTools
             if (scene.name != SceneNames.Field) return;
             isFieldLoaded = false;
             isMoving = false;
-            Time.timeScale = 1f; // 마을에서 배속이 남지 않게
+            ResetTimeScale(); // 마을에서 배속이 남지 않게
+        }
+
+        // 메뉴가 열려 있으면(정지 = 배속 0) 지금 1로 바꾸면 메뉴 뒤에서 게임이 흐르고, 닫을 때 메뉴가 열기 전 배속으로 덮어쓴다.
+        // 그래서 메뉴가 닫힌 뒤(Update)로 미룬다. 메뉴 닫기 알림을 구독하지 않는 이유: 메뉴의 배속 복원보다 늦게 실행된다는 보장이 없다.
+        private void ResetTimeScale()
+        {
+            if (GameTime.IsPaused)
+            {
+                resetScalePending = true;
+                return;
+            }
+            Time.timeScale = 1f;
+        }
+
+        private void Update()
+        {
+            if (!resetScalePending || GameTime.IsPaused) return;
+            resetScalePending = false;
+            Time.timeScale = 1f;
         }
 
         // 진행 이벤트는 이동 중에만 온다(전투 중·도착 뒤엔 멈춘다). 도착 틱(1)은 이동 끝.

@@ -20,6 +20,7 @@ namespace Game.Core
         private ISceneLoadingSequence loadingSequence;
 
         public event Action<string> OnSceneLoaded;
+        public event Action<string> OnTransitionStarted;
 
         public void RegisterSelf(IDependencyRegistrar registrar)
         {
@@ -36,6 +37,7 @@ namespace Game.Core
 
         public void Transition(string sceneName)
         {
+            OnTransitionStarted?.Invoke(sceneName);
             StartCoroutine(TransitionRoutine(sceneName));
         }
 

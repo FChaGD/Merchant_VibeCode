@@ -19,7 +19,7 @@ namespace Game.Core
     /// (의존성 해결 시점)에 커튼을 띄운다 - 예전에는 커튼 없이 로드된 마을을 바로 보여 줬다.
     /// </summary>
     public class SceneTransitionEffectController : MonoBehaviour,
-        ISceneTransitionEffectPlayer, ISceneTransitionContentRootRegistry, ISceneRevealSignal, IManagedComponent
+        ISceneTransitionEffectPlayer, ISceneTransitionContentRootRegistry, ISceneRevealSignal, ISceneTransitionActivity, IManagedComponent
     {
         [SerializeField] private SceneTransitionCurtainView curtain;
         [SerializeField] private SceneLoadingBarView loadingBar;
@@ -28,19 +28,25 @@ namespace Game.Core
         // 뒤에만 상호작용 가능해야 한다(사용자 확정) - Hub/Field UI 컨트롤러가 이 이벤트를 구독해
         // 자기 버튼의 interactable을 직접 제어한다.
         public event Action<ContentSceneId> SceneRevealed;
+        public event Action<bool> TransitionActiveChanged;
+
+        // 마지막으로 알린 값 - 판정 자체는 activity가 한다. 커튼 덮개(중복 트리거 방지, 페이드 전에 풀림)와 달리 페이드가 끝나고
+        // 로드도 없을 때 거짓이 된다. Opening은 이 컨트롤러를 거치지 않고 씬 로더로 Hub를 부르므로 로드를 따로 본다.
+        public bool IsTransitionActive { get; private set; }
+        private readonly SceneTransitionActivityState activity = new();
 
         private const float FadeOutDurationSeconds = 2f; // 사용자 확정값 - 슬라이드와 같은 EaseInCubic 곡선 사용
 
         private ISceneLoader sceneLoader;
         private ISceneLoadingSequence loadingSequence;
         private readonly Dictionary<ContentSceneId, RectTransform> contentRootsBySceneId = new();
-        private bool isTransitioning;
 
         public void RegisterSelf(IDependencyRegistrar registrar)
         {
             registrar.Register<ISceneTransitionEffectPlayer>(this);
             registrar.Register<ISceneTransitionContentRootRegistry>(this);
             registrar.Register<ISceneRevealSignal>(this);
+            registrar.Register<ISceneTransitionActivity>(this);
         }
 
         public void ResolveDependencies(IDependencyResolver registrar)
@@ -51,6 +57,7 @@ namespace Game.Core
             // 컨트롤러가 커튼을 걷어도 이미 완성된 화면이 드러난다 - ManagerHierarchyInstaller가
             // managedComponents 목록에서 이 컴포넌트를 uiManager 뒤에 둬 구독 순서를 보장한다.
             sceneLoader.OnSceneLoaded += HandleSceneLoaded;
+            sceneLoader.OnTransitionStarted += HandleLoadStarted;
 
             registrar.TryResolve(out loadingSequence);
             if (loadingBar != null && registrar.TryResolve<ISceneLoadingProgressReader>(out var progress)) loadingBar.Bind(progress);
@@ -63,7 +70,8 @@ namespace Game.Core
         {
             if (curtain == null) return;
 
-            isTransitioning = true;
+            activity.Cover();
+            RefreshTransitionActive();
             curtain.Show();
             curtain.SetAnchoredPosition(Vector2.zero);
             if (loadingBar != null) loadingBar.Show();
@@ -76,7 +84,7 @@ namespace Game.Core
 
         public void PlayTransition(ContentSceneId targetSceneId)
         {
-            if (isTransitioning)
+            if (activity.IsCovering)
             {
                 return; // 연출 도중 중복 트리거 방지
             }
@@ -85,11 +93,12 @@ namespace Game.Core
             if (!contentRootsBySceneId.TryGetValue(currentSceneId, out var contentRoot) || contentRoot == null)
             {
                 Debug.LogWarning($"'{currentSceneId}'의 콘텐츠 루트가 등록되어 있지 않아 연출 없이 즉시 전환한다.");
-                sceneLoader.Transition(targetSceneId.ToString());
+                sceneLoader.Transition(targetSceneId.ToString()); // 진행 중 표시는 로드 시작 알림이 켠다
                 return;
             }
 
-            isTransitioning = true;
+            activity.Cover();
+            RefreshTransitionActive();
 
             var exitsToLeft = ExitsToLeft(targetSceneId);
             var width = contentRoot.rect.width;
@@ -117,6 +126,7 @@ namespace Game.Core
         {
             if (!Enum.TryParse<ContentSceneId>(sceneName, out var sceneId))
             {
+                CompleteLoad(sceneName); // 드러남 처리가 없는 씬 - 여기서 로드를 끝낸 것으로 친다
                 return;
             }
 
@@ -132,16 +142,42 @@ namespace Game.Core
         private void Reveal(ContentSceneId sceneId)
         {
             if (loadingBar != null) loadingBar.Hide();
+            CompleteLoad(sceneId.ToString());
 
-            if (!isTransitioning)
+            if (!activity.IsCovering)
             {
                 // 커튼 없이 시작된 로드(콘텐츠 루트 미등록 등으로 연출 없이 전환) - 기다릴 페이드가 없다.
                 SceneRevealed?.Invoke(sceneId);
                 return;
             }
 
-            isTransitioning = false;
-            curtain.FadeOut(this, FadeOutDurationSeconds, onComplete: () => SceneRevealed?.Invoke(sceneId));
+            activity.StartFade();
+            curtain.FadeOut(this, FadeOutDurationSeconds, onComplete: () =>
+            {
+                activity.EndFade();
+                RefreshTransitionActive();
+                SceneRevealed?.Invoke(sceneId);
+            });
+        }
+
+        private void HandleLoadStarted(string sceneName)
+        {
+            activity.LoadStarted(sceneName);
+            RefreshTransitionActive();
+        }
+
+        private void CompleteLoad(string sceneName)
+        {
+            activity.LoadCompleted(sceneName);
+            RefreshTransitionActive();
+        }
+
+        private void RefreshTransitionActive()
+        {
+            var active = activity.IsActive;
+            if (IsTransitionActive == active) return;
+            IsTransitionActive = active;
+            TransitionActiveChanged?.Invoke(active);
         }
 
         private static ContentSceneId InferCurrentScene(ContentSceneId target)
@@ -154,6 +190,7 @@ namespace Game.Core
             if (sceneLoader != null)
             {
                 sceneLoader.OnSceneLoaded -= HandleSceneLoaded;
+                sceneLoader.OnTransitionStarted -= HandleLoadStarted;
             }
         }
     }
