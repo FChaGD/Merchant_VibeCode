@@ -60,6 +60,9 @@ namespace Game.Core
 
         public void SetArrivalEventRunner(IArrivalEventRunner runner) => arrivalEvents = runner;
 
+        private ITripDialogueInterrupt tripDialogue;
+        public void SetTripDialogueInterrupt(ITripDialogueInterrupt interrupt) => tripDialogue = interrupt;
+
         public void RegisterFieldUI(SceneUIRoot sceneUIRoot, IPanelNavigator uiManager, ISessionState sessionState, IEncounterManager encounterManager, IBattleController battleController, IBattleResultSource battleResultSource, IDefeatConsequenceSource defeatConsequenceSource, IBattleSimulationEvents battleSimulationEvents, IGameManager gameManager, ISceneRevealSignal sceneRevealSignal, FieldTripLifecycle lifecycle, ITripCurrentLocationRepository currentLocationRepository, IFieldFormationActivityRepository fieldActivityRepository, ITripItinerary itinerary, IWorldMapReader worldMap, IBattleAftermathApplier aftermathApplier, ITradeGoodsCargoSettlement cargoSettlement, IFormationRepairMode repairMode, FieldCargoRecoveryPanel cargoRecoveryPanel, ITripDayRout dayRout, FieldTripSignals tripSignals, ICurrentLegDifficulty legDifficulty)
         {
             if (!TryBind(sceneUIRoot))
@@ -170,6 +173,8 @@ namespace Game.Core
             // 도착 이벤트보다 먼저 닫는다 - 모달이 열려 있으면 이벤트가 대기에 걸린다. 둘 다 Close가 멱등이라 열려있지 않아도 안전하다.
             uiManager.Close(UIPanelIds.Formation);
             uiManager.Close(UIPanelIds.Tactics);
+            // 진행 중인 상행 대화(플레이어·자동)도 끊고 대화 목록을 닫는다(설계 145 §7) - 도착 이벤트가 같은 대사 실행기를 쓴다.
+            tripDialogue?.StopForArrival();
 
             // 도착 이벤트는 상행 종료 앞에서 실행한다 - 종료가 도착지·구간을 지우면 조건(to 등)으로 도착 마을을 판정할 수 없다(설계 139 §3.2).
             // 실행했으면 끝난 뒤 팝업 없이 Hub로, 없으면 기존 팝업.

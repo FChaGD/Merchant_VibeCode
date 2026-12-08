@@ -8,7 +8,7 @@ namespace Game.Core
     /// 화면은 Field 로드마다 BindViews로 바뀐다. 씬이 언로드돼 화면이 파괴되면 다음 프레임에 연결을 끊는다 - 파괴된 화면에 그리지 않게.
     /// 대사 실행기·콘텐츠·이력 중 하나라도 없으면(Bootstrap 미재빌드) 대화 없이 상행만 진행한다.
     /// </summary>
-    public class TripDialogueCoordinator : MonoBehaviour, ITripDialogueViewBinder, ITripDialogueDebug
+    public class TripDialogueCoordinator : MonoBehaviour, ITripDialogueViewBinder, ITripDialogueDebug, ITripDialogueInterrupt
     {
         private static readonly IReadOnlyList<DialogueTrigger> NoTriggers = new DialogueTrigger[0];
 
@@ -73,6 +73,12 @@ namespace Game.Core
                 Random01 = () => Random.value,
                 AllowRandom = () => randomPolicy == null || randomPolicy.AllowsRandomEncounters,
                 IsHalted = () => halt != null && halt.IsHalted,
+                // 플레이어 대화(설계 145) - 상태가 없으면(Bootstrap 미재빌드) 상단 일원·랜덤·반복 대사만.
+                TalkState = registrar.TryResolve(out IPlayerTalkStateReader talkState) ? talkState : null,
+                TalkChanged = registrar.TryResolve(out IPlayerTalkStateChangeSignal talkChanged) ? talkChanged : null,
+                Keywords = registrar.TryResolve(out IKeywordCatalogReader keywords) ? keywords : null,
+                ScriptVariables = registrar.TryResolve(out IEncounterScriptVariableStore scriptVariables) ? scriptVariables : null,
+                Notices = registrar.TryResolve(out IAcquisitionNoticeLineSignal notices) ? notices : null,
             });
 
             if (checks != null) checks.DialogueCheck += director.OnDialogueCheck;
@@ -100,6 +106,8 @@ namespace Game.Core
         }
 
         public bool DebugStart(string dialogueId) => director != null && director.DebugStart(dialogueId);
+
+        public void StopForArrival() => director?.StopForArrival();
 
         private void Update()
         {
@@ -133,6 +141,7 @@ namespace Game.Core
         private void Unsubscribe()
         {
             if (director == null) return;
+            director.Detach();
             if (checks != null) checks.DialogueCheck -= director.OnDialogueCheck;
             if (checks != null) checks.EventCheck -= director.OnFixedCheck;
             if (session != null) session.OnProgressChanged -= HandleProgressChanged;

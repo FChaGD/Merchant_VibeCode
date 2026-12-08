@@ -40,6 +40,7 @@ namespace Game.Core
             registrar.Register<ITripDialogueViewBinder>(dialogue);
             registrar.Register<ITripDialogueStatus>(dialogue);
             registrar.Register<ITripDialogueDebug>(dialogue);
+            registrar.Register<ITripDialogueInterrupt>(dialogue); // 도착 시퀀스 진입 시 중단(설계 145 §7)
 
             events = Require<EventEncounterCoordinator>();
             registrar.Register<IEventEncounterViewBinder>(events);

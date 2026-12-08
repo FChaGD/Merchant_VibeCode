@@ -6,5 +6,6 @@ namespace Game.Core
         public const string Root = "FieldDialogue.Root";
         public const string ClickCatcher = "FieldDialogue.ClickCatcher";
         public const string ManualTalk = "FieldDialogue.ManualTalk";
+        public const string Notices = "FieldDialogue.Notices";
     }
 }

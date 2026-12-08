@@ -18,12 +18,15 @@ namespace Game.Core
     {
         private OpeningDirector director;
         private OpeningScreens boundScreens;
+        private IAcquisitionNoticeBinder noticeBinder;
 
         public void RegisterSelf(IDependencyRegistrar registrar) => registrar.Register<IOpeningBinder>(this);
 
         public void ResolveDependencies(IDependencyResolver registrar)
         {
             director = null;
+            registrar.TryResolve(out noticeBinder);   // 합류 안내 등 명령 문구를 오프닝 대기열로(설계 145 §5.2)
+            if (boundScreens != null) noticeBinder?.Bind(boundScreens.Notices);
             registrar.TryResolve(out IEncounterContentReader content);
             registrar.TryResolve(out IEncounterHistoryReader history);
             registrar.TryResolve(out IEncounterHistoryWriter historyWriter);
@@ -59,7 +62,9 @@ namespace Game.Core
 
         public void BindScreens(OpeningScreens screens)
         {
+            if (boundScreens != null) noticeBinder?.Unbind(boundScreens.Notices);
             boundScreens = screens;
+            if (screens != null) noticeBinder?.Bind(screens.Notices);
             director?.BindScreens(screens);
         }
 

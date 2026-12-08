@@ -52,6 +52,18 @@ namespace Game.Core.Tests
                 CharacterExists = id => stats != null && stats.TryGetEntry(id, out _),
                 SpeakerExists = id => personIds.Contains(id) || (stats != null && stats.TryGetEntry(id, out _)),
             }));
+            // 플레이어 대화 명령(설계 145 §2.3) - 모든 노드.
+            var confirmedSpeakers = new Dictionary<string, string>();
+            foreach (var d in table.Dialogues) if (d.Occurrence == DialogueOccurrence.TalkConfirmed && d.Speakers.Count > 0) confirmedSpeakers[d.Id] = d.Speakers[0];
+            var keywordIds = new HashSet<string>();
+            foreach (var k in table.Keywords) keywordIds.Add(k.Id);
+            errors.AddRange(EncounterContentValidator.ValidatePlayerTalkCommands(nodes, new PlayerTalkCommandRules
+            {
+                KeywordExists = keywordIds.Contains,
+                TargetExists = id => personIds.Contains(id) || (stats != null && stats.TryGetEntry(id, out _)),
+                ConfirmedSpeakerOf = id => confirmedSpeakers.TryGetValue(id, out var speaker) ? speaker : null,
+                PersonExists = personIds.Contains,
+            }));
             CollectionAssert.IsEmpty(errors, string.Join("\n", errors));
         }
     }

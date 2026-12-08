@@ -13,9 +13,11 @@ namespace Game.Core
         [SerializeField] private List<EventEntry> events = new();
         [SerializeField] private List<DialogueEntry> dialogues = new();
         [SerializeField] private List<PersonEntry> people = new();
+        [SerializeField] private List<KeywordEntry> keywords = new();
 
         public IReadOnlyList<EventEntry> Events => events;
         public IReadOnlyList<DialogueEntry> Dialogues => dialogues;
         public IReadOnlyList<PersonEntry> People => people;
+        public IReadOnlyList<KeywordEntry> Keywords => keywords;
     }
 }

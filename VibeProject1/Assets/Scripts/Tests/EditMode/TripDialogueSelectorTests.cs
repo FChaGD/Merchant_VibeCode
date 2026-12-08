@@ -90,26 +90,6 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void Manual_PrefersUnplayedManual_ThenRepeat_OnlyForThatSpeaker()
-        {
-            var history = new EncounterHistory();
-            var context = new EncounterConditionContext(default, false, 0, 0, 0, 0, 0f, history);
-            var table = new List<DialogueEntry>
-            {
-                D("other", DialogueOccurrence.Manual, speakers: "b"),
-                D("m1", DialogueOccurrence.Manual, speakers: "a"),
-                D("rep", DialogueOccurrence.ManualRepeat, speakers: "a"),
-            };
-            Assert.AreEqual("m1", TripDialogueSelector.PickManual("a", table, history, _ => true, Conditions, context, Rolls()).Id);
-            history.RecordCompleted("m1");
-            Assert.AreEqual("rep", TripDialogueSelector.PickManual("a", table, history, _ => true, Conditions, context, Rolls()).Id);
-            history.RecordCompleted("rep");
-            Assert.AreEqual("rep", TripDialogueSelector.PickManual("a", table, history, _ => true, Conditions, context, Rolls()).Id);   // 반복은 제한 없음
-            Assert.IsTrue(TripDialogueSelector.HasManualTalk("a", table, history, _ => true, Conditions, context));
-            Assert.IsFalse(TripDialogueSelector.HasManualTalk("c", table, history, _ => true, Conditions, context));
-        }
-
-        [Test]
         public void MapMilestone_TripEndedHasNoTrigger()
         {
             Assert.IsTrue(TripDialogueSelector.TryMapMilestone(TripMilestone.TripStarted, out var t1));

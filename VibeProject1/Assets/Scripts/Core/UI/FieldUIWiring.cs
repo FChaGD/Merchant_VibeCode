@@ -21,6 +21,11 @@ namespace Game.Core
         // 파괴된 Field 화면을 열려고 한다(2026-10-27 검진 2).
         private FieldQuestRewardCleanup questRewardCleanup;
         private IFieldUIController questCleanupHost;
+        // 획득 안내·게이지 강조 연결(설계 145 §5) - Bootstrap 상주 경로에 끼운 이번 씬 화면. Field 언로드 때 뺀다.
+        private IAcquisitionNoticeBinder noticeBinder;
+        private AcquisitionNoticeQueue boundNotices;
+        private IGaugePulseBinder gaugePulseBinder;
+        private IGaugePulseView boundGaugePulse;
 
         public void Wire(IDependencyResolver registrar, IUIManager uiManager, IPanelRegistrar panelRegistrar, IInventoryPopupRegistrar inventoryRegistrar)
         {
@@ -119,6 +124,7 @@ namespace Game.Core
             BindQuestRewardCleanup(registrar, uiManager, fieldUIController, tripSignals);
             BindMovementViewHider(registrar, sceneUIRoot, fieldUIController.MovementViewRoot);
             BindTripDialogue(registrar, sceneUIRoot);
+            BindPlayerTalkScreens(registrar, sceneUIRoot);
             BindEventEncounter(registrar, sceneUIRoot, uiManager, panelRegistrar, topButtons, formationPanel.GetComponent<IFormationViewOnlyMode>());
             BindCharacterIntro(registrar, sceneUIRoot);
             BindBattleFloor(registrar);
@@ -176,6 +182,40 @@ namespace Game.Core
             fieldUIController.SetQuestRewardCleanup(questRewardCleanup);
             registrar.TryResolve<IArrivalEventRunner>(out var arrivalEvents); // 최종 도착 이벤트(설계 139 §3.2)
             fieldUIController.SetArrivalEventRunner(arrivalEvents);
+            registrar.TryResolve<ITripDialogueInterrupt>(out var tripDialogue);
+            fieldUIController.SetTripDialogueInterrupt(tripDialogue);
+        }
+
+        // 획득 안내·게이지 강조(설계 145 §5) - 경로는 Bootstrap 상주라 Field 로드마다 이번 씬 화면으로 바꿔 끼우고, 언로드 때 뺀다(다른 씬이 이미 자기 것을 끼웠으면 그대로 둔다).
+        private void BindPlayerTalkScreens(IDependencyResolver registrar, SceneUIRoot sceneUIRoot)
+        {
+            UnbindPlayerTalkScreens();
+            if (registrar.TryResolve(out noticeBinder))
+            {
+                if (sceneUIRoot.TryGetElement<AcquisitionNoticeView>(FieldDialogueUIElementIds.Notices, out var noticeView))
+                {
+                    boundNotices = new AcquisitionNoticeQueue(noticeView);
+                    noticeBinder.Bind(boundNotices);
+                }
+                else Debug.LogWarning("획득 안내 패널이 없어 합류 안내가 표시되지 않는다(Tools > Game > Build Field Scene).");
+            }
+            if (registrar.TryResolve(out gaugePulseBinder))
+            {
+                if (sceneUIRoot.TryGetElement<ProgressGaugePulseView>(FieldUIElementIds.ProgressGauge, out var pulseView))
+                {
+                    boundGaugePulse = pulseView;
+                    gaugePulseBinder.Bind(boundGaugePulse);
+                }
+                else Debug.LogWarning("이동 게이지 강조 요소가 없어 <<gauge_pulse>>는 무시된다(Tools > Game > Build Field Scene).");
+            }
+        }
+
+        private void UnbindPlayerTalkScreens()
+        {
+            if (boundNotices != null) noticeBinder?.Unbind(boundNotices);
+            if (boundGaugePulse != null) gaugePulseBinder?.Unbind(boundGaugePulse);
+            boundNotices = null;
+            boundGaugePulse = null;
         }
 
         // 상행 대화 화면(설계 88 §2 씬 연결) - 진행자는 Bootstrap 상주라 Field를 로드할 때마다 이번 씬의 화면으로 바꿔 끼운다.
@@ -273,13 +313,16 @@ namespace Game.Core
 
         private void HandleSceneUnloaded(Scene scene)
         {
-            if (scene.name == SceneNames.Field) DisposeQuestRewardCleanup();
+            if (scene.name != SceneNames.Field) return;
+            DisposeQuestRewardCleanup();
+            UnbindPlayerTalkScreens();
         }
 
         private void OnDestroy()
         {
             cargoRecoveryPanel?.Dispose();
             DisposeQuestRewardCleanup();
+            UnbindPlayerTalkScreens();
         }
     }
 }

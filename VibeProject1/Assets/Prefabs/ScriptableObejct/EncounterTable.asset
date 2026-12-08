@@ -120,7 +120,7 @@ MonoBehaviour:
       Argument: Opening
     - Key: progress
       Negated: 0
-      Argument: 0.5-1
+      Argument: 0.35-1
   - Id: S1_Ifine
     YarnNode: S1_Ifine
     Occurrence: 1
@@ -135,7 +135,7 @@ MonoBehaviour:
       Argument: Opening
     - Key: progress
       Negated: 0
-      Argument: 0.8-1
+      Argument: 0.39-1
   - Id: S1_Checkpoint
     YarnNode: S1_Checkpoint
     Occurrence: 1
@@ -157,6 +157,8 @@ MonoBehaviour:
     - Warrior01
     Weight: 100
     Conditions: []
+    Keyword: 
+    RepeatOf: 
   - Id: D2
     YarnNode: D2_AfterBattle
     Occurrence: 1
@@ -166,6 +168,8 @@ MonoBehaviour:
     - Archer01
     Weight: 100
     Conditions: []
+    Keyword: 
+    RepeatOf: 
   - Id: D3
     YarnNode: D3_RandomQuestion
     Occurrence: 0
@@ -174,14 +178,18 @@ MonoBehaviour:
     - Archer01
     Weight: 100
     Conditions: []
+    Keyword: 
+    RepeatOf: 
   - Id: D4
     YarnNode: D4_SmallTalk
-    Occurrence: 3
+    Occurrence: 8
     Trigger: 0
     Speakers:
     - Warrior01
     Weight: 100
     Conditions: []
+    Keyword: 
+    RepeatOf: 
   - Id: S1_ForestRoad
     YarnNode: S1_ForestRoad
     Occurrence: 4
@@ -197,7 +205,82 @@ MonoBehaviour:
       Argument: S1_ForestRoad
     - Key: progress
       Negated: 0
-      Argument: 0.2-1
+      Argument: 0.14-1
+    Keyword: 
+    RepeatOf: 
+  - Id: S1_Move05
+    YarnNode: S1_Move05
+    Occurrence: 4
+    Trigger: 0
+    Speakers: []
+    Weight: 100
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: Opening
+    - Key: seen
+      Negated: 1
+      Argument: S1_Move05
+    - Key: progress
+      Negated: 0
+      Argument: 0.03-1
+    Keyword: 
+    RepeatOf: 
+  - Id: S1_Move35
+    YarnNode: S1_Move35
+    Occurrence: 4
+    Trigger: 0
+    Speakers: []
+    Weight: 100
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: Opening
+    - Key: seen
+      Negated: 1
+      Argument: S1_Move35
+    - Key: progress
+      Negated: 0
+      Argument: 0.22-1
+    Keyword: 
+    RepeatOf: 
+  - Id: S1_Move90
+    YarnNode: S1_Move90
+    Occurrence: 4
+    Trigger: 0
+    Speakers:
+    - ifine
+    Weight: 100
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: S1_Ifine
+    - Key: seen
+      Negated: 1
+      Argument: S1_Move90
+    - Key: progress
+      Negated: 0
+      Argument: 0.46-1
+    Keyword: 
+    RepeatOf: 
+  - Id: Talk_Placeholder_Keyword
+    YarnNode: Talk_Placeholder_Keyword
+    Occurrence: 7
+    Trigger: 0
+    Speakers: []
+    Weight: 100
+    Conditions: []
+    Keyword: 
+    RepeatOf: 
+  - Id: Talk_Placeholder_Repeat
+    YarnNode: Talk_Placeholder_Repeat
+    Occurrence: 8
+    Trigger: 0
+    Speakers: []
+    Weight: 100
+    Conditions: []
+    Keyword: 
+    RepeatOf: 
   people:
   - Id: cart_owner
     Name: "\uC218\uB808 \uC8FC\uC778"
@@ -223,3 +306,4 @@ MonoBehaviour:
     IntroName: 
     IntroCrop: 
     IntroFilter: 
+  keywords: []

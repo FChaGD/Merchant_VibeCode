@@ -37,7 +37,7 @@ MonoBehaviour:
   - Id: 4
     Key: ManualTalk
     Panel: 
-    Condition: 
+    Condition: flag:talk_unlocked
     Note: '#2'
     Name: "Field \uB300\uD654 \uBC84\uD2BC"
     Description: 

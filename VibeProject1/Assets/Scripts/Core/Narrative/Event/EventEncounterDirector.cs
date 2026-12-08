@@ -28,6 +28,8 @@ namespace Game.Core
         public IEventEffectRouter Router;
         /// <summary>무대 연출 명령(설계 140 §5.2) - 없으면 stand/unstand가 경고만 낸다.</summary>
         public IDialogueStageRouter StageRouter;
+        /// <summary>획득 안내 알림(설계 145 §5.2) - 대사 줄마다, 그리고 대본이 끝까지 진행됐을 때. Field 이벤트만 준다(오프닝은 무대 자신이 대기열을 알리고 끝에 비운다).</summary>
+        public IAcquisitionNoticeLineSignal Notices;
         public EventEffectServices Services;
         /// <summary>효과 결과 수신처(설계 141 §5.5) - 있으면 결과 줄을 띄우지 않고 여기로 보낸 뒤 바로 진행한다(오프닝 획득 안내).</summary>
         public Action<string> ResultSink;
@@ -302,7 +304,7 @@ namespace Game.Core
             sources.Halt?.Acquire(TripHaltReason.Event);
             sources.Halt?.Release(TripHaltReason.EventPending);
 
-            var stage = new StagedDialogueView(screens.DialogueStage, speakers);
+            var stage = new StagedDialogueView(screens.DialogueStage, speakers, lineObserver: sources.Notices);
             var playback = new DialoguePlaybackController(stage, DialoguePlaybackOptions.Event);
             var run = new Run { Entry = entry, Playback = playback, Stage = stage, Target = new EventPresentationTarget(playback, screens, speakers) };
             sources.StageRouter?.Enter(stage);
@@ -329,6 +331,7 @@ namespace Game.Core
         {
             if (current != run) return;
             End(run, record: completed, signal: true);
+            if (completed) sources.Notices?.OnScriptCompleted();   // 화면을 닫은 뒤 - 대화가 끝나고 안내가 뜬다
         }
 
         private void End(Run run, bool record, bool signal, bool notify = true)

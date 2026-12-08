@@ -1,0 +1,12 @@
+title: Talk_Placeholder_Keyword
+---
+// 공용 Placeholder(설계 145 §9) - 키워드 반응이 없는 대상·키워드의 받침. 화자는 말을 건 대상($talk_target, 진행자가 재생 직전에 넣는다).
+<<declare $talk_target = "">>
+{$talk_target}: 그 일에 대해선 아는 게 없네요. #right
+===
+
+title: Talk_Placeholder_Repeat
+---
+// 공용 Placeholder 반복 대사(설계 145 §9) - 할 말이 없을 때의 마지막 받침.
+{$talk_target}: 지금은 딱히 할 말이 없네요. #right
+===

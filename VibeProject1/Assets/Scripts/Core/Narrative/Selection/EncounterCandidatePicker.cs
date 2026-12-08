@@ -5,7 +5,7 @@ namespace Game.Core
 {
     /// <summary>
     /// 대화·이벤트 공용 후보 거르기와 가중치 추첨(설계 87 §5.2). 순수 함수 묶음 - 난수는 주입받아 테스트에서 고정한다.
-    /// 횟수 제한: 이벤트 전부(Once = 게임 전체, PerTrip = 이번 상행), 대화는 랜덤·수동만 이번 상행 1회. 계기(확정) 대화와 반복 대화는 제한 없다
+    /// 횟수 제한: 이벤트 전부(Once = 게임 전체, PerTrip = 이번 상행), 대화는 랜덤·확정·플레이어 일반 대화(Talk·TalkConfirmed)만 이번 상행 1회. 계기(확정) 대화와 반복 대화는 제한 없다
     /// (기획 86 §4.3, §8-9 - 확정 대화 제한은 실전 테스트 후 결정).
     /// </summary>
     public static class EncounterCandidatePicker
@@ -14,7 +14,8 @@ namespace Game.Core
             => entry.Repeat == EventRepeat.Once ? history.HasOccurred(entry.Id) : history.OccurredThisTrip(entry.Id);
 
         public static bool IsDialogueExhausted(DialogueEntry entry, IEncounterHistoryReader history)
-            => (entry.Occurrence == DialogueOccurrence.Random || entry.Occurrence == DialogueOccurrence.Manual || entry.Occurrence == DialogueOccurrence.Fixed)
+            => (entry.Occurrence == DialogueOccurrence.Random || entry.Occurrence == DialogueOccurrence.Fixed
+                || entry.Occurrence == DialogueOccurrence.Talk || entry.Occurrence == DialogueOccurrence.TalkConfirmed) // 플레이어 일반 대화도 상행당 1회(기획 144 §6)
                && history.OccurredThisTrip(entry.Id); // 확정 대화도 이번 상행 1회 - 대화 테이블엔 반복 열이 없다(설계 140 제작 확인)
 
         public static List<EventEntry> FilterEvents(IReadOnlyList<EventEntry> entries, EventOccurrence occurrence, IEncounterHistoryReader history,

@@ -57,6 +57,7 @@ namespace Game.Core
             }
             var context = new EncounterContextSource(registrar);
             registrar.TryResolve(out IDialogueStageRouter stageRouter); // 무대 연출 명령(설계 140 §5.2)
+            registrar.TryResolve(out IAcquisitionNoticeLineSignal notices); // 획득 안내 알림(설계 145 §5.2)
 
             this.checks = checks;
             this.milestones = milestones;
@@ -80,6 +81,7 @@ namespace Game.Core
                 UIHide = uiHide,
                 Router = router,
                 StageRouter = stageRouter,
+                Notices = notices,
                 Services = BuildTripServices(registrar),
                 Place = EventPlace.Trip,
                 Warn = message => Debug.LogWarning(message),
@@ -98,6 +100,7 @@ namespace Game.Core
                 UIHide = uiHide,
                 Router = router,
                 StageRouter = stageRouter,
+                Notices = notices,
                 Services = BuildTripServices(registrar),
                 Warn = message => Debug.LogWarning(message),
             });

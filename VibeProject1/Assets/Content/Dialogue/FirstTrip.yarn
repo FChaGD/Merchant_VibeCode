@@ -6,6 +6,41 @@ title: S1_ForestRoad
 길은 돌 뿌리로 가득하고, 잡풀이 드문드문 나있다.
 ===
 
+title: S1_Move05
+---
+// 첫 이동 추가 대화(기획 144 §12, 엑셀 2번 시트 2~4행). 작은따옴표 강조는 굵게+이동 게이지 펄스.
+<<frame narration>>
+서투른 기마술로 마차를 몰고간다.
+길을 타고 몰아오는 바람이 당신의 이동을 부추긴다.
+<<gauge_pulse>>
+덜컹거리는 마차에 얹혀서, 당신의 <b>이동은 계속된다</b>.
+===
+
+title: S1_Move35
+---
+// 엑셀 2번 시트 5~8행.
+<<frame narration>>
+스산한 새소리와 풀소리는 지칠 기미 없이 청각을 자극한다.
+비록, 아무것도 안 남은 껍데기일 뿐이라도,
+당신은 무방비하게 길을 다니는 것은 위험하다고 생각한다.
+<<gauge_pulse>>
+이번은 이렇게 다니더라도, <b>다음부터는 습격에 대비할 필요가 있다</b>.
+===
+
+title: S1_Move90
+---
+// 엑셀 2번 시트 9~13행. 4번째 줄에서 대화 버튼 해금(Unlock ManualTalk 조건 flag:talk_unlocked, 기획 144 §12.4).
+<<declare $talk_unlocked = false>>
+<<stand center ifine>>
+ifine: ..고마.. 워요… #right
+ifine: 조금 지치고 피곤했거든요.
+ifine: 이제 곧 도착할거에요.
+<<set $talk_unlocked to true>>
+ifine: 제게 뭔가 할 말이 더 있다면, <b>말씀을 주세요</b>.
+ifine: 제가 답할 수 있는 내용이라면, 뭐든 답해드릴 테니까요.
+<<unstand center>>
+===
+
 title: S1_Corpses
 ---
 <<frame narration>>
@@ -49,6 +84,8 @@ ifine: 그쪽으로 가요! 제가 안내할게요. #as:의문의_여자
 ifine: ..아, 실례. 제 소개도 안 했네요. #as:의문의_여자
 ifine: 이피네, 제 이름은 이피네에요. #as:의문의_여자
 ifine: 잘 부탁드려요.
+// 동행 판정 + 합류 안내(기획 144 §12.2) - 안내는 다음 줄이 시작될 때 뜨므로 61행 앞(60행 뒤)에서 신호한다.
+<<companion_join ifine>>
 <<unstand center>>
 이피네가 일행에 합류했다.
 경로가 명확해졌다. 생각보다 일찍 도착할 것 같다.

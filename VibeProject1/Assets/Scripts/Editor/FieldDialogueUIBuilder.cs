@@ -16,12 +16,18 @@ namespace Game.Core.Editor
         private static readonly Color OptionColor = new(0.95f, 0.92f, 0.85f, 1f);
         private static readonly Color ListColor = new(0f, 0f, 0f, 0.6f);
         private static readonly Color TalkButtonColor = new(0.95f, 0.85f, 0.6f, 1f);
+        // 획득 안내: 이동 게이지(y .92~) 아래 좌측, 구간 도착 알림(x .30~) 왼쪽, 대화 목록(y ~.52) 위(Play 실측 2026-12-07). 상행 디버그 줄이 이 아래로 비켜 있다(TripDebugView).
+        private static readonly Vector2 NoticeMin = new(0.02f, FieldNoticeLayout.BottomRatio);
+        private static readonly Vector2 NoticeMax = new(0.28f, 0.90f);
 
         public static void Build(Transform movementViewRoot, Transform background)
         {
             var catcher = BuildClickCatcher(movementViewRoot, background);
             BuildManualTalk(movementViewRoot);
             BuildDialogueRoot(movementViewRoot, catcher);
+            // 획득 안내(합류 등, 설계 145 §5.2) - 좌측 상단, 대사창보다 위에 그린다.
+            var notices = AcquisitionNoticeUIBuilder.Build(movementViewRoot, "AcquisitionNotices", NoticeMin, NoticeMax, FieldDialogueUIElementIds.Notices);
+            notices.transform.SetAsLastSibling();
         }
 
         private static FieldDialogueClickCatcher BuildClickCatcher(Transform parent, Transform background)
@@ -137,6 +143,12 @@ namespace Game.Core.Editor
             layout.childForceExpandHeight = false;
             EditorUIBuilder.GetOrAddComponent<ContentSizeFitter>(content).verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             EditorUIBuilder.ConfigureScrollRect(list, viewport, contentRect, horizontal: false, vertical: true);
+            // 주제 목록 머리(대상 이름, 설계 145 §6.2) - 줄 복제본보다 앞에 오도록 맨 앞에 둔다.
+            var header = EditorUIBuilder.GetOrCreateUIObject(content.transform, "TopicHeader");
+            header.transform.SetSiblingIndex(0);
+            EditorUIBuilder.GetOrAddComponent<LayoutElement>(header).preferredHeight = 30f;
+            var headerText = EditorUIBuilder.EnsureLabel(header.transform, string.Empty, autoSize: true, minFontSize: 14f, maxFontSize: 22f);
+            header.SetActive(false);
             var memberTemplate = BuildRowTemplate(content.transform, "MemberTemplate", OptionColor, 34f);
             list.SetActive(false);
 
@@ -145,6 +157,7 @@ namespace Game.Core.Editor
             so.FindProperty("talkButton").objectReferenceValue = talkButton;
             so.FindProperty("memberList").objectReferenceValue = list;
             so.FindProperty("memberTemplate").objectReferenceValue = memberTemplate;
+            so.FindProperty("topicHeader").objectReferenceValue = headerText;
             so.ApplyModifiedProperties();
         }
 

@@ -43,7 +43,8 @@ namespace Game.Core
                 for (var i = 0; i < lines.Count; i++)
                 {
                     var line = lines[i];
-                    if (!line.IsOption && !line.IsCommand && line.SpeakerId.Length > 0 && !speakerExists(line.SpeakerId))
+                    // `{$변수}` 화자는 실행 때 정해진다(공용 Placeholder 대사, 설계 145 §9) - 존재 검사에서 뺀다.
+                    if (!line.IsOption && !line.IsCommand && line.SpeakerId.Length > 0 && line.SpeakerId[0] != '{' && !speakerExists(line.SpeakerId))
                     {
                         errors.Add($"{node.Title}:{line.LineNumber} 화자 '{line.SpeakerId}'가 캐릭터·외부 인물에 없다.");
                     }
@@ -131,6 +132,8 @@ namespace Game.Core
                 if (!DialogueStageCommands.IsValid(name, args)) errors.Add($"{at} {DialogueStageCommands.UsageOf(name)} 형식이 아니다.");
                 return;
             }
+            // 플레이어 대화 명령·게이지 강조(설계 145 §5.1) - 장소 제한이 없고 대화 대본에서도 쓰여 ValidatePlayerTalkCommands가 모든 노드에서 따로 본다.
+            if (PlayerTalkCommands.IsKnown(name) || name == GaugePulseRouter.CommandName) return;
             // 오프닝 연출 명령(설계 141) - 오프닝 대본에서만 쓴다.
             if (OpeningStageCommands.IsKnown(name))
             {
@@ -152,6 +155,31 @@ namespace Game.Core
             var exact = name == EventCommandSpecs.Difficulty && args.Count >= 2 ? EventCommandSpecs.DifficultyArgCount(args[1]) : -1;
             var countOk = args.Count >= spec.MinArgs && args.Count <= spec.Args.Count && (exact < 0 || args.Count == exact);
             if (!countOk || !ArgsValid(spec, args, rules)) errors.Add($"{at} {spec.Usage} 형식이 아니다(인자 개수·형식·Id 확인).");
+        }
+
+        /// <summary>
+        /// 플레이어 대화 명령·`gauge_pulse` 검사(설계 145 §2.3) - 이벤트·대화·오프닝 모든 노드. 이벤트 대본 검사(ValidateEventScripts)는 이벤트 노드만 보므로 따로 둔다.
+        /// </summary>
+        public static List<string> ValidatePlayerTalkCommands(IReadOnlyList<YarnScriptNode> nodes, PlayerTalkCommandRules rules)
+        {
+            var errors = new List<string>();
+            foreach (var node in nodes)
+            {
+                foreach (var line in node.Lines)
+                {
+                    if (!line.IsCommand) continue;
+                    var at = $"{node.Title}:{line.LineNumber}";
+                    if (line.CommandName == GaugePulseRouter.CommandName)
+                    {
+                        if (line.CommandArgs.Count != 0) errors.Add($"{at} <<{GaugePulseRouter.CommandName}>>는 인자가 없다.");
+                    }
+                    else if (PlayerTalkCommands.IsKnown(line.CommandName) && !PlayerTalkCommands.IsValid(line.CommandName, line.CommandArgs, rules))
+                    {
+                        errors.Add($"{at} {PlayerTalkCommands.UsageOf(line.CommandName)} 형식이 아니다(인자 개수·형식·Id 확인).");
+                    }
+                }
+            }
+            return errors;
         }
 
         private static bool ArgsValid(EventCommandSpec spec, List<string> args, EventScriptRules rules)

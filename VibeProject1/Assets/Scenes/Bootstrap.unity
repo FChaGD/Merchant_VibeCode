@@ -1536,6 +1536,50 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Game.Core::Game.Core.UnitVisualCatalogProvider
   library: {fileID: 11400000, guid: 46e6496460f30884b84a614c369e7387, type: 2}
+--- !u!1 &267764442
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 267764443}
+  - component: {fileID: 267764444}
+  m_Layer: 0
+  m_Name: PlayerTalkManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &267764443
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 267764442}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 900004001}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &267764444
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 267764442}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ebd2ba4aad2dd654fae66f0a9c3405e2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Core::Game.Core.PlayerTalkManager
 --- !u!1 &334694880
 GameObject:
   m_ObjectHideFlags: 0
@@ -4170,6 +4214,7 @@ MonoBehaviour:
   - {fileID: 31675036}
   - {fileID: 375797449}
   - {fileID: 753739578}
+  - {fileID: 267764444}
   - {fileID: 1310112390}
   - {fileID: 776178922}
   - {fileID: 1147164462}
@@ -4418,6 +4463,7 @@ Transform:
   - {fileID: 753739577}
   - {fileID: 1310112389}
   - {fileID: 776178921}
+  - {fileID: 267764443}
   m_Father: {fileID: 900000001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &900004002

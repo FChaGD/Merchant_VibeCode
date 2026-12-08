@@ -52,29 +52,7 @@ namespace Game.Core.Editor
             EditorUIBuilder.DestroyChildIfExists(modalPopups, "OpeningPlate"); // 해설용 대사창은 이벤트 대화 화면으로 옮겼다(2026-12-04)
 
             // 획득 안내: 좌측 상단 맨 위 줄(사용자 결정 2026-12-04) - 선택 화면 설명문 상자(y .66~.90) 위 빈 공간이라 겹치지 않는다. 위에서 아래로 쌓는다.
-            var noticesGo = EditorUIBuilder.GetOrCreateUIObject(popupExemptLayer, "AcquisitionNotices");
-            EditorUIBuilder.SetAnchors(noticesGo.GetComponent<RectTransform>(), new Vector2(0.02f, 0.65f), new Vector2(0.30f, 0.985f));
-            EditorUIBuilder.EnsureMarker(noticesGo, OpeningUIElementIds.Notices);
-            var layout = EditorUIBuilder.GetOrAddComponent<VerticalLayoutGroup>(noticesGo);
-            layout.childAlignment = TextAnchor.UpperLeft;
-            layout.spacing = 6f;
-            layout.childControlWidth = true;
-            layout.childControlHeight = false;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-            var row = EditorUIBuilder.GetOrCreateUIObject(noticesGo.transform, "NoticeTemplate");
-            row.GetComponent<RectTransform>().sizeDelta = new Vector2(0f, 44f);
-            EditorUIBuilder.EnsureImage(row, new Color(0f, 0f, 0f, 0.7f)).raycastTarget = false;
-            var group = EditorUIBuilder.GetOrAddComponent<CanvasGroup>(row);
-            group.blocksRaycasts = false;
-            var rowText = EditorUIBuilder.EnsureTextBlock(row.transform, "Text", new Vector2(0.04f, 0f), new Vector2(0.96f, 1f), 22f, TextAlignmentOptions.Left, new Color(1f, 0.92f, 0.7f));
-            rowText.raycastTarget = false;
-            row.SetActive(false);
-            var notices = EditorUIBuilder.GetOrAddComponent<AcquisitionNoticeView>(noticesGo);
-            var noticeSo = new SerializedObject(notices);
-            noticeSo.FindProperty("list").objectReferenceValue = noticesGo.GetComponent<RectTransform>();
-            noticeSo.FindProperty("template").objectReferenceValue = group;
-            noticeSo.ApplyModifiedProperties();
+            AcquisitionNoticeUIBuilder.Build(popupExemptLayer, "AcquisitionNotices", new Vector2(0.02f, 0.65f), new Vector2(0.30f, 0.985f), OpeningUIElementIds.Notices);
         }
 
         private static Image Backdrop(Transform background, string name)

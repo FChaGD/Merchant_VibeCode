@@ -180,6 +180,37 @@ namespace Game.Core.Editor
             so.FindProperty("fillImage").objectReferenceValue = fillImage;
             so.FindProperty("legLabel").objectReferenceValue = legLabel;
             so.ApplyModifiedProperties();
+
+            BuildGaugePulse(root);
+        }
+
+        // 게이지 강조 고스트(대본 `gauge_pulse`, 설계 145 §5.1) - 메뉴 버튼 강조를 재사용한다. 막대가 가로로 길어 확대 폭을 작게(1.15배) 하고, 들어오는 확대는 없앤다.
+        private static void BuildGaugePulse(GameObject gauge)
+        {
+            var ghost = EditorUIBuilder.GetOrCreateUIObject(gauge.transform, "PulseGhost");
+            EditorUIBuilder.SetStretch(ghost.GetComponent<RectTransform>());
+            var image = EditorUIBuilder.EnsureImage(ghost, new Color(0.55f, 0.8f, 1f, 1f));
+            image.sprite = EditorUIBuilder.GetOrCreateSolidSprite();
+            image.raycastTarget = false;
+            var group = EditorUIBuilder.GetOrAddComponent<CanvasGroup>(ghost);
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            ghost.SetActive(false);
+
+            var highlight = EditorUIBuilder.GetOrAddComponent<MenuButtonHighlightView>(gauge);
+            var so = new SerializedObject(highlight);
+            so.FindProperty("ghost").objectReferenceValue = ghost.GetComponent<RectTransform>();
+            so.FindProperty("ghostGroup").objectReferenceValue = group;
+            so.FindProperty("introSeconds").floatValue = 0.2f;
+            so.FindProperty("introScale").floatValue = 1f;
+            so.FindProperty("pulseSeconds").floatValue = 0.9f;
+            so.FindProperty("pulseScale").floatValue = 1.15f;
+            so.ApplyModifiedProperties();
+
+            var pulse = EditorUIBuilder.GetOrAddComponent<ProgressGaugePulseView>(gauge);
+            var pulseSo = new SerializedObject(pulse);
+            pulseSo.FindProperty("highlight").objectReferenceValue = highlight;
+            pulseSo.ApplyModifiedProperties();
         }
 
         // 중간 도시 도착 알림(Docs/설계/76번 §7.2) - 게이지 바로 아래, 평소엔 투명(CanvasGroup)이라 항상 켜 둔다.

@@ -25,9 +25,11 @@ namespace Game.Core.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             using var workbook = new XLWorkbook();
             AddSheet(workbook, "Event", "Id", "YarnNode", "Occurrence", "Importance", "Repeat", "Weight", "Conditions");
-            AddSheet(workbook, "Dialogue", "Id", "YarnNode", "Occurrence", "Trigger", "Speakers", "Weight", "Conditions");
+            AddSheet(workbook, "Dialogue", "Id", "YarnNode", "Occurrence", "Trigger", "Speakers", "Weight", "Conditions", "Keyword", "RepeatOf");
             AddSheet(workbook, "Person", "Id", "IllustrationKey", "IntroName", "IntroCrop", "IntroFilter");
             AddSheet(workbook, "PersonStrings", "Id", "Name");
+            AddSheet(workbook, "Keyword", "Id", "Scope");
+            AddSheet(workbook, "KeywordStrings", "Id", "Name");
             workbook.SaveAs(path);
             AssetDatabase.Refresh();
             Debug.Log($"{nameof(EncounterTableTemplateWriter)}: 템플릿 생성 - '{path}'.");

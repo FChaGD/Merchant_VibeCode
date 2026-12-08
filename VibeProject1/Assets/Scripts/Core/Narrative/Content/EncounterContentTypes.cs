@@ -20,8 +20,11 @@ namespace Game.Core
     /// <summary>Once = 게임 전체 1회, PerTrip = 상행마다 1회까지(기획 86 §3.1).</summary>
     public enum EventRepeat { Once, PerTrip }
 
-    /// <summary>Fixed = 조건(progress 등)이 성립하면 이벤트 검사 주기에 확정 발생(설계 140 §3) - 무작위 차단과 무관.</summary>
-    public enum DialogueOccurrence { Random, Trigger, Manual, ManualRepeat, Fixed }
+    /// <summary>
+    /// Fixed = 조건(progress 등)이 성립하면 이벤트 검사 주기에 확정 발생(설계 140 §3) - 무작위 차단과 무관. Talk* = 플레이어가 거는 대화(설계 145 §2.1):
+    /// Talk 랜덤 일반 대화, TalkConfirmed 확정 대화 정의(스택에 있을 때만 후보), TalkKeyword 키워드 반응, TalkRepeat 반복 대사. 자산은 정수로 저장하므로 값을 고정한다(2·3은 폐기된 Manual·ManualRepeat).
+    /// </summary>
+    public enum DialogueOccurrence { Random, Trigger, Fixed = 4, Talk, TalkConfirmed, TalkKeyword, TalkRepeat }
 
     public enum DialogueTrigger { None, Departure, AfterBattle, AfterEvent, MidCityArrival }
 
@@ -52,6 +55,46 @@ namespace Game.Core
         public List<string> Speakers = new();
         public int Weight = 100;
         public List<EncounterCondition> Conditions = new();
+        /// <summary>TalkKeyword 전용 - 반응할 키워드 Id. 빈칸 = 공용 Placeholder 반응(설계 145 §2.1).</summary>
+        public string Keyword = string.Empty;
+        /// <summary>TalkRepeat 전용 - 반복 대상(확정 대화 Id 또는 키워드 Id). 빈칸 = 캐릭터 공용 반복 대사.</summary>
+        public string RepeatOf = string.Empty;
+    }
+
+    /// <summary>공용 = 모든 대화 대상에게 물을 수 있음, 특수 = 부여할 때 지정한 대상에게만(기획 144 §8.1).</summary>
+    public enum KeywordScope { Common, Special }
+
+    /// <summary>Encounter.xlsx Keyword 행 1개(설계 145 §2.2). 이름은 KeywordStrings 시트에서 온다.</summary>
+    [Serializable]
+    public sealed class KeywordEntry
+    {
+        public string Id;
+        public KeywordScope Scope;
+        public string Name;
+    }
+
+    /// <summary>
+    /// 플레이어 대화 행의 열 조합 검사(설계 145 §2.1) - 표 한 행만 보면 아는 오류라 임포터가 막는다. Unity 없이 테스트하려고 임포터 밖 순수 함수로 뒀다.
+    /// </summary>
+    public static class DialogueRowRules
+    {
+        /// <summary>오류 문구, 맞으면 null. keyword·repeatOf는 빈칸이면 null.</summary>
+        public static string Check(DialogueOccurrence occurrence, string keyword, string repeatOf, int speakerCount)
+        {
+            if (!string.IsNullOrEmpty(keyword) && occurrence != DialogueOccurrence.TalkKeyword) return "Keyword 열은 Occurrence가 TalkKeyword일 때만 쓴다.";
+            if (!string.IsNullOrEmpty(repeatOf) && occurrence != DialogueOccurrence.TalkRepeat) return "RepeatOf 열은 Occurrence가 TalkRepeat일 때만 쓴다.";
+            switch (occurrence)
+            {
+                case DialogueOccurrence.Talk:
+                case DialogueOccurrence.TalkConfirmed:
+                    return speakerCount == 1 ? null : $"{occurrence}는 Speakers가 정확히 1명이어야 한다(말을 거는 대상).";
+                case DialogueOccurrence.TalkKeyword:
+                case DialogueOccurrence.TalkRepeat:
+                    return speakerCount <= 1 ? null : $"{occurrence}는 Speakers가 1명 또는 빈칸(모든 대상)이어야 한다.";
+                default:
+                    return null;
+            }
+        }
     }
 
     /// <summary>외부 인물(기획 86 §4.1). 이름은 PersonStrings 시트에서 온다.</summary>

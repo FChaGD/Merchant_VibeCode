@@ -387,6 +387,8 @@ namespace Game.Core.Editor
             // 시나리오 이동(설계 138 §4.1) - 테이블 조회·대기·대본 명령 `scenario_move`.
             var scenarioMoveManager = EditorUIBuilder.GetOrCreateManager<ScenarioMoveManager>(uiManager.transform, nameof(ScenarioMoveManager));
             WireScenarioMoveTable(scenarioMoveManager);
+            // 플레이어 대화 상태(설계 145 §3) - 키워드·확정 대화·동행, 대본 명령 등록.
+            var playerTalkManager = EditorUIBuilder.GetOrCreateManager<PlayerTalkManager>(uiManager.transform, nameof(PlayerTalkManager));
             // 새 게임 시작·오프닝 대기(설계 141 §4.2).
             var newGameManager = EditorUIBuilder.GetOrCreateManager<NewGameManager>(uiManager.transform, nameof(NewGameManager));
             // Hub 오프닝 진행(설계 141 §5.2).
@@ -433,6 +435,7 @@ namespace Game.Core.Editor
                 guildQuestBoard,
                 unlockManager,
                 scenarioMoveManager,
+                playerTalkManager,
                 newGameManager,
                 openingCoordinator,
             };

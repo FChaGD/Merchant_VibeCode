@@ -12,6 +12,7 @@ namespace Game.Core.DebugTools
     /// 펼친 창은 게이지 아래(화면 높이 10%부터)에 연다. FieldManager와 같은 GameObject(Bootstrap 상주)에 붙고 EncounterDebugInstaller가 설치/제거한다.
     /// Hub에서는 휴식 이벤트 강제 지정 한 줄만 오른쪽 아래에 그린다(설계 109 §7) - 왼쪽 아래는 내구도 디버그 줄, 위쪽은 재화·날짜 디버그가 쓴다.
     /// 지정한 이벤트는 다음 휴식일 확정 점검에서 조건·횟수를 무시하고 시작한다(1회).
+    /// "플레이어 대화" 접이 영역(설계 145 §10): 대상 한 명의 키워드(청취 여부)·확정 스택과 동행 목록을 보고, 명령과 같은 경로로 부여·제거한다.
     /// 걷어낼 때는 Remove 메뉴 → 이 파일·DialogueRecorderTarget·설치기 삭제 → DebugToolsBulkInstaller 두 줄 삭제.
     /// </summary>
     public class EncounterDebugView : MonoBehaviour
@@ -41,6 +42,16 @@ namespace Game.Core.DebugTools
         private bool restExpanded;
         private int restIndex;
         private Vector2 scroll;
+        private IPlayerTalkStateReader talkState;
+        private IPlayerTalkStateWriter talkWriter;
+        private PlayerTalkCommands talkCommands;
+        private bool talkExpanded;
+        private string talkTarget = "ifine";
+        private string talkKeyword = string.Empty;
+        private string talkDialogue = string.Empty;
+        private string talkPriority = "1";
+        private bool talkReplace = true;
+        private string talkLog = string.Empty;
 
         private void Start()
         {
@@ -53,6 +64,14 @@ namespace Game.Core.DebugTools
                 dependencies.TryResolve(out scriptRunner);
                 dependencies.TryResolve(out uiHide);
                 dependencies.TryResolve(out restDebug);
+                dependencies.TryResolve(out talkState);
+                dependencies.TryResolve(out talkWriter);
+                dependencies.TryResolve(out IKeywordCatalogReader keywords);
+                dependencies.TryResolve(out IEncounterContentReader content);
+                dependencies.TryResolve(out IAcquisitionNoticeSink notices);
+                dependencies.TryResolve(out ICharacterCatalogReader characters);
+                // 명령과 같은 처리(없는 Id 경고·합류 안내)를 거치게 명령 객체를 그대로 쓴다.
+                talkCommands = PlayerTalkCommands.Create(() => talkWriter, () => keywords, () => content, () => characters, () => notices, message => talkLog = message);
             }
         }
 
@@ -107,6 +126,7 @@ namespace Game.Core.DebugTools
             if (GUILayout.Button("대본 스모크")) RunSmoke();
             GUILayout.EndHorizontal();
             scroll = GUILayout.BeginScrollView(scroll);
+            DrawPlayerTalk();
             GUILayout.Label(Describe());
             GUILayout.EndScrollView();
             GUILayout.EndArea();
@@ -141,6 +161,77 @@ namespace Game.Core.DebugTools
             GUI.Box(new Rect(x, y, RestLabelWidth, RestRowHeight), forced == null ? id : $"{id} (지정: {forced})");
             x -= RestGap + RestArrowWidth;
             if (GUI.Button(new Rect(x, y, RestArrowWidth, RestRowHeight), "◀")) restIndex = (restIndex - 1 + events.Count) % events.Count;
+        }
+
+        private void DrawPlayerTalk()
+        {
+            if (GUILayout.Button(talkExpanded ? "플레이어 대화 ▲" : "플레이어 대화 ▼")) talkExpanded = !talkExpanded;
+            if (!talkExpanded) return;
+            if (talkState == null || talkWriter == null)
+            {
+                GUILayout.Label("플레이어 대화 상태 없음(Build Bootstrap Scene)");
+                return;
+            }
+            talkTarget = Field("대상Id", talkTarget);
+            talkKeyword = Field("키워드Id", talkKeyword);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("키워드 부여")) Run(() => talkCommands.KeywordAdd(talkKeyword, Blank(talkTarget)));
+            if (GUILayout.Button("대상 제거")) Run(() => talkCommands.KeywordRemove(talkKeyword, talkTarget));
+            if (GUILayout.Button("전원 제거")) Run(() => talkCommands.KeywordRemove(talkKeyword));
+            GUILayout.EndHorizontal();
+            talkDialogue = Field("확정대화Id", talkDialogue);
+            GUILayout.BeginHorizontal();
+            talkPriority = Field("우선순위", talkPriority);
+            talkReplace = GUILayout.Toggle(talkReplace, talkReplace ? PlayerTalkCommands.ReplaceMode : PlayerTalkCommands.SortMode);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("확정 추가"))
+            {
+                Run(() => talkCommands.ConfirmAdd(talkTarget, talkDialogue, int.TryParse(talkPriority, out var p) ? p : 0,
+                    talkReplace ? PlayerTalkCommands.ReplaceMode : PlayerTalkCommands.SortMode));
+            }
+            if (GUILayout.Button("확정 제거")) Run(() => talkCommands.ConfirmRemove(talkTarget, talkDialogue));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("동행 켜기")) Run(() => talkCommands.CompanionJoin(talkTarget));
+            if (GUILayout.Button("동행 끄기")) Run(() => talkCommands.CompanionLeave(talkTarget));
+            if (GUILayout.Button("전체 초기화")) Run(talkWriter.Clear);
+            GUILayout.EndHorizontal();
+            GUILayout.Label(DescribeTalk());
+        }
+
+        private static string Field(string label, string value)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, GUILayout.Width(70f));
+            value = GUILayout.TextField(value ?? string.Empty);
+            GUILayout.EndHorizontal();
+            return value;
+        }
+
+        private static string Blank(string text) => string.IsNullOrWhiteSpace(text) ? null : text;
+
+        private void Run(System.Action action)
+        {
+            talkLog = string.Empty;
+            action();
+        }
+
+        private string DescribeTalk()
+        {
+            var sb = new StringBuilder();
+            if (talkLog.Length > 0) sb.AppendLine("경고: " + talkLog);
+            sb.AppendLine("동행: " + string.Join(", ", talkState.Companions));
+            var target = talkTarget ?? string.Empty;
+            var keywords = new List<string>();
+            foreach (var held in talkState.KeywordsOf(target))
+            {
+                var heard = history != null && history.HasOccurred(PlayerTalkSelector.KeywordRecordId(held.KeywordId, target));
+                keywords.Add($"{held.Order}.{held.KeywordId}{(heard ? "(청취)" : string.Empty)}");
+            }
+            sb.AppendLine($"[{target}] 키워드: " + string.Join(", ", keywords));
+            sb.AppendLine($"[{target}] 확정(위→아래): " + string.Join(", ", talkState.ConfirmedOf(target)));
+            return sb.ToString();
         }
 
         // 화면 없이 검증용 노드를 끝까지 흘려 Yarn 연결(변수 저장소·표시기·실행기)을 확인한다. 실행 중인 대본이 있으면 건드리지 않는다.

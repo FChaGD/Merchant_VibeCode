@@ -34,6 +34,45 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void Scripts_VariableSpeaker_IsNotChecked()
+        {
+            // 공용 Placeholder 대사의 화자는 말을 건 대상(설계 145 §9) - 변수라 존재 검사에서 뺀다.
+            var nodes = YarnSourceScanner.Scan(@"title: N
+---
+{$talk_target}: 할 말이 없네요. #right
+===");
+            CollectionAssert.IsEmpty(EncounterContentValidator.ValidateScripts(nodes, _ => false));
+        }
+
+        [Test]
+        public void PlayerTalkCommands_CheckedInAllNodes_AndKnownInEventNodes()
+        {
+            var nodes = YarnSourceScanner.Scan(@"title: Talk
+---
+<<keyword_add k>>
+<<keyword_add ghost>>
+<<companion_join ifine>>
+<<talk_confirm_add x d 0 replace>>
+<<gauge_pulse>>
+<<gauge_pulse 3>>
+===
+title: Ev
+---
+<<companion_join ifine>>
+<<gauge_pulse>>
+===");
+            var rules = new PlayerTalkCommandRules { KeywordExists = id => id == "k", TargetExists = id => id == "x", ConfirmedSpeakerOf = id => id == "d" ? "x" : null, PersonExists = id => id == "ifine" };
+            var errors = EncounterContentValidator.ValidatePlayerTalkCommands(nodes, rules);
+            Assert.AreEqual(3, errors.Count, string.Join("\n", errors));
+            Assert.IsTrue(errors.Exists(e => e.Contains("Talk:4")));
+            Assert.IsTrue(errors.Exists(e => e.Contains("Talk:6")));
+            Assert.IsTrue(errors.Exists(e => e.Contains("Talk:8")));
+
+            var eventErrors = EncounterContentValidator.ValidateEventScripts(nodes, new Dictionary<string, EventPlace> { ["Ev"] = EventPlace.Trip }, new EventScriptRules());
+            CollectionAssert.IsEmpty(eventErrors, string.Join("\n", eventErrors));
+        }
+
+        [Test]
         public void Scripts_UnknownSpeaker_AndTwoTimeouts()
         {
             var nodes = YarnSourceScanner.Scan(@"title: N

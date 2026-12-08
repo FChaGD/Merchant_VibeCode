@@ -46,14 +46,24 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void Dialogues_RandomAndManualLimitedPerTrip_TriggerAndRepeatUnlimited()
+        public void Dialogues_RandomAndFixedLimitedPerTrip_TriggerUnlimited()
         {
             var h = new EncounterHistory();
-            foreach (var id in new[] { "r", "m", "t", "rep" }) h.RecordCompleted(id);
+            foreach (var id in new[] { "r", "f", "t" }) h.RecordCompleted(id);
             Assert.IsTrue(EncounterCandidatePicker.IsDialogueExhausted(Dl("r", DialogueOccurrence.Random), h));
-            Assert.IsTrue(EncounterCandidatePicker.IsDialogueExhausted(Dl("m", DialogueOccurrence.Manual), h));
+            Assert.IsTrue(EncounterCandidatePicker.IsDialogueExhausted(Dl("f", DialogueOccurrence.Fixed), h));
             Assert.IsFalse(EncounterCandidatePicker.IsDialogueExhausted(Dl("t", DialogueOccurrence.Trigger), h));
-            Assert.IsFalse(EncounterCandidatePicker.IsDialogueExhausted(Dl("rep", DialogueOccurrence.ManualRepeat), h));
+        }
+
+        [Test]
+        public void Dialogues_PlayerTalkGeneralLimitedPerTrip_KeywordAndRepeatNot()
+        {
+            var h = new EncounterHistory();
+            foreach (var id in new[] { "tk", "tc", "kw", "tr" }) h.RecordCompleted(id);
+            Assert.IsTrue(EncounterCandidatePicker.IsDialogueExhausted(Dl("tk", DialogueOccurrence.Talk), h));
+            Assert.IsTrue(EncounterCandidatePicker.IsDialogueExhausted(Dl("tc", DialogueOccurrence.TalkConfirmed), h));
+            Assert.IsFalse(EncounterCandidatePicker.IsDialogueExhausted(Dl("kw", DialogueOccurrence.TalkKeyword), h));
+            Assert.IsFalse(EncounterCandidatePicker.IsDialogueExhausted(Dl("tr", DialogueOccurrence.TalkRepeat), h));
         }
 
         [Test]

@@ -60,19 +60,42 @@ namespace Game.Core.Tests
         private sealed class FakeManual : IManualTalkView
         {
             public bool Allowed;
-            public List<ManualTalkMember> Shown;
+            public List<TalkTarget> Shown;
+            public string TopicsOf;
+            public List<TalkTopic> Topics;
             public event Action OpenRequested;
             public event Action<string> MemberChosen;
+            public event Action<string> TopicChosen;
+            public event Action BackRequested;
+            public event Action ListClosed;
             public int OpenSubscribers => OpenRequested?.GetInvocationList().Length ?? 0;
             public void RequestOpen() => OpenRequested?.Invoke();
             public void Choose(string id) => MemberChosen?.Invoke(id);
+            public void ChooseTopic(string keywordId) => TopicChosen?.Invoke(keywordId);
+            public void Back() => BackRequested?.Invoke();
+            public void CloseByView() { Shown = null; Topics = null; TopicsOf = null; ListClosed?.Invoke(); }
             public void SetTalkAllowed(bool allowed) => Allowed = allowed;
-            public void ShowMembers(IReadOnlyList<ManualTalkMember> members) => Shown = new List<ManualTalkMember>(members);
-            public void HideMembers() => Shown = null;
+            public void ShowMembers(IReadOnlyList<TalkTarget> members) { Shown = new List<TalkTarget>(members); Topics = null; TopicsOf = null; }
+            public void ShowTopics(string targetName, IReadOnlyList<TalkTopic> topics) { Topics = new List<TalkTopic>(topics); TopicsOf = targetName; Shown = null; }
+            public void HideMembers() { Shown = null; Topics = null; TopicsOf = null; }
+        }
+
+        private sealed class FakeCatalog : IKeywordCatalogReader
+        {
+            public IReadOnlyList<KeywordEntry> Keywords => Array.Empty<KeywordEntry>();
+            public bool TryGetKeyword(string id, out KeywordEntry entry) { entry = new KeywordEntry { Id = id, Name = id.ToUpper() }; return true; }
+        }
+
+        private sealed class FakeNotices : IAcquisitionNoticeLineSignal
+        {
+            public int Completed;
+            public void OnLine(DialogueLineData line) { }
+            public void OnScriptCompleted() => Completed++;
         }
 
         private sealed class Rig
         {
+            public FakeNotices Notices = new();
             public FakeContent Content = new();
             public EncounterHistory History = new();
             public FakeRunner Runner = new();
@@ -80,6 +103,7 @@ namespace Game.Core.Tests
             public FakeManual Manual = new();
             public Queue<float> Rolls = new();
             public bool Halted;
+            public PlayerTalkState State = new();
             public TripDialogueDirector Director;
 
             public Rig(params DialogueEntry[] dialogues)
@@ -94,6 +118,12 @@ namespace Game.Core.Tests
                     Crew = () => new[] { new CrewMember("a", "에이"), new CrewMember("b", "비") },
                     Random01 = () => Rolls.Count > 0 ? Rolls.Dequeue() : 0.99f,
                     IsHalted = () => Halted,
+                    NameOf = id => Content.TryGetPerson(id, out var p) ? p.Name : null,
+                    TalkState = State,
+                    TalkChanged = State,
+                    Keywords = new FakeCatalog(),
+                    ScriptVariables = History,
+                    Notices = Notices,
                 });
                 Director.BindViews(View, Manual);
             }
@@ -200,9 +230,10 @@ namespace Game.Core.Tests
         [Test]
         public void AfterBattleWhileRunning_IsDiscarded()
         {
-            var rig = new Rig(D("battle", DialogueOccurrence.Trigger, DialogueTrigger.AfterBattle), D("m", DialogueOccurrence.Manual));
+            var rig = new Rig(D("battle", DialogueOccurrence.Trigger, DialogueTrigger.AfterBattle), D("m", DialogueOccurrence.Talk));
             rig.Manual.RequestOpen();
             rig.Manual.Choose("a");
+            rig.Manual.ChooseTopic(null);
             rig.Director.OnMilestone(TripMilestone.BattleEnded);
             rig.Director.AdvanceTripTime(5f);
             rig.Runner.Complete();
@@ -223,7 +254,7 @@ namespace Game.Core.Tests
         [Test]
         public void TalkAllowed_FalseWhileRunningOrHalted()
         {
-            var rig = new Rig(D("rep", DialogueOccurrence.ManualRepeat));
+            var rig = new Rig(D("rep", DialogueOccurrence.TalkRepeat));
             Assert.IsTrue(rig.Manual.Allowed);
             rig.Halted = true;
             rig.Director.OnHaltStarted();
@@ -234,44 +265,158 @@ namespace Game.Core.Tests
 
             rig.Manual.RequestOpen();
             rig.Manual.Choose("a");
+            rig.Manual.ChooseTopic(null);
             Assert.IsFalse(rig.Manual.Allowed);
             rig.Runner.Complete();
             Assert.IsTrue(rig.Manual.Allowed);
         }
 
         [Test]
-        public void ManualTalk_ListMarksNoTalk_AndChoiceStartsDialogue()
+        public void ChooseTarget_ShowsTopics_WithCompanions()
         {
-            var rig = new Rig(D("m", DialogueOccurrence.Manual, speakers: "a"));
+            var rig = new Rig(D("m", DialogueOccurrence.Talk, speakers: "a"));
+            rig.Content.PeopleList.Add(new PersonEntry { Id = "ifine", Name = "이피네" });
+            rig.State.SetCompanion("ifine", true);
+            rig.State.AddKeyword("k", KeywordScope.Common, null);
             rig.Manual.RequestOpen();
-            Assert.AreEqual(2, rig.Manual.Shown.Count);
-            Assert.IsTrue(rig.Manual.Shown[0].HasTalk);
-            Assert.AreEqual("에이", rig.Manual.Shown[0].Name);
-            Assert.IsFalse(rig.Manual.Shown[1].HasTalk);
-
-            rig.Manual.Choose("b");                              // 할 말 없음 → 아무 일 없음
+            CollectionAssert.AreEqual(new[] { "a", "b", "ifine" }, rig.Manual.Shown.ConvertAll(t => t.Id));
+            rig.Manual.Choose("ifine");
+            Assert.AreEqual("이피네", rig.Manual.TopicsOf);
+            CollectionAssert.AreEqual(new string[] { null, "k" }, rig.Manual.Topics.ConvertAll(t => t.KeywordId));
             Assert.IsEmpty(rig.Runner.Started);
+        }
+
+        [Test]
+        public void Back_ShowsTargets()
+        {
+            var rig = new Rig();
             rig.Manual.RequestOpen();
             rig.Manual.Choose("a");
+            rig.Manual.Back();
+            Assert.AreEqual(2, rig.Manual.Shown.Count);
+            Assert.IsNull(rig.Manual.Topics);
+        }
+
+        [Test]
+        public void TopicTalk_PlaysPick_RecordsDialogueId_AndSetsTarget()
+        {
+            var rig = new Rig(D("m", DialogueOccurrence.Talk, speakers: "a"));
+            rig.Manual.RequestOpen();
+            rig.Manual.Choose("a");
+            rig.Manual.ChooseTopic(null);
             CollectionAssert.AreEqual(new[] { "m_node" }, rig.Runner.Started);
+            Assert.IsNull(rig.Manual.Topics);
+            Assert.IsTrue(rig.History.TryGetScriptValue(TripDialogueDirector.TalkTargetVariable, out var target));
+            Assert.AreEqual("a", target);
+            rig.Runner.Complete();
+            Assert.IsTrue(rig.History.OccurredThisTrip("m"));
+        }
+
+        [Test]
+        public void TopicKeyword_Completed_RecordsKeywordId()
+        {
+            var rig = new Rig(D("kw", DialogueOccurrence.TalkKeyword, speakers: "a"));
+            rig.Content.DialogueList[0].Keyword = "k";
+            rig.State.AddKeyword("k", KeywordScope.Common, null);
+            rig.Manual.RequestOpen();
+            rig.Manual.Choose("a");
+            rig.Manual.ChooseTopic("k");
+            CollectionAssert.AreEqual(new[] { "kw_node" }, rig.Runner.Started);
+            rig.Runner.Complete();
+            Assert.IsTrue(rig.History.HasOccurred(PlayerTalkSelector.KeywordRecordId("k", "a")));
+        }
+
+        [Test]
+        public void Arrival_StopsAndDoesNotRecord()
+        {
+            var rig = new Rig(D("kw", DialogueOccurrence.TalkKeyword, speakers: "a"), D("auto", DialogueOccurrence.Fixed));
+            rig.Content.DialogueList[0].Keyword = "k";
+            rig.State.AddKeyword("k", KeywordScope.Common, null);
+            rig.Manual.RequestOpen();
+            rig.Manual.Choose("a");
+            rig.Manual.ChooseTopic("k");
+            rig.Director.StopForArrival();
+            Assert.IsFalse(rig.Director.IsRunning);
+            Assert.IsFalse(rig.History.HasOccurred(PlayerTalkSelector.KeywordRecordId("k", "a")));
+            Assert.IsFalse(rig.History.HasOccurred("kw"));
+
+            rig.Director.OnFixedCheck();                         // 자동 대화도 도착 뒤엔 멈춘 채(상행 종료 전 같은 틱)
+            rig.Director.StopForArrival();
+            Assert.IsFalse(rig.Director.IsRunning);
+        }
+
+        [Test]
+        public void OpenTopics_RefreshOnStateChange()
+        {
+            var rig = new Rig();
+            rig.State.AddKeyword("k", KeywordScope.Common, null);
+            rig.Manual.RequestOpen();
+            rig.Manual.Choose("a");
+            Assert.AreEqual(2, rig.Manual.Topics.Count);
+            rig.State.RemoveKeyword("k", null);
+            Assert.AreEqual(1, rig.Manual.Topics.Count);
+            rig.Manual.ChooseTopic("k");                         // 사라진 주제 - 재생하지 않는다
+            Assert.IsEmpty(rig.Runner.Started);
+        }
+
+        // 화면이 스스로 닫은 목록(버튼 재클릭·상단 버튼 조건 꺼짐)은 상태가 바뀌어도 다시 열지 않는다.
+        [Test]
+        public void ViewClosedList_StateChangeDoesNotReopen()
+        {
+            var rig = new Rig();
+            rig.Manual.RequestOpen();
+            rig.Manual.Choose("a");
+            rig.Manual.CloseByView();
+            rig.State.AddKeyword("k", KeywordScope.Common, null);
             Assert.IsNull(rig.Manual.Shown);
+            Assert.IsNull(rig.Manual.Topics);
+        }
+
+        // 열어 둔 주제 목록의 대상이 동행에서 빠지면 대상 목록으로 돌아간다.
+        [Test]
+        public void OpenTopics_TargetLeft_ReturnsToTargets()
+        {
+            var rig = new Rig(D("m", DialogueOccurrence.Talk, speakers: "ifine"));
+            rig.Content.PeopleList.Add(new PersonEntry { Id = "ifine", Name = "이피네" });
+            rig.State.SetCompanion("ifine", true);
+            rig.Manual.RequestOpen();
+            rig.Manual.Choose("ifine");
+            rig.State.SetCompanion("ifine", false);
+            CollectionAssert.AreEqual(new[] { "a", "b" }, rig.Manual.Shown.ConvertAll(t => t.Id));
+            rig.Manual.ChooseTopic(null);
+            Assert.IsEmpty(rig.Runner.Started);
+        }
+
+        // 마지막 대사 뒤에 둔 안내는 대화가 정상으로 끝난 뒤 뜬다 - 끊긴 대화는 띄우지 않는다.
+        [Test]
+        public void Completed_FlushesNotices_StoppedDoesNot()
+        {
+            var rig = new Rig(D("dep", DialogueOccurrence.Trigger, DialogueTrigger.Departure));
+            rig.Director.DebugStart("dep");
+            rig.Director.OnHaltStarted();
+            Assert.AreEqual(0, rig.Notices.Completed);
+            rig.Director.OnHaltEnded();
+            rig.Director.DebugStart("dep");
+            rig.Runner.Complete();
+            Assert.AreEqual(1, rig.Notices.Completed);
         }
 
         [Test]
         public void ManualTalk_IgnoredWhileHalted()
         {
-            var rig = new Rig(D("m", DialogueOccurrence.Manual, speakers: "a"));
+            var rig = new Rig(D("m", DialogueOccurrence.Talk, speakers: "a"));
             rig.Halted = true;
             rig.Manual.RequestOpen();
             Assert.IsNull(rig.Manual.Shown);
             rig.Manual.Choose("a");
+            rig.Manual.ChooseTopic(null);
             Assert.IsEmpty(rig.Runner.Started);
         }
 
         [Test]
         public void CheckDialogueStart_ClosesMemberList()
         {
-            var rig = new Rig(D("dep", DialogueOccurrence.Trigger, DialogueTrigger.Departure), D("m", DialogueOccurrence.Manual));
+            var rig = new Rig(D("dep", DialogueOccurrence.Trigger, DialogueTrigger.Departure), D("m", DialogueOccurrence.Talk));
             rig.Manual.RequestOpen();
             Assert.IsNotNull(rig.Manual.Shown);
             rig.Director.OnMilestone(TripMilestone.TripStarted);

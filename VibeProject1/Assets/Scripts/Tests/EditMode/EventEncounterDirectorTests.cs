@@ -84,7 +84,15 @@ namespace Game.Core.Tests
             public void Release(FieldUIHideReason reason) { Hidden = false; Calls.Add("Show"); }
         }
 
+        private sealed class Notices : IAcquisitionNoticeLineSignal
+        {
+            public int Completed;
+            public void OnLine(DialogueLineData line) { }
+            public void OnScriptCompleted() => Completed++;
+        }
+
         private UIHide uiHide;
+        private Notices notices;
         private Content content;
         private Runner runner;
         private Halt halt;
@@ -105,6 +113,7 @@ namespace Game.Core.Tests
             history = new EncounterHistory();
             screens = new FakeScreens();
             uiHide = new UIHide();
+            notices = new Notices();
         }
 
         private EventEncounterDirector Make(bool withHide = true, bool tripOnly = false, IEventEffectRouter router = null)
@@ -122,9 +131,23 @@ namespace Game.Core.Tests
                 Milestones = sink,
                 Battle = battle,
                 UIHide = withHide ? uiHide : null,
+                Notices = notices,
             });
             director.BindScreens(screens);
             return director;
+        }
+
+        // 마지막 대사 뒤에 둔 안내는 대본이 정상으로 끝난 뒤 뜬다 - 끊긴 대본은 띄우지 않는다(다음 대사에서 뜬다).
+        [Test]
+        public void ScriptCompleted_FlushesNotices_InterruptedDoesNot()
+        {
+            var director = Make();
+            director.OnEventCheck();
+            director.OnMilestone(TripMilestone.TripEnded);
+            Assert.AreEqual(0, notices.Completed);
+            director.OnEventCheck();
+            runner.Complete(true);
+            Assert.AreEqual(1, notices.Completed);
         }
 
         [Test]

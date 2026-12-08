@@ -23,6 +23,14 @@ namespace Game.Core
         /// <summary>무작위 대화 허용(설계 138 §4.3) - 시나리오 이동은 거짓.</summary>
         public Func<bool> AllowRandom = () => true;
         public Func<bool> IsHalted = () => false;
+        /// <summary>플레이어 대화 상태(설계 145 §3) - 없으면 키워드·확정 대화·동행 없이 상단 일원과 랜덤·반복 대사만.</summary>
+        public IPlayerTalkStateReader TalkState;
+        public IPlayerTalkStateChangeSignal TalkChanged;
+        public IKeywordCatalogReader Keywords;
+        /// <summary>재생 직전 `$talk_target`(말을 건 대상 Id)을 넣는다 - 공용 Placeholder 대사의 화자(설계 145 §9).</summary>
+        public IEncounterScriptVariableStore ScriptVariables;
+        /// <summary>획득 안내 알림(설계 145 §5.2) - 대사 줄마다, 그리고 대본이 끝까지 진행됐을 때(마지막 대사 뒤에 둔 안내).</summary>
+        public IAcquisitionNoticeLineSignal Notices;
     }
 
     /// <summary>
@@ -34,8 +42,9 @@ namespace Game.Core
     /// - 끝까지 진행한 대화는 종류와 무관하게 기록한다(조건 seen용 - 횟수 제한은 후보 거르기가 종류별로 판단).
     /// 대사 재생 상태(DialoguePlaybackController)는 대화마다 새로 만든다 - 이전 대화의 일시정지·선택지 상태가 남지 않게.
     /// </summary>
-    public sealed class TripDialogueDirector : ITripDialogueStatus
+    public sealed class TripDialogueDirector : ITripDialogueStatus, ITripDialogueInterrupt
     {
+        public const string TalkTargetVariable = "$talk_target";
         private static readonly object ModalPauseReason = new();
         private static readonly DialogueTrigger[] AfterBattleOnly = { DialogueTrigger.AfterBattle };
         public const float AfterBattleDelaySeconds = 5f;
@@ -45,6 +54,8 @@ namespace Game.Core
             public DialogueEntry Entry;
             public DialoguePlaybackController Controller;
             public StagedDialogueView Stage;
+            /// <summary>끝까지 재생됐을 때 대화 Id 외에 더 남길 기록(키워드 청취, 설계 145 §3.4).</summary>
+            public IReadOnlyList<string> ExtraRecords;
         }
 
         private readonly TripDialogueSources sources;
@@ -55,11 +66,22 @@ namespace Game.Core
         private Run current;
         private bool modalOpen;
         private float afterBattleRemaining = -1f; // 음수 = 대기 없음
+        // 열린 목록 상태 - 상태가 바뀌면 지금 보이는 단계를 다시 그린다. listOpen=false면 닫힘, openTarget=null이면 대상 목록.
+        private bool listOpen;
+        private string openTarget;
+        private string openTargetName;
 
         public TripDialogueDirector(TripDialogueSources sources)
         {
             this.sources = sources;
             speakers = new SpeakerPresentation(sources.NameOf, sources.PortraitKeyOf);
+            if (sources.TalkChanged != null) sources.TalkChanged.Changed += RefreshOpenList;
+        }
+
+        /// <summary>상주 상태 구독 해제 - 조율자가 진행자를 새로 만들기 전에 부른다.</summary>
+        public void Detach()
+        {
+            if (sources.TalkChanged != null) sources.TalkChanged.Changed -= RefreshOpenList;
         }
 
         public bool IsRunning => current != null;
@@ -76,7 +98,11 @@ namespace Game.Core
             {
                 manualView.OpenRequested -= HandleOpenRequested;
                 manualView.MemberChosen -= HandleMemberChosen;
+                manualView.TopicChosen -= HandleTopicChosen;
+                manualView.BackRequested -= HandleBack;
+                manualView.ListClosed -= HandleListClosed;
             }
+            listOpen = false;
 
             dialogueView = newDialogueView;
             manualView = newManualView;
@@ -85,6 +111,9 @@ namespace Game.Core
             {
                 manualView.OpenRequested += HandleOpenRequested;
                 manualView.MemberChosen += HandleMemberChosen;
+                manualView.TopicChosen += HandleTopicChosen;
+                manualView.BackRequested += HandleBack;
+                manualView.ListClosed += HandleListClosed;
             }
             RefreshTalkAllowed();
         }
@@ -102,7 +131,7 @@ namespace Game.Core
                     StopCurrent(hideView: true);
                     pending.Clear();
                     afterBattleRemaining = -1f;
-                    manualView?.HideMembers();
+                    CloseList();
                     break;
                 case TripMilestone.BattleEnded:
                     afterBattleRemaining = AfterBattleDelaySeconds;
@@ -152,7 +181,20 @@ namespace Game.Core
         {
             afterBattleRemaining = -1f;
             StopCurrent(hideView: true);
-            manualView?.HideMembers();
+            CloseList();
+            RefreshTalkAllowed();
+        }
+
+        /// <summary>
+        /// 도착 시퀀스 진입(설계 145 §7) - 재생 중인 상행 대화(플레이어·자동 모두)를 끊고 목록을 닫는다. 상행 정지와 같이 기록하지 않는다(끊긴 대화는 다음에 처음부터).
+        /// 도착 이벤트는 상행 정지 신호를 내지 않아 따로 둔다.
+        /// </summary>
+        public void StopForArrival()
+        {
+            afterBattleRemaining = -1f;
+            pending.Clear();
+            StopCurrent(hideView: true);
+            CloseList();
             RefreshTalkAllowed();
         }
 
@@ -175,13 +217,13 @@ namespace Game.Core
             return Start(entry);
         }
 
-        private bool Start(DialogueEntry entry)
+        private bool Start(DialogueEntry entry, IReadOnlyList<string> extraRecords = null)
         {
             if (dialogueView == null) return false;
-            var stage = new StagedDialogueView(dialogueView, speakers, dialogueView);
+            var stage = new StagedDialogueView(dialogueView, speakers, dialogueView, sources.Notices);
             var controller = new DialoguePlaybackController(stage, DialoguePlaybackOptions.Trip);
             if (modalOpen) controller.SetPaused(ModalPauseReason, true);
-            var run = new Run { Entry = entry, Controller = controller, Stage = stage };
+            var run = new Run { Entry = entry, Controller = controller, Stage = stage, ExtraRecords = extraRecords };
             current = run;
             sources.StageRouter?.Enter(stage);
             if (!sources.Runner.TryRun(entry.YarnNode, controller, completed => Finish(run, completed)))
@@ -190,15 +232,20 @@ namespace Game.Core
                 if (current == run) current = null;
                 return false;
             }
-            manualView?.HideMembers();
+            CloseList();
             RefreshTalkAllowed();
             return true;
         }
 
         private void Finish(Run run, bool completed)
         {
-            if (completed) sources.HistoryWriter?.RecordCompleted(run.Entry.Id);
+            if (completed)
+            {
+                sources.HistoryWriter?.RecordCompleted(run.Entry.Id);
+                if (run.ExtraRecords != null) foreach (var id in run.ExtraRecords) if (id != run.Entry.Id) sources.HistoryWriter?.RecordCompleted(id);
+            }
             sources.StageRouter?.Exit(run.Stage);
+            if (completed) sources.Notices?.OnScriptCompleted();
             if (current != run) return;
             current = null;
             RefreshTalkAllowed();
@@ -217,28 +264,93 @@ namespace Game.Core
         private void HandleOpenRequested()
         {
             if (!CanTalk) return;
-            manualView.ShowMembers(BuildMembers());
+            listOpen = true;
+            openTarget = null;
+            manualView.ShowMembers(BuildTargets());
         }
 
-        private void HandleMemberChosen(string characterId)
+        private void HandleMemberChosen(string targetId)
         {
-            manualView?.HideMembers();
-            if (!CanTalk) return;
-            var entry = TripDialogueSelector.PickManual(characterId, sources.Content.Dialogues, sources.History, IsSpeakerAvailable, sources.Conditions, sources.Context(), sources.Random01);
-            if (entry != null) Start(entry);
+            if (!CanTalk || !listOpen) return;
+            openTarget = targetId;
+            openTargetName = NameOfTarget(targetId);
+            manualView.ShowTopics(openTargetName, BuildTopics(targetId));
         }
 
-        private IReadOnlyList<ManualTalkMember> BuildMembers()
+        private void HandleBack()
         {
-            var context = sources.Context();
-            var crew = sources.Crew();
-            var list = new List<ManualTalkMember>(crew.Count);
-            foreach (var member in crew)
+            if (!CanTalk || !listOpen) return;
+            openTarget = null;
+            manualView.ShowMembers(BuildTargets());
+        }
+
+        // "대화"(null) 또는 키워드 - 지금 목록에 있는 주제만 받는다(목록이 열린 사이 명령으로 키워드가 지워졌을 수 있다).
+        private void HandleTopicChosen(string keywordId)
+        {
+            if (!CanTalk || !listOpen || openTarget == null) return;
+            var target = openTarget;
+            if (keywordId != null && !HasTopic(target, keywordId)) return;
+            var inputs = new PlayerTalkPickInputs
             {
-                var hasTalk = TripDialogueSelector.HasManualTalk(member.CharacterId, sources.Content.Dialogues, sources.History, IsSpeakerAvailable, sources.Conditions, context);
-                list.Add(new ManualTalkMember(member.CharacterId, member.Name, hasTalk));
-            }
-            return list;
+                Dialogues = sources.Content.Dialogues,
+                History = sources.History,
+                State = sources.TalkState,
+                Conditions = sources.Conditions,
+                Context = sources.Context(),
+                Random01 = sources.Random01,
+            };
+            var pick = keywordId == null ? PlayerTalkSelector.PickTalk(target, inputs) : PlayerTalkSelector.PickKeyword(target, keywordId, inputs);
+            CloseList();
+            if (pick == null) return;
+            sources.ScriptVariables?.SetScriptValue(TalkTargetVariable, target);
+            Start(pick.Entry, pick.RecordIds);
+        }
+
+        private void HandleListClosed()
+        {
+            listOpen = false;
+            openTarget = null;
+        }
+
+        // 주제 목록의 대상이 대상 목록에서 빠졌으면(동행 해제) 대상 목록으로 돌린다 - 남겨 두면 없는 대상과 대화가 재생된다.
+        private void RefreshOpenList()
+        {
+            if (!listOpen || manualView == null) return;
+            var targets = BuildTargets();
+            if (openTarget != null && !ContainsTarget(targets, openTarget)) openTarget = null;
+            if (openTarget == null) manualView.ShowMembers(targets);
+            else manualView.ShowTopics(openTargetName, BuildTopics(openTarget));
+        }
+
+        private static bool ContainsTarget(IReadOnlyList<TalkTarget> targets, string targetId)
+        {
+            foreach (var t in targets) if (t.Id == targetId) return true;
+            return false;
+        }
+
+        private void CloseList()
+        {
+            listOpen = false;
+            openTarget = null;
+            manualView?.HideMembers();
+        }
+
+        private IReadOnlyList<TalkTarget> BuildTargets()
+            => PlayerTalkSelector.Targets(sources.Crew(), sources.TalkState?.Companions, sources.NameOf);
+
+        private IReadOnlyList<TalkTopic> BuildTopics(string targetId)
+            => PlayerTalkSelector.Topics(targetId, sources.TalkState, sources.Keywords, sources.History);
+
+        private bool HasTopic(string targetId, string keywordId)
+        {
+            foreach (var topic in BuildTopics(targetId)) if (topic.KeywordId == keywordId) return true;
+            return false;
+        }
+
+        private string NameOfTarget(string targetId)
+        {
+            foreach (var t in BuildTargets()) if (t.Id == targetId) return t.Name;
+            return targetId;
         }
 
         private bool CanTalk => dialogueView != null && manualView != null && !IsRunning && !sources.IsHalted();

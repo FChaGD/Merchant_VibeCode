@@ -36,12 +36,13 @@ namespace Game.Core.Editor
                 var people = ReadPeople(workbookPath);
                 var events = ReadEvents(workbookPath, registry);
                 var dialogues = ReadDialogues(workbookPath, registry);
-                Validate(events, dialogues, people);
+                var keywords = ReadKeywords(workbookPath);
+                Validate(events, dialogues, people, keywords);
 
                 var asset = EditorTableReader.GetOrCreateAsset<EncounterTableAsset>(TableAssetPaths.EncounterTable);
-                Write(asset, events, dialogues, people);
+                Write(asset, events, dialogues, people, keywords);
                 AssetDatabase.SaveAssets();
-                Debug.Log($"{nameof(EncounterTableImporter)}: 임포트 완료 - 이벤트 {events.Count}, 대화 {dialogues.Count}, 외부 인물 {people.Count}.");
+                Debug.Log($"{nameof(EncounterTableImporter)}: 임포트 완료 - 이벤트 {events.Count}, 대화 {dialogues.Count}, 외부 인물 {people.Count}, 키워드 {keywords.Count}.");
             }
             catch (FormatException e)
             {
@@ -116,6 +117,12 @@ namespace Game.Core.Editor
                 var trigger = Optional(row, "Trigger") is { } t ? ParseNameText<DialogueTrigger>(t, "Trigger", id) : DialogueTrigger.None;
                 if (occurrence == DialogueOccurrence.Trigger && trigger == DialogueTrigger.None) throw new FormatException($"Dialogue '{id}': Occurrence가 Trigger면 Trigger 열이 필요하다.");
                 if (occurrence != DialogueOccurrence.Trigger && trigger != DialogueTrigger.None) throw new FormatException($"Dialogue '{id}': Trigger 열은 Occurrence가 Trigger일 때만 쓴다.");
+                var speakers = ParseSpeakers(row);
+                var keyword = Optional(row, "Keyword");
+                var repeatOf = Optional(row, "RepeatOf");
+                // 플레이어 대화 열 조합(설계 145 §2.1)
+                var rowError = DialogueRowRules.Check(occurrence, keyword, repeatOf, speakers.Count);
+                if (rowError != null) throw new FormatException($"Dialogue '{id}': {rowError}");
 
                 list.Add(new DialogueEntry
                 {
@@ -123,10 +130,43 @@ namespace Game.Core.Editor
                     YarnNode = EditorTableReader.ParseRequiredString(row, "YarnNode").Trim(),
                     Occurrence = occurrence,
                     Trigger = trigger,
-                    Speakers = ParseSpeakers(row),
+                    Speakers = speakers,
                     Weight = ParseWeight(row, id),
                     Conditions = ParseConditions(row, id, registry),
+                    Keyword = keyword ?? string.Empty,
+                    RepeatOf = repeatOf ?? string.Empty,
                 });
+            }
+            return list;
+        }
+
+        // Keyword 시트는 플레이어 대화(설계 145 §2.2)와 함께 생겼다 - 시트가 없는 이전 엑셀도 그대로 임포트되게 한다(EventStrings와 같은 처리).
+        private static List<KeywordEntry> ReadKeywords(string path)
+        {
+            var list = new List<KeywordEntry>();
+            IReadOnlyList<IReadOnlyDictionary<string, string>> rows;
+            try
+            {
+                rows = EditorTableReader.ReadSheet(path, "Keyword");
+            }
+            catch (InvalidOperationException)
+            {
+                return list;
+            }
+            var names = new Dictionary<string, string>();
+            try
+            {
+                foreach (var row in EditorTableReader.ReadSheet(path, "KeywordStrings")) names[EditorTableReader.ParseRequiredString(row, "Id").Trim()] = EditorTableReader.ParseRequiredString(row, "Name");
+            }
+            catch (InvalidOperationException)
+            {
+                // 이름 시트가 없으면 아래에서 행마다 알린다.
+            }
+            foreach (var row in rows)
+            {
+                var id = EditorTableReader.ParseRequiredString(row, "Id").Trim();
+                if (!names.TryGetValue(id, out var name)) throw new FormatException($"Keyword '{id}'의 이름이 KeywordStrings 시트에 없다.");
+                list.Add(new KeywordEntry { Id = id, Scope = ParseName<KeywordScope>(row, "Scope", id), Name = name });
             }
             return list;
         }
@@ -162,8 +202,19 @@ namespace Game.Core.Editor
             return list;
         }
 
-        private static void Validate(List<EventEntry> events, List<DialogueEntry> dialogues, List<PersonEntry> people)
+        private static void Validate(List<EventEntry> events, List<DialogueEntry> dialogues, List<PersonEntry> people, List<KeywordEntry> keywords)
         {
+            var keywordIds = new HashSet<string>();
+            foreach (var k in keywords) if (!keywordIds.Add(k.Id)) throw new FormatException($"Keyword Id '{k.Id}' 중복.");
+            var dialogueIds = new HashSet<string>();
+            foreach (var d in dialogues) dialogueIds.Add(d.Id);
+            foreach (var d in dialogues)
+            {
+                if (d.Keyword.Length > 0 && !keywordIds.Contains(d.Keyword)) throw new FormatException($"Dialogue '{d.Id}': Keyword '{d.Keyword}'가 Keyword 시트에 없다.");
+                if (d.RepeatOf.Length > 0 && !keywordIds.Contains(d.RepeatOf) && !dialogueIds.Contains(d.RepeatOf))
+                    throw new FormatException($"Dialogue '{d.Id}': RepeatOf '{d.RepeatOf}'가 키워드·대화 Id 어디에도 없다.");
+            }
+
             var ids = new HashSet<string>();
             foreach (var e in events) if (!ids.Add(e.Id)) throw new FormatException($"Id '{e.Id}' 중복(이벤트·대화 Id는 이력을 함께 쓰므로 서로도 겹치면 안 된다).");
             foreach (var d in dialogues) if (!ids.Add(d.Id)) throw new FormatException($"Id '{d.Id}' 중복(이벤트·대화 Id는 이력을 함께 쓰므로 서로도 겹치면 안 된다).");
@@ -243,9 +294,10 @@ namespace Game.Core.Editor
             => row.TryGetValue(column, out var value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 
         // 자산 필드가 private이라 SerializedObject로 쓴다.
-        private static void Write(EncounterTableAsset asset, List<EventEntry> events, List<DialogueEntry> dialogues, List<PersonEntry> people)
+        private static void Write(EncounterTableAsset asset, List<EventEntry> events, List<DialogueEntry> dialogues, List<PersonEntry> people, List<KeywordEntry> keywords)
         {
             var so = new SerializedObject(asset);
+            WriteKeywords(so.FindProperty("keywords"), keywords);
             WriteEvents(so.FindProperty("events"), events);
             WriteDialogues(so.FindProperty("dialogues"), dialogues);
             WritePeople(so.FindProperty("people"), people);
@@ -286,6 +338,20 @@ namespace Game.Core.Editor
                 for (var s = 0; s < dialogues[i].Speakers.Count; s++) speakers.GetArrayElementAtIndex(s).stringValue = dialogues[i].Speakers[s];
                 d.FindPropertyRelative("Weight").intValue = dialogues[i].Weight;
                 WriteConditions(d.FindPropertyRelative("Conditions"), dialogues[i].Conditions);
+                d.FindPropertyRelative("Keyword").stringValue = dialogues[i].Keyword;
+                d.FindPropertyRelative("RepeatOf").stringValue = dialogues[i].RepeatOf;
+            }
+        }
+
+        private static void WriteKeywords(SerializedProperty list, List<KeywordEntry> keywords)
+        {
+            list.arraySize = keywords.Count;
+            for (var i = 0; i < keywords.Count; i++)
+            {
+                var k = list.GetArrayElementAtIndex(i);
+                k.FindPropertyRelative("Id").stringValue = keywords[i].Id;
+                EditorTableReader.SetEnumValue(k.FindPropertyRelative("Scope"), keywords[i].Scope);
+                k.FindPropertyRelative("Name").stringValue = keywords[i].Name;
             }
         }
 

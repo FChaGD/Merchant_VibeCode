@@ -20,9 +20,13 @@ namespace Game.Core
         private readonly Dictionary<string, string> shownNames = new();
         private DialogueWindow window;
 
-        public StagedDialogueView(IDialogueStageView stage, SpeakerPresentation speakers, IDialogueOptionsView options = null)
+        private readonly IDialogueLineObserver lineObserver;
+
+        /// <param name="lineObserver">줄마다 알릴 추가 대상(획득 안내 허브, 설계 145 §5.2) - 화면 자신이 관찰자면 그쪽도 그대로 알린다.</param>
+        public StagedDialogueView(IDialogueStageView stage, SpeakerPresentation speakers, IDialogueOptionsView options = null, IDialogueLineObserver lineObserver = null)
         {
             this.stage = stage;
+            this.lineObserver = lineObserver;
             this.options = options;
             this.speakers = speakers;
         }
@@ -30,6 +34,7 @@ namespace Game.Core
         public void ShowLine(DialogueLineData line)
         {
             (stage as IDialogueLineObserver)?.OnLine(line);
+            lineObserver?.OnLine(line);
             stage.SetVisible(true);
             stage.SetWindow(window, line.HasTag(DialogueTags.Emphasis));
             activeSide = layout.Apply(line);

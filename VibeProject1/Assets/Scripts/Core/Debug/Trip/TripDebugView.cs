@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 namespace Game.Core.DebugTools
 {
     /// <summary>
-    /// 디버깅 전용 - Field 화면 좌상단, 전투 강제 승패 버튼(BattleDebugResultView, y 10~80) 아래에 상행 디버그 버튼을 그린다(OnGUI, Docs/설계/76번 §8).
+    /// 디버깅 전용 - Field 화면 좌상단, 획득 안내 패널(설계 145, FieldNoticeLayout) 아래에 상행 디버그 버튼을 그린다(OnGUI, Docs/설계/76번 §8).
     /// 1줄: 시간 배속(1× / 10× / 60×). 2줄: 인카운터 즉시 발생 / 상행 즉시 완료. 긴 거리 구간(15분 이상)·난이도별 전투를 검증하는 부담을 줄인다.
     /// 3줄: 게임 날짜 진행(구간 경과·소요, 상행 누적 이동 초, 다음 날까지 남은 초, 궤주 시 추가 일수, 설계 93번 §6).
     /// - 상행 완료는 남은 이동 초를 날짜 시계에 넣은 뒤 끝낸다 - 정상 완료와 같은 누적 규칙으로 날짜가 흐른다(사용자 결정 2026-10-11, 설계 93번 §6).
@@ -23,7 +23,7 @@ namespace Game.Core.DebugTools
         private static readonly float[] Scales = { 1f, 10f, 60f };
         // BattleDebugResultView가 (10, 10)부터 높이 70을 쓴다 - 그 아래에 둔다.
         private const float Left = 10f;
-        private const float Top = 90f;
+        private const float TopGap = 8f;   // 획득 안내 패널(FieldNoticeLayout) 아래로 비켜 그린다(2026-12-07 겹침 실측)
         private const float ButtonWidth = 72f;
         private const float WideButtonWidth = 110f;
         private const float ButtonHeight = 28f;
@@ -121,7 +121,7 @@ namespace Game.Core.DebugTools
             if (!Application.isPlaying || !isFieldLoaded) return;
             if (uiHide != null && uiHide.IsHidden) return;
 
-            var y = Top;
+            var y = Screen.height * (1f - FieldNoticeLayout.BottomRatio) + TopGap;
             for (var i = 0; i < Scales.Length; i++)
             {
                 var label = Mathf.Approximately(Time.timeScale, Scales[i]) ? $"[{Scales[i]}×]" : $"{Scales[i]}×";

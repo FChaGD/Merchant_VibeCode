@@ -27,5 +27,7 @@ namespace Game.Core
         void SetQuestRewardCleanup(FieldQuestRewardCleanup cleanup);
         /// <summary>최종 도착 이벤트(설계 139 §3.2) - 없으면 기존 도착 팝업만.</summary>
         void SetArrivalEventRunner(IArrivalEventRunner runner);
+        /// <summary>도착 시퀀스 진입 시 상행 대화 중단(설계 145 §7) - 없으면 건너뛴다.</summary>
+        void SetTripDialogueInterrupt(ITripDialogueInterrupt interrupt);
     }
 }

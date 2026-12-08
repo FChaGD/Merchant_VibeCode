@@ -14,6 +14,10 @@ namespace Game.Core
         private readonly DialogueStageCommandRouter stageRouter = new(message => Debug.LogWarning(message));
         // 오프닝 연출 명령(설계 141) - 같은 이유로 여기서 한 번 등록한다.
         private readonly OpeningStageCommandRouter openingRouter = new(message => Debug.LogWarning(message));
+        // 획득 안내 경로(설계 145 §5.2) - 명령·진행자·씬이 공유하는 상주 라우터라 효과 라우터와 같은 자리에서 등록한다.
+        private readonly AcquisitionNoticeHub noticeHub = new();
+        // 이동 게이지 강조 명령(설계 145 §5.1) - 같은 이유로 여기서 한 번 등록한다.
+        private readonly GaugePulseRouter gaugePulse = new();
         private IDialogueCommandRegistry registeredOn;
 
         public void RegisterSelf(IDependencyRegistrar registrar)
@@ -22,6 +26,10 @@ namespace Game.Core
             registrar.Register<IDialogueStageRouter>(stageRouter);
             registrar.Register<IDialogueIntroBinder>(stageRouter);
             registrar.Register<IOpeningStageRouter>(openingRouter);
+            registrar.Register<IAcquisitionNoticeSink>(noticeHub);
+            registrar.Register<IAcquisitionNoticeBinder>(noticeHub);
+            registrar.Register<IAcquisitionNoticeLineSignal>(noticeHub);
+            registrar.Register<IGaugePulseBinder>(gaugePulse);
         }
 
         public void ResolveDependencies(IDependencyResolver registrar)
@@ -35,6 +43,7 @@ namespace Game.Core
             router.Register(commands);
             stageRouter.Register(commands);
             openingRouter.Register(commands);
+            gaugePulse.Register(commands);
             registeredOn = commands;
         }
 
