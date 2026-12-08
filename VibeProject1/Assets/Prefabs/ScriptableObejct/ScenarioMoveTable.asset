@@ -16,7 +16,7 @@ MonoBehaviour:
   - Id: 1
     FromCityId: 1
     ToCityId: 3
-    DurationSeconds: 190
+    DurationSeconds: 220
     AllowRandomEncounters: 0
     FromIcon: CurrentLocation
     ToIcon: Unknown

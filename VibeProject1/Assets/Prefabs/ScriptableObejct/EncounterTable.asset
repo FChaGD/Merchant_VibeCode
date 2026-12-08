@@ -281,6 +281,105 @@ MonoBehaviour:
     Conditions: []
     Keyword: 
     RepeatOf: 
+  - Id: S1_TalkRandom1
+    YarnNode: S1_TalkRandom1
+    Occurrence: 5
+    Trigger: 0
+    Speakers:
+    - ifine
+    Weight: 100
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: S1_Move90
+    - Key: seen
+      Negated: 1
+      Argument: S1_Checkpoint
+    Keyword: 
+    RepeatOf: 
+  - Id: S1_TalkRandom2
+    YarnNode: S1_TalkRandom2
+    Occurrence: 5
+    Trigger: 0
+    Speakers:
+    - ifine
+    Weight: 100
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: S1_Move90
+    Keyword: 
+    RepeatOf: 
+  - Id: S1_KwForestReason
+    YarnNode: S1_KwForestReason
+    Occurrence: 7
+    Trigger: 0
+    Speakers:
+    - ifine
+    Weight: 100
+    Conditions: []
+    Keyword: forest_reason
+    RepeatOf: 
+  - Id: S1_KwLostParty
+    YarnNode: S1_KwLostParty
+    Occurrence: 7
+    Trigger: 0
+    Speakers:
+    - ifine
+    Weight: 100
+    Conditions: []
+    Keyword: lost_party
+    RepeatOf: 
+  - Id: S1_KwFirstVillage
+    YarnNode: S1_KwFirstVillage
+    Occurrence: 7
+    Trigger: 0
+    Speakers:
+    - ifine
+    Weight: 100
+    Conditions: []
+    Keyword: first_village
+    RepeatOf: 
+  - Id: S1_RepeatIfine
+    YarnNode: S1_RepeatIfine
+    Occurrence: 8
+    Trigger: 0
+    Speakers:
+    - ifine
+    Weight: 100
+    Conditions: []
+    Keyword: 
+    RepeatOf: 
+  - Id: S1_RepeatForestReason
+    YarnNode: S1_RepeatForestReason
+    Occurrence: 8
+    Trigger: 0
+    Speakers:
+    - ifine
+    Weight: 100
+    Conditions: []
+    Keyword: 
+    RepeatOf: forest_reason
+  - Id: S1_RepeatLostParty
+    YarnNode: S1_RepeatLostParty
+    Occurrence: 8
+    Trigger: 0
+    Speakers:
+    - ifine
+    Weight: 100
+    Conditions: []
+    Keyword: 
+    RepeatOf: lost_party
+  - Id: S1_RepeatFirstVillage
+    YarnNode: S1_RepeatFirstVillage
+    Occurrence: 8
+    Trigger: 0
+    Speakers:
+    - ifine
+    Weight: 100
+    Conditions: []
+    Keyword: 
+    RepeatOf: first_village
   people:
   - Id: cart_owner
     Name: "\uC218\uB808 \uC8FC\uC778"
@@ -306,4 +405,13 @@ MonoBehaviour:
     IntroName: 
     IntroCrop: 
     IntroFilter: 
-  keywords: []
+  keywords:
+  - Id: forest_reason
+    Scope: 1
+    Name: "\uC232\uC5D0 \uC788\uB358 \uC774\uC720"
+  - Id: lost_party
+    Scope: 1
+    Name: "\uC77C\uD589?"
+  - Id: first_village
+    Scope: 1
+    Name: "\uB9C8\uC744"

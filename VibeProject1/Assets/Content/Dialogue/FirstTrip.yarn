@@ -39,6 +39,10 @@ ifine: 이제 곧 도착할거에요.
 ifine: 제게 뭔가 할 말이 더 있다면, <b>말씀을 주세요</b>.
 ifine: 제가 답할 수 있는 내용이라면, 뭐든 답해드릴 테니까요.
 <<unstand center>>
+// 대화가 끝나면 이피네 전용 키워드 3건 부여(기획 144 §12.3, 엑셀 2번 시트 14행). 주제 목록 순서 = 부여 순서.
+<<keyword_add forest_reason ifine>>
+<<keyword_add lost_party ifine>>
+<<keyword_add first_village ifine>>
 ===
 
 title: S1_Corpses
@@ -117,4 +121,103 @@ village_guard: 어쨌든! <b>이 지역은</b> 검문을 피할 수 없으니까
 ..........
 village_guard: 좋아! 문제는 없는 것 같군.
 village_guard: 마을에서 문제 일으키지 말라고.
+// 첫 이동이 끝나면 '마을' 키워드 제거(기획 144 §12.3). 랜덤 대화 1번은 행 조건 !seen:S1_Checkpoint로 빠진다(§12.3-1).
+<<keyword_remove first_village ifine>>
+===
+
+title: S1_TalkRandom1
+---
+// 이피네 랜덤 대화 1번(엑셀 2번 시트 15~19행). 검문 대화가 끝나면 행 조건으로 빠진다.
+<<stand center ifine>>
+ifine: 사실... 슬슬 다리가 아파오던 참이었어요. #right
+ifine: 이전처럼 또 계곡물에 빠져 아무 생각없이 흘러가기만 하면 되는 상황이었으면 했었다니까요.
+ifine: ......아, 시, 신경쓰지 말아주세요!
+ifine: 그, 그냥 예전에 작은 소동이 있었던 것 뿐이에요!
+ifine: ....정말이에요! 그런 표정 짓지 마세요!
+<<unstand center>>
+===
+
+title: S1_TalkRandom2
+---
+// 이피네 랜덤 대화 2번(엑셀 2번 시트 20~23행).
+<<stand center ifine>>
+ifine: 가끔 이런 말이 계속 생각 나요. #right
+ifine: 너무 많은 것이 눈에 밟히고 살아가지만, 우리의 삶은 어쩔 수 없이 외면하곤 한다고요.
+ifine: 그래도, 끝까지 감지 않고 나아가는 것.
+ifine: 저는 그게 인생이라고 생각해요.
+<<unstand center>>
+===
+
+title: S1_KwForestReason
+---
+// 키워드 '숲에 있던 이유'(엑셀 2번 시트 24~27행).
+<<stand center ifine>>
+ifine: ...사정이 있었어요. #right
+ifine: 제, 사명이라고 해야 하나.
+ifine: 지금와선, 아무래도 좋아진 것 같아요.
+ifine: 역설적이고, 얄궃기만 해지네요.
+<<unstand center>>
+===
+
+title: S1_KwLostParty
+---
+// 키워드 '일행?'(엑셀 2번 시트 28~33행).
+<<stand center ifine>>
+ifine: 아, 제 일행이 있냐고요? #right
+ifine: 있었는데요, 없어졌어요.
+ifine: 분명, 중간까진 같이 왔던 거 같은데...
+ifine: 역시.. 여정 중 낮잠을 3시간이나 자버린게 그렇게 싫었던 걸까요?
+ifine: 하지만.. 새벽 5시까지 강행군을 하면, 졸릴 수밖에 없는걸요..
+ifine: 다시.. 보고싶네요.
+<<unstand center>>
+===
+
+title: S1_KwFirstVillage
+---
+// 키워드 '마을'(엑셀 2번 시트 34~38행). 작은따옴표 강조는 굵게.
+<<stand center ifine>>
+ifine: 지금 가는 마을이요? #right
+ifine: 이 일대에 도착하면서 한 번 들린 적 있어요.
+ifine: 음.. 그렇게 특이한 점 없는 평범한 마을이에요.
+ifine: 대부분 <b>인간종</b>이고 화전민과 사냥꾼, 역참꾼이 있는 그냥저냥한 촌락.
+ifine: 억세고 배타적이긴 해도, 심성이 나쁜 분들은 아니었어요.
+<<unstand center>>
+===
+
+title: S1_RepeatIfine
+---
+// 이피네 공용 반복 대사(엑셀 2번 시트 39~40행).
+<<stand center ifine>>
+ifine: 음... 지금은 딱히 떠오르는 이야기가 없네요. #right
+ifine: 가끔은 이렇게 조용히 가는 것도, 나쁘지 않잖아요?
+<<unstand center>>
+===
+
+title: S1_RepeatForestReason
+---
+// '숲에 있던 이유' 반복 대사(엑셀 2번 시트 41~43행).
+<<stand center ifine>>
+ifine: 이제와선 아무래도 좋아요. #right
+ifine: 지금은 그저, 마을에 가서 푹 쉬고 싶을 뿐이에요.
+ifine: 따뜻한 수프 한 그릇이랑 잠자리 하나면, 더 바랄 게 없겠네요..
+<<unstand center>>
+===
+
+title: S1_RepeatLostParty
+---
+// '일행?' 반복 대사(엑셀 2번 시트 44~47행).
+<<stand center ifine>>
+ifine: 정말... 낮잠 한 번 잤다고 그렇게까지... #right
+ifine: ....아, 아니 3시간은.. 좀 길었으려나...
+ifine: 그래도.. 새벽 5시까지 걸었는걸요. 정말, 어쩔 수 없었다고요...
+ifine: ...아, 혼잣말이에요! 신경쓰지 마세요!
+<<unstand center>>
+===
+
+title: S1_RepeatFirstVillage
+---
+// '마을' 반복 대사(엑셀 2번 시트 48행).
+<<stand center ifine>>
+ifine: 조금만 더 힘내요! 마을까지 이제 정말 얼마 안 남았어요~ #right
+<<unstand center>>
 ===
