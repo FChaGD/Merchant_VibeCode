@@ -56,7 +56,7 @@ namespace Game.Core
 
         private bool IsRepairing => currentPolicy != null && currentPolicy == repairPolicy;
 
-        public void RegisterFieldFormationUI(SceneUIRoot sceneUIRoot, ICaravanRosterProvider rosterProvider, IFormationRepository formationRepository, IUnitConditionRepository conditionRepository, IFieldFormationActivityRepository activityRepository, IUnitVisualReader visualReader, IPanelNavigator uiManager)
+        public void RegisterFieldFormationUI(SceneUIRoot sceneUIRoot, ICaravanRosterProvider rosterProvider, IFormationRepository formationRepository, IUnitConditionReader conditionRepository, IFieldFormationActivityRepository activityRepository, IUnitVisualReader visualReader, IPanelNavigator uiManager)
         {
             this.rosterProvider = rosterProvider;
             this.formationRepository = formationRepository;

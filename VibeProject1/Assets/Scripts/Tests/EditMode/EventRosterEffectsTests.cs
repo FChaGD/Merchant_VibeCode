@@ -50,6 +50,33 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void Join_WithHp_SetsHp_WithoutHp_DoesNot()
+        {
+            var roster = new Roster();
+            var set = new List<(string, float)>();
+            var effects = new EventRosterEffects(new Catalog("Escort01", "Warrior01"), roster, roster, new Formation(), null, null, (id, hp) => set.Add((id, hp)));
+
+            Assert.AreEqual(RosterEffectResult.Done, effects.Join("Escort01", 10));
+            Assert.AreEqual(RosterEffectResult.Done, effects.Join("Warrior01"));
+
+            CollectionAssert.AreEqual(new[] { ("Escort01", 10f) }, set, "HP를 생략하면 기록하지 않는다 - 최대 HP로 합류");
+        }
+
+        [Test]
+        public void Join_Failed_DoesNotSetHp()
+        {
+            var roster = new Roster();
+            roster.Hired.Add("Warrior01");
+            var set = 0;
+            var effects = new EventRosterEffects(new Catalog("Escort01", "Warrior01"), roster, roster, new Formation(), null, null, (_, _) => set++);
+
+            effects.Join("Warrior01", 10);
+            effects.Join("ghost", 10);
+
+            Assert.AreEqual(0, set);
+        }
+
+        [Test]
         public void Join_AlreadyHired_Or_Unknown_Skips()
         {
             var roster = new Roster();

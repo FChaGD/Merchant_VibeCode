@@ -65,7 +65,7 @@ namespace Game.Core
             registrar.TryResolve<ICaravanRosterProvider>(out var caravanRosterProvider);
             registrar.TryResolve<IFormationRepository>(out var formationRepository);
             registrar.TryResolve<IUnitVisualReader>(out var unitVisualReader); // 정비창 그림(설계 130 검진 8번)
-            registrar.TryResolve<IUnitConditionRepository>(out var unitConditionRepository);
+            registrar.TryResolve<IUnitConditionReader>(out var unitConditionRepository);
             registrar.TryResolve<ITacticsRepository>(out var tacticsRepository);
             registrar.TryResolve<ITripCurrentLocationRepository>(out var currentLocationRepository);
             registrar.TryResolve<ITripDestinationAssigner>(out var destinationAssigner);
@@ -118,7 +118,7 @@ namespace Game.Core
 
             // 상행 시작·종료·도착 처리(Docs/Refactor/2026-10-26_씬전용.md C-1) - Field 로드마다 새로 만든다(구독 없음, 호출만).
             registrar.TryResolve<ITripArrivalSink>(out var arrivalSink); // 퀘스트 최종 도착 판정(설계 107번 §6.2) - 없으면 신호 없이 도착
-            var lifecycle = new FieldTripLifecycle(unitConditionRepository, tripSignals?.Milestones, tripEndProcessor, fieldActivityRepository, currentLocationRepository, destinationAssigner, arrivalSink);
+            var lifecycle = new FieldTripLifecycle(tripSignals?.Milestones, tripEndProcessor, fieldActivityRepository, currentLocationRepository, destinationAssigner, arrivalSink);
 
             fieldUIController.RegisterFieldUI(sceneUIRoot, uiManager, sessionState, encounterManager, battleController, battleResultSource, defeatConsequenceSource, battleSimulationEvents, gameManager, sceneRevealSignal, lifecycle, currentLocationRepository, fieldActivityRepository, tripItinerary, worldMap, aftermathApplier, cargoSettlement, repairMode, cargoRecoveryPanel, dayRout, tripSignals, legDifficulty);
             BindQuestRewardCleanup(registrar, uiManager, fieldUIController, tripSignals);

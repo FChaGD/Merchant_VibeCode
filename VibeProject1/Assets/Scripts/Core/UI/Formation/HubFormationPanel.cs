@@ -35,7 +35,7 @@ namespace Game.Core
 
         private FormationLayout currentLayout;
 
-        public void RegisterFormationUI(SceneUIRoot sceneUIRoot, ICaravanRosterProvider rosterProvider, IFormationRepository repository, IUnitConditionRepository conditionRepository, IUnitVisualReader visualReader, IPanelNavigator uiManager)
+        public void RegisterFormationUI(SceneUIRoot sceneUIRoot, ICaravanRosterProvider rosterProvider, IFormationRepository repository, IUnitConditionReader conditionRepository, IUnitVisualReader visualReader, IPanelNavigator uiManager)
         {
             this.repository = repository;
             this.rosterProvider = rosterProvider;

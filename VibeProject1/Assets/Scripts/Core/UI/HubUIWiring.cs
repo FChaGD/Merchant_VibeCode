@@ -92,7 +92,7 @@ namespace Game.Core
             registrar.TryResolve<ICaravanRosterProvider>(out var caravanRosterProvider);
             registrar.TryResolve<IFormationRepository>(out var formationRepository);
             registrar.TryResolve<IUnitVisualReader>(out var unitVisualReader); // 정비창 그림(설계 130 검진 8번)
-            registrar.TryResolve<IUnitConditionRepository>(out var unitConditionRepository);
+            registrar.TryResolve<IUnitConditionReader>(out var unitConditionRepository);
             registrar.TryResolve<ITripInfoProvider>(out var tripInfoProvider);
             registrar.TryResolve<ITacticsRepository>(out var tacticsRepository);
             // ITripCurrentLocationReader 자체는 DI에 등록되지 않는다 - InMemoryTripCurrentLocationRepository는

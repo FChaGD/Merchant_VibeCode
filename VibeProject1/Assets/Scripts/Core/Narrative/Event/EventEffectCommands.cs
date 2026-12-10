@@ -72,7 +72,7 @@ namespace Game.Core
             registry.AddCommand(EventCommandSpecs.GoodsRemove, (Func<string, int, IEnumerator>)GoodsRemove);
             registry.AddCommand(EventCommandSpecs.Delay, (Func<float, IEnumerator>)Delay);
             registry.AddCommand(EventCommandSpecs.Difficulty, (Func<int, string, int, IEnumerator>)Difficulty);
-            registry.AddCommand(EventCommandSpecs.Join, (Func<string, IEnumerator>)Join);
+            registry.AddCommand(EventCommandSpecs.Join, (Func<string, int, IEnumerator>)Join);
             registry.AddCommand(EventCommandSpecs.Leave, (Func<string, IEnumerator>)Leave);
             registry.AddCommand(EventCommandSpecs.RestEnd, (Func<IEnumerator>)RestEnd);
             registry.AddCommand(EventCommandSpecs.PersonalAdd, (Func<string, int, IEnumerator>)PersonalAdd);
@@ -220,7 +220,8 @@ namespace Game.Core
             yield return Show(text);
         }
 
-        public IEnumerator Join(string characterId)
+        /// <summary>hp = 0이면 지정 없음(최대 HP로 합류, 설계 147 §8).</summary>
+        public IEnumerator Join(string characterId, int hp = 0)
         {
             if (!host.IsRunning) yield break;   // 도주·패배로 끝난 이벤트의 흘려보내는 대본 - 효과 없음
             if (Services.Roster == null)
@@ -228,7 +229,7 @@ namespace Game.Core
                 Services.Warn("<<join>>: 고용 명단이 없다 - 건너뜀");
                 yield break;
             }
-            var result = Services.Roster.Join(characterId);
+            var result = Services.Roster.Join(characterId, hp);
             if (result != RosterEffectResult.Done)
             {
                 Services.Warn($"<<join {characterId}>>: {result} - 건너뜀");

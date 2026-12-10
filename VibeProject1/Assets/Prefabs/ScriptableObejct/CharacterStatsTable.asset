@@ -24,6 +24,7 @@ MonoBehaviour:
     MoraleSyncRate: 5
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 30
   - Id: Warrior02
     MercenaryClass: Warrior
     MaxHp: 100
@@ -35,6 +36,7 @@ MonoBehaviour:
     MoraleSyncRate: 5
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 28
   - Id: Warrior03
     MercenaryClass: Warrior
     MaxHp: 100
@@ -46,6 +48,7 @@ MonoBehaviour:
     MoraleSyncRate: 5
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 32
   - Id: Warrior04
     MercenaryClass: Warrior
     MaxHp: 100
@@ -57,6 +60,7 @@ MonoBehaviour:
     MoraleSyncRate: 5
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 27
   - Id: Warrior05
     MercenaryClass: Warrior
     MaxHp: 100
@@ -68,6 +72,7 @@ MonoBehaviour:
     MoraleSyncRate: 5
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 33
   - Id: Archer01
     MercenaryClass: Archer
     MaxHp: 70
@@ -79,6 +84,7 @@ MonoBehaviour:
     MoraleSyncRate: 5
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 22
   - Id: Archer02
     MercenaryClass: Archer
     MaxHp: 70
@@ -90,6 +96,7 @@ MonoBehaviour:
     MoraleSyncRate: 5
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 25
   - Id: Archer03
     MercenaryClass: Archer
     MaxHp: 70
@@ -101,6 +108,7 @@ MonoBehaviour:
     MoraleSyncRate: 5
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 20
   - Id: Archer04
     MercenaryClass: Archer
     MaxHp: 70
@@ -112,6 +120,7 @@ MonoBehaviour:
     MoraleSyncRate: 5
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 24
   - Id: Archer05
     MercenaryClass: Archer
     MaxHp: 70
@@ -123,6 +132,7 @@ MonoBehaviour:
     MoraleSyncRate: 5
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 23
   - Id: ShieldBearer01
     MercenaryClass: ShieldBearer
     MaxHp: 150
@@ -134,6 +144,7 @@ MonoBehaviour:
     MoraleSyncRate: 3
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 38
   - Id: ShieldBearer02
     MercenaryClass: ShieldBearer
     MaxHp: 150
@@ -145,6 +156,7 @@ MonoBehaviour:
     MoraleSyncRate: 3
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 35
   - Id: ShieldBearer03
     MercenaryClass: ShieldBearer
     MaxHp: 150
@@ -156,6 +168,7 @@ MonoBehaviour:
     MoraleSyncRate: 3
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 40
   - Id: ShieldBearer04
     MercenaryClass: ShieldBearer
     MaxHp: 150
@@ -167,6 +180,7 @@ MonoBehaviour:
     MoraleSyncRate: 3
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 36
   - Id: ShieldBearer05
     MercenaryClass: ShieldBearer
     MaxHp: 150
@@ -178,6 +192,7 @@ MonoBehaviour:
     MoraleSyncRate: 3
     HireCost: 1000
     ExcludeFromHiring: 0
+    SelfRecoveryRate: 37
   - Id: Escort01
     MercenaryClass: Warrior
     MaxHp: 100
@@ -189,3 +204,4 @@ MonoBehaviour:
     MoraleSyncRate: 5
     HireCost: 1000
     ExcludeFromHiring: 1
+    SelfRecoveryRate: 30

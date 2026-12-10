@@ -64,6 +64,7 @@ namespace Game.Core
             registrar.TryResolve(out IHiredCharacterRemover remover);
             registrar.TryResolve(out IFormationRepository formation);
             registrar.TryResolve(out IFieldFormationActivityRepository activities);
+            registrar.TryResolve(out IUnitConditionRepository conditions);   // 합류 HP(설계 147 §8)
 
             return new EventEffectServices
             {
@@ -77,7 +78,8 @@ namespace Game.Core
                     : null,
                 // Hub에는 진행 중 배치 활동이 없어 "바쁨"은 상행에서만 참이 된다(설계 109 §5.6).
                 Roster = roster != null
-                    ? new EventRosterEffects(catalog, roster, remover, formation, id => activities != null && activities.IsUnitBusy(id), id => activities?.Cancel(id))
+                    ? new EventRosterEffects(catalog, roster, remover, formation, id => activities != null && activities.IsUnitBusy(id), id => activities?.Cancel(id),
+                        conditions != null ? conditions.SetCurrentHp : null)
                     : null,
                 Warn = message => Debug.LogWarning(message),
             };

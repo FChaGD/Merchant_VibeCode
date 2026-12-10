@@ -7,6 +7,11 @@ namespace Game.Core
     /// <summary>판정 신호 수신(설계 87 §6.3).</summary>
     public interface ITripCheckSignal
     {
+        /// <summary>
+        /// 자가 회복 신호(설계 147 §4.3) - 전투 판정과 같은 5초 시점에 그 직전에 낸다. 인카운터 판정과 별개 신호인 이유: 랜덤 전투가 꺼진 구간에도
+        /// 회복은 돌아야 하고, 같은 시점에 전투가 나도 회복이 먼저 적용돼야 한다 - 순서를 구독 순서가 아니라 시계가 보장한다.
+        /// </summary>
+        event Action RecoveryCheck;
         event Action BattleCheck;
         event Action DialogueCheck;
         event Action EventCheck;
@@ -25,6 +30,7 @@ namespace Game.Core
         private ISessionState session;
         private ITripMilestoneSource milestones;
 
+        public event Action RecoveryCheck;
         public event Action BattleCheck;
         public event Action DialogueCheck;
         public event Action EventCheck;
@@ -49,7 +55,10 @@ namespace Game.Core
             {
                 switch (kind)
                 {
-                    case TripCheckKind.Battle: BattleCheck?.Invoke(); break;
+                    case TripCheckKind.Battle:
+                        RecoveryCheck?.Invoke();
+                        BattleCheck?.Invoke();
+                        break;
                     case TripCheckKind.Dialogue: DialogueCheck?.Invoke(); break;
                     default: EventCheck?.Invoke(); break;
                 }

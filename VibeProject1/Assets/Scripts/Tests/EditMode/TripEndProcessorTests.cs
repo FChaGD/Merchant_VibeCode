@@ -34,22 +34,15 @@ namespace Game.Core.Tests
             public bool TryRemoveHired(string id) => Units.RemoveAll(u => u.Id == id) > 0;
         }
 
-        private class Conditions : IUnitConditionRepository
+        private class Conditions : IUnitConditionReader
         {
             public readonly HashSet<string> Dead = new();
-            public int ResetCount;
             public bool TryGetCurrentHp(string unitId, out float currentHp)
             {
                 currentHp = 0;
                 return false;
             }
             public bool IsDead(string unitId) => Dead.Contains(unitId);
-            public void ApplyBattleResult(string unitId, float currentHp, bool died) { }
-            public void ResetAllToFull()
-            {
-                ResetCount++;
-                Dead.Clear();
-            }
         }
 
         private class Formation : IFormationRepository
@@ -75,7 +68,7 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void Finish_ClearsDeadFromLayout_RemovesFromRoster_Records_ThenResets()
+        public void Finish_ClearsDeadFromLayout_RemovesFromRoster_Records()
         {
             var roster = new Roster();
             roster.Units.Add(new Merc("alive"));
@@ -93,11 +86,10 @@ namespace Game.Core.Tests
             Assert.IsNull(formation.Layout.GetUnitId(1));
             Assert.AreEqual(1, roster.Units.Count);
             CollectionAssert.AreEqual(new[] { "dead" }, deceased.Recorded);
-            Assert.AreEqual(1, conditions.ResetCount);
         }
 
         [Test]
-        public void Finish_NoDead_OnlyResets()
+        public void Finish_NoDead_DoesNotReapplyLayout()
         {
             var roster = new Roster();
             roster.Units.Add(new Merc("alive"));
@@ -109,7 +101,7 @@ namespace Game.Core.Tests
             new TripEndProcessor(roster, conditions, formation, roster, new Deceased()).Finish();
 
             Assert.AreEqual(0, applied, "사망자가 없으면 배치를 다시 적용하지 않는다");
-            Assert.AreEqual(1, conditions.ResetCount);
+            Assert.AreEqual(1, roster.Units.Count);
         }
 
         [Test]

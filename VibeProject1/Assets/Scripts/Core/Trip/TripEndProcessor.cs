@@ -3,18 +3,19 @@ using System.Collections.Generic;
 namespace Game.Core
 {
     /// <summary>
-    /// 상행 종료(마을 도착 — 정상 도착·궤주 귀환) 처리(Docs/설계/81번 §6.4). 사망 캐릭터를 배치·상단에서 영구히 빼고 사망 기록에 남긴 뒤
-    /// 전원 상태를 초기화한다. 초기화가 사망 플래그를 지우므로 제거를 먼저 한다. 의존성은 전부 선택적 - 없으면 그 단계만 건너뛴다.
+    /// 상행 종료(마을 도착 — 정상 도착·궤주 귀환) 처리(Docs/설계/81번 §6.4). 사망 캐릭터를 배치·상단에서 영구히 빼고 사망 기록에 남긴다.
+    /// 전원 회복은 없다(기획 146 §3.1) - 도착 시 자가 회복은 회복 매니저가 상행 종료 신호로 하고, 사망 기록 정리는 저장소가 로스터 변경으로 한다(설계 147).
+    /// 의존성은 전부 선택적 - 없으면 그 단계만 건너뛴다.
     /// </summary>
     public sealed class TripEndProcessor
     {
         private readonly ICaravanRosterProvider roster;
-        private readonly IUnitConditionRepository conditions;
+        private readonly IUnitConditionReader conditions;
         private readonly IFormationRepository formation;
         private readonly IHiredCharacterRemover remover;
         private readonly IDeceasedCharacterRecorder deceased;
 
-        public TripEndProcessor(ICaravanRosterProvider roster, IUnitConditionRepository conditions, IFormationRepository formation, IHiredCharacterRemover remover, IDeceasedCharacterRecorder deceased)
+        public TripEndProcessor(ICaravanRosterProvider roster, IUnitConditionReader conditions, IFormationRepository formation, IHiredCharacterRemover remover, IDeceasedCharacterRecorder deceased)
         {
             this.roster = roster;
             this.conditions = conditions;
@@ -35,7 +36,6 @@ namespace Game.Core
                     if (remover != null && remover.TryRemoveHired(id)) deceased?.Record(id);
                 }
             }
-            conditions?.ResetAllToFull();
         }
 
         // 로스터를 순회하는 동안 제거하지 않도록 먼저 모은다.

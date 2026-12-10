@@ -17,9 +17,11 @@ namespace Game.Core
         private readonly IFormationRepository formation;
         private readonly Func<string, bool> isActivityBusy;
         private readonly Action<string> cancelActivity;
+        private readonly Action<string, float> setJoinHp;
 
+        /// <param name="setJoinHp">합류 HP 기록(설계 147 §8) - HP 저장소가 없으면 null, 지정 HP를 무시하고 최대 HP로 합류한다.</param>
         public EventRosterEffects(ICharacterCatalogReader catalog, IHiredCharacterRoster roster, IHiredCharacterRemover remover, IFormationRepository formation,
-            Func<string, bool> isActivityBusy, Action<string> cancelActivity)
+            Func<string, bool> isActivityBusy, Action<string> cancelActivity, Action<string, float> setJoinHp = null)
         {
             this.catalog = catalog;
             this.roster = roster;
@@ -27,18 +29,22 @@ namespace Game.Core
             this.formation = formation;
             this.isActivityBusy = isActivityBusy ?? (_ => false);
             this.cancelActivity = cancelActivity ?? (_ => { });
+            this.setJoinHp = setJoinHp;
         }
 
         public bool IsHired(string characterId) => roster != null && roster.IsHired(characterId);
 
         public string NameOf(string characterId) => catalog != null && catalog.TryGet(characterId, out var profile) ? profile.Name : characterId;
 
-        public RosterEffectResult Join(string characterId)
+        /// <summary>hp > 0이면 합류 뒤 그 HP로 기록한다(명단에 들어간 뒤라야 저장소가 최대 HP를 알 수 있다). 0 이하는 지정 없음.</summary>
+        public RosterEffectResult Join(string characterId, int hp = 0)
         {
             if (catalog == null || characterId == null || !catalog.TryGet(characterId, out _)) return RosterEffectResult.UnknownCharacter;
             if (roster == null) return RosterEffectResult.Failed;
             if (roster.IsHired(characterId)) return RosterEffectResult.AlreadyHired;
-            return roster.TryAddHired(characterId) ? RosterEffectResult.Done : RosterEffectResult.Failed;
+            if (!roster.TryAddHired(characterId)) return RosterEffectResult.Failed;
+            if (hp > 0) setJoinHp?.Invoke(characterId, hp);
+            return RosterEffectResult.Done;
         }
 
         public RosterEffectResult Leave(string characterId)

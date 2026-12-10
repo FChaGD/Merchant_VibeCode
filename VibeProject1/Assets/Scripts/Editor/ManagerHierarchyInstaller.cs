@@ -275,6 +275,10 @@ namespace Game.Core.Editor
             var unitConditionRepository = EditorUIBuilder.GetOrCreateManager<InMemoryUnitConditionRepository>(uiManager.transform, nameof(InMemoryUnitConditionRepository));
             EditorTableWiring.WireCharacterStatsTable(unitConditionRepository);
 
+            // HP 회복(설계 147 §5) - 전투 결과·5초 회복 신호·상행 종료·숙소 하루를 받아 저장소에 기록한다. 숙소 회복 연결 지점(IRestDayRecovery)의 구현체.
+            // 스탯 테이블은 저장소만 든다(자기 회복 능력도 저장소가 조회).
+            var characterRecoveryManager = EditorUIBuilder.GetOrCreateManager<CharacterRecoveryManager>(uiManager.transform, nameof(CharacterRecoveryManager));
+
             // 방향성 지시 UI(TacticsPanel)가 반영할 대상 - 배치와 같은 성격의 인메모리 저장소.
             var tacticsRepository = EditorUIBuilder.GetOrCreateManager<InMemoryTacticsRepository>(uiManager.transform, nameof(InMemoryTacticsRepository));
             EditorTableWiring.WirePartyPolicyCatalog(tacticsRepository);
@@ -428,6 +432,7 @@ namespace Game.Core.Editor
                 encounterContentProvider,
                 innRestService,
                 innRestEventCoordinator,
+                characterRecoveryManager,
                 caravanAssetSaleService,
                 questManager,
                 reputationManager,

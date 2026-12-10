@@ -18,6 +18,7 @@ namespace Game.Core
         public float MoraleSyncRate;
         public int HireCost;
         public bool ExcludeFromHiring; // 고용 후보 제외(이벤트 전용 캐릭터, Docs/설계/89번 §5.5)
+        public float SelfRecoveryRate; // 자기 회복 능력(퍼센트 0~100) - 자가 회복 상한 계산용(기획 146 §3.4, 설계 147 §7). 전투 중엔 쓰지 않아 BattleUnitStats에 넣지 않는다
     }
 
     /// <summary>

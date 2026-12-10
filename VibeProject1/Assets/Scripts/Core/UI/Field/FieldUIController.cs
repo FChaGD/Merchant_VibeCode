@@ -131,7 +131,7 @@ namespace Game.Core
             }
 
             SetTopLevelButtonsInteractable(true);
-            lifecycle.BeginTrip(); // 전원 만피 출발 + 상행 시작 신호
+            lifecycle.BeginTrip(); // 상행 시작 신호(HP는 리셋하지 않는다 - 기획 146 §3.1)
             legCoordinator.BeginFirstLeg(); // 구간마다 소요시간이 다르다(Docs/설계/76번 §6.2)
             if (fadeGauge) gaugeView.FadeIn();
         }

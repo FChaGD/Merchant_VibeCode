@@ -8,7 +8,6 @@ namespace Game.Core
     /// </summary>
     public sealed class FieldTripLifecycle : ITripFinisher
     {
-        private readonly IUnitConditionRepository conditions;
         private readonly ITripMilestoneSink milestones;
         private readonly TripEndProcessor endProcessor;
         private readonly IFieldFormationActivityRepository activities;
@@ -16,9 +15,8 @@ namespace Game.Core
         private readonly ITripDestinationAssigner destination;
         private readonly ITripArrivalSink arrival;
 
-        public FieldTripLifecycle(IUnitConditionRepository conditions, ITripMilestoneSink milestones, TripEndProcessor endProcessor, IFieldFormationActivityRepository activities, ITripCurrentLocationRepository currentLocation, ITripDestinationAssigner destination, ITripArrivalSink arrival = null)
+        public FieldTripLifecycle(ITripMilestoneSink milestones, TripEndProcessor endProcessor, IFieldFormationActivityRepository activities, ITripCurrentLocationRepository currentLocation, ITripDestinationAssigner destination, ITripArrivalSink arrival = null)
         {
-            this.conditions = conditions;
             this.milestones = milestones;
             this.endProcessor = endProcessor;
             this.activities = activities;
@@ -27,18 +25,18 @@ namespace Game.Core
             this.arrival = arrival;
         }
 
-        /// <summary>상행 시작(화면이 드러난 뒤) - 전원 만피로 출발(기획 13번 §4-1, 설계 15번 §4), 이번 상행 기록·판정 시계·정지 원인 초기화(설계 87번 §6.4).</summary>
-        public void BeginTrip()
-        {
-            conditions?.ResetAllToFull();
-            milestones?.Raise(TripMilestone.TripStarted);
-        }
+        /// <summary>
+        /// 상행 시작(화면이 드러난 뒤) - 이번 상행 기록·판정 시계·정지 원인 초기화(설계 87번 §6.4). HP는 리셋하지 않는다 - 직전 상태로 출발한다(기획 146 §3.1).
+        /// </summary>
+        public void BeginTrip() => milestones?.Raise(TripMilestone.TripStarted);
 
-        /// <summary>상행 종료 = 사망 제거 + 전원 회복(기획 13번 §4-3, 설계 81번 §6.4). 처리기가 없어도 회복은 유지한다.</summary>
+        /// <summary>
+        /// 상행 종료 = 사망 제거(설계 81번 §6.4) → 종료 신호. 종료 신호를 받은 회복 매니저가 자가 회복 상한까지 즉시 회복한다(설계 147 §5) -
+        /// 최종 도착·궤주 귀환이 모두 이 경로라 두 경우 모두 회복된다(기획 146 §3.3). 사망자를 먼저 빼야 회복 대상에서 빠진다.
+        /// </summary>
         public void FinishTrip()
         {
-            if (endProcessor != null) endProcessor.Finish();
-            else conditions?.ResetAllToFull();
+            endProcessor?.Finish();
             milestones?.Raise(TripMilestone.TripEnded);
         }
 

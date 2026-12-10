@@ -60,6 +60,7 @@ namespace Game.Core.Editor
                     Range = EditorTableReader.ParseFloat(row, "Range"),
                     MoraleSyncRate = EditorTableReader.ParseFloat(row, "MoraleSyncRate"),
                     HireCost = EditorTableReader.ParseInt(row, "HireCost"),
+                    SelfRecoveryRate = EditorTableReader.ParseFloat(row, "SelfRecoveryRate"),
                     // 선택 열(설계 89 §5.5) - 열이 없거나 비어 있으면 false. 기존 워크북도 그대로 임포트된다.
                     ExcludeFromHiring = row.TryGetValue("ExcludeFromHiring", out var exclude) && !string.IsNullOrWhiteSpace(exclude)
                         && EditorTableReader.ParseBool(row, "ExcludeFromHiring"),
@@ -101,6 +102,11 @@ namespace Game.Core.Editor
                 {
                     throw new FormatException($"CharacterStats '{entry.Id}'의 직업 '{entry.MercenaryClass}'이(가) MercenaryClassStrings 시트에 없다.");
                 }
+                // 퍼센트(기획 146 §3.4) - 런타임 계산이 잘라 쓰므로 잘못된 값이 조용히 보정되지 않게 임포트에서 막는다.
+                if (entry.SelfRecoveryRate < 0f || entry.SelfRecoveryRate > 100f)
+                {
+                    throw new FormatException($"CharacterStats '{entry.Id}'의 SelfRecoveryRate {entry.SelfRecoveryRate}이(가) 0~100 범위를 벗어난다.");
+                }
             }
         }
 
@@ -125,6 +131,7 @@ namespace Game.Core.Editor
                 element.FindPropertyRelative("MoraleSyncRate").floatValue = entry.MoraleSyncRate;
                 element.FindPropertyRelative("HireCost").intValue = entry.HireCost;
                 element.FindPropertyRelative("ExcludeFromHiring").boolValue = entry.ExcludeFromHiring;
+                element.FindPropertyRelative("SelfRecoveryRate").floatValue = entry.SelfRecoveryRate;
             }
             so.ApplyModifiedProperties();
             EditorUtility.SetDirty(asset);

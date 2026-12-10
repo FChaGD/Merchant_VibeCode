@@ -88,6 +88,34 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void RecoveryCheck_FiresRightBeforeEachBattleCheck()
+        {
+            // 같은 판정 시점에 인카운터가 나도 회복이 먼저 적용돼야 한다(기획 146 §3.3, 설계 147 §4.3).
+            var log = new List<string>();
+            checks.RecoveryCheck += () => log.Add("R");
+            checks.BattleCheck += () => log.Add("B");
+
+            session.ElapsedSeconds = 11f;
+            session.RaiseMoved(11f);
+
+            CollectionAssert.AreEqual(new[] { "R", "B", "R", "B" }, log);
+        }
+
+        [Test]
+        public void RecoveryCheck_NotOnArrivalTick()
+        {
+            var recoveries = 0;
+            checks.RecoveryCheck += () => recoveries++;
+            var clock = new TripLegClock(61f);
+            session.Move(clock, 59f);
+            recoveries = 0;
+
+            session.Move(clock, 20f);
+
+            Assert.AreEqual(0, recoveries, "도착은 상행 종료의 즉시 회복이 맡는다");
+        }
+
+        [Test]
         public void FrameSkip_MidLeg_AdvancesAllCrossedDaysAtOnce()
         {
             session.RaiseMoved(95f);

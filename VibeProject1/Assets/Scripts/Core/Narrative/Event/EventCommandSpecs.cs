@@ -77,7 +77,8 @@ namespace Game.Core
             // days 방식만 3번째 인자(일수)를 받는다 - 방식별 개수는 DifficultyArgCount.
             new EventCommandSpec(Difficulty, "<<difficulty 증감 leg|permanent>> 또는 <<difficulty 증감 days 양수>>", EventCommandPlaces.Trip, 2,
                 EventArgKind.Int, EventArgKind.DifficultyMode, EventArgKind.PositiveInt),
-            new EventCommandSpec(Join, "<<join 캐릭터Id>>", 1, EventArgKind.CharacterId),
+            // 합류 HP(설계 147 §8) - 생략 시 최대 HP. 빈사 합류 연출용(기획 146 §3.5).
+            new EventCommandSpec(Join, "<<join 캐릭터Id [HP]>>", 1, EventArgKind.CharacterId, EventArgKind.PositiveInt),
             new EventCommandSpec(Leave, "<<leave 캐릭터Id>>", 1, EventArgKind.CharacterId),
             // 휴식 강제 종료(설계 109 §5.4) - 그날을 미성립으로 끝낸다. 대본은 끝까지 진행한다.
             new EventCommandSpec(RestEnd, "<<rest_end>>", EventCommandPlaces.Rest, 0),

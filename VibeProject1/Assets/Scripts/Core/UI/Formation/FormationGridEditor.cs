@@ -38,7 +38,7 @@ namespace Game.Core
         private IFormationAreaOutline areaOutline;
 
         private ICaravanRosterProvider rosterProvider;
-        private IUnitConditionRepository conditionRepository;
+        private IUnitConditionReader conditionRepository;
 
         private FormationLayout displayLayout;
         // 마차가 없어질 때(또는 마차 없이 열 때) 기준 칸으로 화면을 옮기기 위한 직전 마차 수. -1 = 방금 열림.
@@ -118,7 +118,7 @@ namespace Game.Core
         // 재배정될 때마다 다시 칠하므로, 편집기는 따로 다시 적용하지 않는다. null = 해제.
         public void SetCellTints(IReadOnlyDictionary<int, Color> tints) => gridView?.SetCellTints(tints);
 
-        public void SetSources(ICaravanRosterProvider rosterProvider, IUnitConditionRepository conditionRepository, IUnitVisualReader visualReader)
+        public void SetSources(ICaravanRosterProvider rosterProvider, IUnitConditionReader conditionRepository, IUnitVisualReader visualReader)
         {
             this.rosterProvider = rosterProvider;
             this.conditionRepository = conditionRepository;
