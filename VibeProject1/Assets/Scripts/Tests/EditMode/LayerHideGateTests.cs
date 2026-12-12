@@ -124,6 +124,24 @@ namespace Game.Core.Tests
             Assert.IsTrue(layer.blocksRaycasts);
         }
 
+        // 페이드 중 버튼 차단(설계 149 §3.4) - 비활성 색으로 바뀌지 않게 interactable은 그대로 둔다.
+        [Test]
+        public void BlockInputKeepLook_KeepsInteractable_BlocksRaycast()
+        {
+            var keep = new Condition();
+            var block = new Condition();
+            gate.Register(new[] { new LayerHideRule(keep, new[] { layer }, LayerHideMode.BlockInputKeepLook), new LayerHideRule(block, new[] { layer }, LayerHideMode.BlockInput) });
+            keep.Set(true);
+            Assert.AreEqual(1f, layer.alpha);
+            Assert.IsTrue(layer.interactable);
+            Assert.IsFalse(layer.blocksRaycasts);
+            block.Set(true);
+            Assert.IsFalse(layer.interactable, "일반 차단이 함께 걸리면 비활성");
+            block.Set(false);
+            keep.Set(false);
+            Assert.IsTrue(layer.blocksRaycasts);
+        }
+
         [Test]
         public void LayerHideGate_HideWinsOverBlock()
         {

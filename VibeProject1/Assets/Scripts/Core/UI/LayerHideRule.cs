@@ -19,6 +19,10 @@ namespace Game.Core
     {
         Hide,
         BlockInput,
+        /// <summary>
+        /// 입력 차단 + 버튼 모습 유지(설계 149 §3.4). BlockInput은 버튼을 비활성 색으로 바꿔, 화면이 어두워지는 동안 버튼이 먼저 흐려진다.
+        /// </summary>
+        BlockInputKeepLook,
     }
 
     /// <summary>조건이 참인 동안 숨기거나 입력을 막을 레이어 목록(Docs/Refactor/2026-10-26_공통.md B-4). 씬 배선이 규칙표로 등록한다.</summary>

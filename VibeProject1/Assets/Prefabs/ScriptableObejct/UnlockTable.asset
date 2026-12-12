@@ -44,8 +44,8 @@ MonoBehaviour:
   - Id: 5
     Key: Currency.Gold
     Panel: CurrencyPanel
-    Condition: 
-    Note: "\uB3C8\uC744 \uC4F8 \uD544\uC694\uAC00 \uC0DD\uAE38 \uB54C(\uBBF8\uC815)"
+    Condition: flag:dinyal_shown
+    Note: "#3(148 17\uD589)"
     Name: "\uC7AC\uD654 HUD \uB514\uB0D8 \uCE78"
     Description: 
   - Id: 6
@@ -128,8 +128,8 @@ MonoBehaviour:
   - Id: 17
     Key: Facility.Inn
     Panel: 
-    Condition: 
-    Note: '#3'
+    Condition: seen:S3_VillageEnter
+    Note: "#3(148 13\uD589)"
     Name: "\uC219\uC18C \uC2DC\uC124"
     Description: 
   - Id: 18
@@ -194,4 +194,25 @@ MonoBehaviour:
     Condition: seen:Opening
     Note: "#2 \uCCAB \uC774\uB3D9\uBD80\uD130 \uBCF4\uC784"
     Name: "Field \uC774\uB3D9 \uAC8C\uC774\uC9C0 \uBC14"
+    Description: 
+  - Id: 27
+    Key: Inn.Leave
+    Panel: 
+    Condition: seen:S3_NightResolve
+    Note: "#3 \uCCAB\uB0A0 \uBC24 \uB4A4"
+    Name: "\uC219\uC18C \uB098\uAC00\uAE30\xB7\uD734\uC2DD \uC911\uB2E8"
+    Description: 
+  - Id: 28
+    Key: Inn.RestDays
+    Panel: 
+    Condition: 
+    Note: "\uC544\uB8FB\uBC14\uC0AC \uC774\uD6C4"
+    Name: "\uD734\uC2DD \uC77C\uC218 \uC870\uC808"
+    Description: 
+  - Id: 29
+    Key: GoldConversion
+    Panel: 
+    Condition: 
+    Note: '#5'
+    Name: "\uB514\uB0D8 \uBCC0\uD658 \uCC3D"
     Description: 

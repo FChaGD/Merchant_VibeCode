@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Game.Core
 {
@@ -10,6 +11,8 @@ namespace Game.Core
         void Stand(DialogueSide side, string speakerId, float brightnessPercent);
         void Unstand(DialogueSide side);
         void SetFrame(DialogueWindow frame);
+        /// <summary>자리 그림 크기(설계 149 §4.3). scale 1 = 원래 크기, seconds 동안 부드럽게 바뀐다(0 = 즉시).</summary>
+        void SetScale(DialogueSide side, float scale, float seconds);
     }
 
     /// <summary>인물 등장 연출 화면(설계 140 §6) - 끝나면(클릭으로 닫힘) onDone.</summary>
@@ -42,14 +45,16 @@ namespace Game.Core
         public const string Unstand = "unstand";
         public const string Intro = "intro";
         public const string Frame = "frame";
+        public const string StandScale = "stand_scale";
 
-        public static bool IsKnown(string name) => name == Stand || name == Unstand || name == Intro || name == Frame;
+        public static bool IsKnown(string name) => name == Stand || name == Unstand || name == Intro || name == Frame || name == StandScale;
 
         public static string UsageOf(string name) => name switch
         {
             Stand => "<<stand left|center|right 인물Id [밝기0~100]>>",
             Intro => "<<intro 인물Id>>",
             Frame => "<<frame dialogue|narration>>",
+            StandScale => "<<stand_scale left|center|right 배율% [초]>>",
             _ => "<<unstand left|center|right>>",
         };
 
@@ -57,6 +62,11 @@ namespace Game.Core
         {
             if (name == Unstand) return args.Count == 1 && TryParseSide(args[0], out _);
             if (name == Intro) return args.Count == 1;
+            if (name == StandScale)
+            {
+                return args.Count is 2 or 3 && TryParseSide(args[0], out _) && int.TryParse(args[1], out var p) && p > 0
+                    && (args.Count == 2 || (float.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var s) && s >= 0f));
+            }
             if (name == Frame) return args.Count == 1 && TryParseFrame(args[0], out _);
             if (name != Stand || args.Count < 2 || args.Count > 3 || !TryParseSide(args[0], out _)) return false;
             return args.Count == 2 || (int.TryParse(args[2], out var b) && b >= 0 && b <= 100);
@@ -102,6 +112,7 @@ namespace Game.Core
             registry.AddCommand(DialogueStageCommands.Unstand, (Action<string>)Unstand);
             registry.AddCommand(DialogueStageCommands.Intro, (Func<string, IEnumerator>)Intro);
             registry.AddCommand(DialogueStageCommands.Frame, (Action<string>)Frame);
+            registry.AddCommand(DialogueStageCommands.StandScale, (Action<string, int, float>)StandScale);
         }
 
         public void Enter(IDialogueStageCommandTarget target) => current = target;
@@ -136,6 +147,14 @@ namespace Game.Core
         {
             if (!TryTarget(DialogueStageCommands.Unstand, side, out var target, out var parsed)) return;
             target.Unstand(parsed);
+        }
+
+        /// <summary>그림 크기 변경(설계 149 §4.3) - 대본은 기다리지 않는다. 다음 대사가 나오는 동안 시점이 다가가는 연출(148 35행)이라서다.</summary>
+        public void StandScale(string side, int percent, float seconds = 0f)
+        {
+            if (!TryTarget(DialogueStageCommands.StandScale, side, out var target, out var parsed)) return;
+            if (percent <= 0) warn($"<<stand_scale {side} {percent}>>: 배율은 양수다 - 건너뜀");
+            else target.SetScale(parsed, percent / 100f, Math.Max(0f, seconds));
         }
 
         /// <summary>대사 출력 창 선택(기획 135 §4) - 해설만 있는 장면은 narration.</summary>

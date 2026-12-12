@@ -100,6 +100,47 @@ namespace Game.Core.Tests
             Assert.IsTrue(outcome.Value.Completed);
         }
 
+        private sealed class Stage : IOpeningStageTarget
+        {
+            public string Background;
+            public int Resets;
+            public void SetVignette(OpeningVignette mode) { }
+            public void SetBackground(string key, float fadeSeconds, Action onDone) { Background = key; onDone(); }
+            public void SetCurtain(bool covered, float seconds, Action onDone) => onDone?.Invoke();
+            public void ResetStage() => Resets++;
+        }
+
+        [Test]
+        public void StageEffects_EnterDuringEvent_ResetAfter()
+        {
+            var warnings = new List<string>();
+            var effects = new OpeningStageCommandRouter(warnings.Add);
+            var stage = new Stage();
+            session = new RestEventSession(new RestEventSessionSources
+            {
+                Content = content, History = history, HistoryWriter = history, Runner = runner, Router = router, EffectsRouter = effects,
+            });
+            session.BindScreens(new FakeScreens());
+            session.BindStage(stage);
+
+            effects.Background("inn_night").MoveNext();
+            Assert.IsNull(stage.Background, "이벤트 밖에서는 대상이 없다");
+            Assert.AreEqual(1, warnings.Count);
+
+            session.TryStartFixed(_ => { });
+            effects.Background("inn_night").MoveNext();
+            Assert.AreEqual("inn_night", stage.Background);
+            runner.Complete(true);
+            Assert.AreEqual(1, stage.Resets, "장막·필터가 다음 이벤트에 남지 않는다");
+            effects.Background("village").MoveNext();
+            Assert.AreEqual("inn_night", stage.Background, "끝나면 대상이 빠진다");
+
+            history.ResetTrip();
+            session.TryStartFixed(_ => { });
+            session.Abort();
+            Assert.AreEqual(2, stage.Resets);
+        }
+
         [Test]
         public void RestEndCommand_ReachesSession()
         {

@@ -38,6 +38,8 @@ namespace Game.Core
         public PointerPressRelay RestPress { get; private set; }
         public GameObject RestTooltip { get; private set; }
         public TMP_Text RestTooltipText { get; private set; }
+        /// <summary>우측 물품 영역 전체 - 탭이 하나도 해금되지 않았으면 숨긴다(설계 149 §6).</summary>
+        public GameObject TabPanel { get; private set; }
         public IReadOnlyList<InnTabElements> Tabs { get; private set; }
 
         public static bool TryBind(SceneUIRoot sceneUIRoot, IReadOnlyList<InventoryPopupSpec> tabSpecs, out InnElements elements)
@@ -54,7 +56,8 @@ namespace Game.Core
                 & InventoryArrangementElements.TryGet(sceneUIRoot, InnUIElementIds.RestButton, out PointerHoverRelay restHover)
                 & InventoryArrangementElements.TryGet(sceneUIRoot, InnUIElementIds.RestButton, out PointerPressRelay restPress)
                 & InventoryArrangementElements.TryGet(sceneUIRoot, InnUIElementIds.RestTooltip, out RectTransform restTooltip)
-                & InventoryArrangementElements.TryGet(sceneUIRoot, InnUIElementIds.RestTooltipText, out TMP_Text restTooltipText);
+                & InventoryArrangementElements.TryGet(sceneUIRoot, InnUIElementIds.RestTooltipText, out TMP_Text restTooltipText)
+                & InventoryArrangementElements.TryGet(sceneUIRoot, InnUIElementIds.TabPanel, out RectTransform tabPanel);
 
             var tabs = new List<InnTabElements>();
             foreach (var spec in tabSpecs)
@@ -81,6 +84,7 @@ namespace Game.Core
                 RestPress = restPress,
                 RestTooltip = restTooltip.gameObject,
                 RestTooltipText = restTooltipText,
+                TabPanel = tabPanel.gameObject,
                 Tabs = tabs,
             };
             return true;

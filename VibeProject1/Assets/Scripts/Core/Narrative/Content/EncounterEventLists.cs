@@ -12,6 +12,7 @@ namespace Game.Core
         private readonly List<EventEntry> trip = new();
         private readonly List<EventEntry> rest = new();
         private readonly List<EventEntry> arrival = new();
+        private readonly List<EventEntry> town = new();
 
         public EncounterEventLists(IReadOnlyList<EventEntry> all)
         {
@@ -19,7 +20,7 @@ namespace Game.Core
             foreach (var e in all)
             {
                 if (e == null) continue;
-                (e.Place switch { EventPlace.Rest => rest, EventPlace.Arrival => arrival, _ => trip }).Add(e);
+                (e.Place switch { EventPlace.Rest => rest, EventPlace.Arrival => arrival, EventPlace.Town => town, _ => trip }).Add(e);
             }
         }
 
@@ -28,6 +29,7 @@ namespace Game.Core
             EventPlace.Trip => trip,
             EventPlace.Rest => rest,
             EventPlace.Arrival => arrival,
+            EventPlace.Town => town,
             _ => Array.Empty<EventEntry>(),
         };
     }

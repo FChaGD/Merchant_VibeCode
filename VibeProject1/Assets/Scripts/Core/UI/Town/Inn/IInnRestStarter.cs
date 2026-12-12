@@ -6,6 +6,7 @@ namespace Game.Core
     /// </summary>
     public interface IInnRestStarter
     {
-        void Begin(int days);
+        /// <param name="forced">중단·랜덤 이벤트 없는 휴식(설계 149 §6).</param>
+        void Begin(int days, bool forced);
     }
 }

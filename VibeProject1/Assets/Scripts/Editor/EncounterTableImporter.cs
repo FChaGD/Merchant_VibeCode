@@ -66,9 +66,14 @@ namespace Game.Core.Editor
                 titles.TryGetValue(id, out var title);
                 // 휴식 이벤트는 진행 화면 기록 목록에 제목을 보인다(설계 109 §3.1) - 상행 이벤트는 제목을 쓰는 곳이 없어 선택.
                 if (place == EventPlace.Rest && string.IsNullOrWhiteSpace(title)) throw new FormatException($"Event '{id}': {EventPlaceNames.Of(place)} 이벤트는 EventStrings 시트에 제목이 있어야 한다.");
+                var occurrence = ParseName<EventOccurrence>(row, "Occurrence", id);
+                var repeat = ParseName<EventRepeat>(row, "Repeat", id);
+                var moment = Optional(row, "Moment") ?? string.Empty;
+                var momentError = TownEventMoments.CheckRow(place, moment, occurrence, repeat);
+                if (momentError != null) throw new FormatException($"Event '{id}': {momentError}");
                 var conditions = ParseConditions(row, id, registry);
                 // 도착 이벤트는 도착 순간 확정 실행만 있다(설계 139 §3.2) - 무작위 도착 이벤트는 실행될 길이 없어 작성 실수다.
-                if (place == EventPlace.Arrival && Optional(row, "Occurrence") != nameof(EventOccurrence.Fixed)) throw new FormatException($"Event '{id}': {EventPlaceNames.Of(place)} 이벤트는 Occurrence가 Fixed여야 한다.");
+                if (place == EventPlace.Arrival && occurrence != EventOccurrence.Fixed) throw new FormatException($"Event '{id}': {EventPlaceNames.Of(place)} 이벤트는 Occurrence가 Fixed여야 한다.");
                 // 장소에 없는 값을 보는 조건은 항상 거짓이라 작성 실수다(설계 109 §3.4) - 조건을 읽은 행에서 바로 막는다.
                 foreach (var c in conditions)
                 {
@@ -78,11 +83,12 @@ namespace Game.Core.Editor
                 {
                     Id = id,
                     YarnNode = EditorTableReader.ParseRequiredString(row, "YarnNode").Trim(),
-                    Occurrence = ParseName<EventOccurrence>(row, "Occurrence", id),
+                    Occurrence = occurrence,
                     Place = place,
+                    Moment = moment,
                     Title = title ?? string.Empty,
                     Importance = ParseName<EventImportance>(row, "Importance", id),
-                    Repeat = ParseName<EventRepeat>(row, "Repeat", id),
+                    Repeat = repeat,
                     Weight = ParseWeight(row, id),
                     Conditions = conditions,
                 });
@@ -315,6 +321,7 @@ namespace Game.Core.Editor
                 e.FindPropertyRelative("YarnNode").stringValue = events[i].YarnNode;
                 EditorTableReader.SetEnumValue(e.FindPropertyRelative("Occurrence"), events[i].Occurrence);
                 EditorTableReader.SetEnumValue(e.FindPropertyRelative("Place"), events[i].Place);
+                e.FindPropertyRelative("Moment").stringValue = events[i].Moment;
                 e.FindPropertyRelative("Title").stringValue = events[i].Title;
                 EditorTableReader.SetEnumValue(e.FindPropertyRelative("Importance"), events[i].Importance);
                 EditorTableReader.SetEnumValue(e.FindPropertyRelative("Repeat"), events[i].Repeat);

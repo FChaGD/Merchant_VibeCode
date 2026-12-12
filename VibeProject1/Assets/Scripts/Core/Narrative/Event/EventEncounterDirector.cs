@@ -103,6 +103,7 @@ namespace Game.Core
 
         public bool IsRunning => phase == Phase.Running;
         public string CurrentEventId => current?.Entry.Id;
+        public bool IsAwaitingPlayer => current != null && current.Target.IsAwaitingPlayer;
         public event Action<string> EventStarted;
         /// <summary>실행된 이벤트가 끝났다(정상·도주·패배). 실행 실패와 Abort는 알리지 않는다 - 부른 쪽이 이미 안다.</summary>
         public event Action<EventFinish> Finished;

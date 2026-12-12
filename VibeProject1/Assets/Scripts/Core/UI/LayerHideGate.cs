@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Game.Core
 {
@@ -18,6 +19,7 @@ namespace Game.Core
         private readonly List<CanvasGroup> allLayers = new();
         private readonly List<(bool active, IReadOnlyList<CanvasGroup> layers)> hideSnapshot = new();
         private readonly List<(bool active, IReadOnlyList<CanvasGroup> layers)> blockSnapshot = new();
+        private readonly List<(bool active, IReadOnlyList<CanvasGroup> layers)> keepLookSnapshot = new();
 
         public void Register(IReadOnlyList<LayerHideRule> newRules)
         {
@@ -40,13 +42,15 @@ namespace Game.Core
         {
             hideSnapshot.Clear();
             blockSnapshot.Clear();
+            keepLookSnapshot.Clear();
             foreach (var rule in rules)
             {
-                var target = rule.Mode == LayerHideMode.Hide ? hideSnapshot : blockSnapshot;
+                var target = rule.Mode switch { LayerHideMode.Hide => hideSnapshot, LayerHideMode.BlockInput => blockSnapshot, _ => keepLookSnapshot };
                 target.Add((rule.Condition.IsActive, rule.Layers));
             }
             var hidden = LayerHideResolver.HiddenLayers(hideSnapshot);
             var blocked = LayerHideResolver.HiddenLayers(blockSnapshot);
+            var keepLook = LayerHideResolver.HiddenLayers(keepLookSnapshot);
 
             foreach (var layer in allLayers)
             {
@@ -57,9 +61,18 @@ namespace Game.Core
                 var hide = hidden.Contains(layer);
                 var block = hide || blocked.Contains(layer);
                 layer.alpha = hide ? 0f : 1f;
-                layer.blocksRaycasts = !block;
+                layer.blocksRaycasts = !block && !keepLook.Contains(layer);
                 layer.interactable = !block;
+                if (keepLook.Contains(layer)) ClearSelectionUnder(layer);
             }
+        }
+
+        // 버튼이 활성으로 남으므로, 방금 누른 버튼의 선택이 남아 있으면 방향키·Enter로 눌린다.
+        private static void ClearSelectionUnder(CanvasGroup layer)
+        {
+            var system = EventSystem.current;
+            if (system == null || system.currentSelectedGameObject == null) return;
+            if (system.currentSelectedGameObject.transform.IsChildOf(layer.transform)) system.SetSelectedGameObject(null);
         }
 
         private void Unsubscribe()

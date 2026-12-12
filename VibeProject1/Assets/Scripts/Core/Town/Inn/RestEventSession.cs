@@ -12,6 +12,8 @@ namespace Game.Core
         public IDialogueScriptRunner Runner;
         public IEventEffectRouter Router;
         public IDialogueStageRouter StageRouter;
+        /// <summary>Hub 연출 명령(`bg`·`fade`, 설계 149 §4.1) - 휴식 이벤트 동안만 대상을 연결한다.</summary>
+        public IOpeningStageRouter EffectsRouter;
         /// <summary>공용 효과 서비스(골드·무역품·명단). 휴식 종료 요청은 세션이 더한다.</summary>
         public EventEffectServices Services = new();
         public EncounterConditionRegistry Conditions = EncounterConditionRegistry.CreateDefault();
@@ -36,6 +38,7 @@ namespace Game.Core
         private readonly EventEncounterDirector director;
         private Action<RestEventOutcome> pending;
         private bool endRequested;
+        private IOpeningStageTarget stage;
 
         public RestEventSession(RestEventSessionSources sources)
         {
@@ -69,6 +72,7 @@ namespace Game.Core
         public IReadOnlyList<EventEntry> RestEvents => sources.Content.EventsAt(EventPlace.Rest);
 
         public void BindScreens(IEventEncounterScreens screens) => director.BindScreens(screens);
+        public void BindStage(IOpeningStageTarget target) => stage = target;
 
         public void Tick(float deltaSeconds) => director.Tick(deltaSeconds);
 
@@ -91,7 +95,10 @@ namespace Game.Core
         {
             pending = null;
             endRequested = false;
+            var wasRunning = director.IsRunning;
+            if (wasRunning) sources.EffectsRouter?.Exit(stage);   // 남은 대본이 흘러가며 낸 연출 명령이 화면에 닿지 않게 먼저 뺀다
             director.Abort();
+            if (wasRunning) stage?.ResetStage();
         }
 
         // IRestEndRequest - `<<rest_end>>`.
@@ -134,13 +141,23 @@ namespace Game.Core
             if (entry == null || pending != null) return false;
             endRequested = false;
             pending = onDone;
+            if (stage != null) sources.EffectsRouter?.Enter(stage);
             if (director.TryBegin(entry)) return true;
+            EndStage();
             pending = null;
             return false;
         }
 
+        private void EndStage()
+        {
+            if (stage == null) return;
+            sources.EffectsRouter?.Exit(stage);
+            stage.ResetStage();
+        }
+
         private void HandleFinished(EventFinish finish)
         {
+            EndStage();
             var done = pending;
             pending = null;
             var forced = endRequested;

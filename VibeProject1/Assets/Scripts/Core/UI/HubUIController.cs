@@ -28,13 +28,17 @@ namespace Game.Core
         private TownButtonColumnView townCategoryColumn;
         private readonly Dictionary<string, GameObject> townCategoryButtonsById = new();
         private readonly List<GameObject> visibleCategoryBuffer = new();
+        // Hub에 있는 동안 새로 해금된 카테고리만 느리게 드러낸다(148 13행) - 불러올 때 이미 해금된 버튼은 바로 보인다.
+        private readonly HashSet<string> shownCategories = new();
+        private readonly Dictionary<string, GraphicFadeIn> categoryFades = new();
+        private bool categoriesArranged;
         private CurrentTownFacilityFilter townFacilityFilter;
         private ISceneRevealSignal sceneRevealSignal;
         private IUIManager uiManager;
         // 출발 버튼 '이동'/'상행'(설계 138 §4.4) - 대기는 Bootstrap 상주라 Hub 재로드마다 구독을 갈아 끼운다.
         private const string MoveLabel = "이동";
         private const string TripLabel = "상행";
-        private const float MoveFadeSeconds = 4f;
+        private const float RevealFadeSeconds = 4f;
         private IScenarioMovePending scenarioMove;
         private Button departureButton;
         private TMP_Text departureLabel;
@@ -96,6 +100,9 @@ namespace Game.Core
             townFacilityFilter = filter;
 
             townCategoryButtonsById.Clear();
+            categoryFades.Clear();
+            shownCategories.Clear();
+            categoriesArranged = false;
             if (!sceneUIRoot.TryGetElement<TownButtonColumnView>(HubUIElementIds.TownCategoryColumn, out townCategoryColumn))
             {
                 WarnMissing(HubUIElementIds.TownCategoryColumn);
@@ -109,6 +116,7 @@ namespace Game.Core
                 if (button != null)
                 {
                     townCategoryButtonsById[categoryId] = button.gameObject;
+                    categoryFades[categoryId] = new GraphicFadeIn(button);
                 }
             }
 
@@ -132,9 +140,15 @@ namespace Game.Core
                 if (townCategoryButtonsById.TryGetValue(categoryId, out var button) && townFacilityFilter.IsCategoryAvailable(categoryId))
                 {
                     visibleCategoryBuffer.Add(button);
+                    if (shownCategories.Add(categoryId) && categoriesArranged) StartCoroutine(categoryFades[categoryId].Run(RevealFadeSeconds));
+                }
+                else
+                {
+                    shownCategories.Remove(categoryId);
                 }
             }
 
+            categoriesArranged = true;
             townCategoryColumn.Arrange(visibleCategoryBuffer);
         }
 
@@ -205,7 +219,7 @@ namespace Game.Core
             RefreshDepartureLabel();
             if (!scenarioMove.HasPending) return;
             if (departureFadeRoutine != null) StopCoroutine(departureFadeRoutine);
-            departureFadeRoutine = StartCoroutine(departureFade.Run(MoveFadeSeconds));
+            departureFadeRoutine = StartCoroutine(departureFade.Run(RevealFadeSeconds));
         }
 
         private static Button BindButton(SceneUIRoot sceneUIRoot, string id, UnityAction action)

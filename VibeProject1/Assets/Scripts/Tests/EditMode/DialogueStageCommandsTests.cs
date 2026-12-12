@@ -12,6 +12,7 @@ namespace Game.Core.Tests
             public void Stand(DialogueSide side, string speakerId, float brightnessPercent) => Calls.Add($"stand {side} {speakerId} {brightnessPercent}");
             public void Unstand(DialogueSide side) => Calls.Add($"unstand {side}");
             public void SetFrame(DialogueWindow frame) => Calls.Add($"frame {frame}");
+            public void SetScale(DialogueSide side, float scale, float seconds) => Calls.Add($"scale {side} {scale} {seconds}");
         }
 
         private readonly List<string> warnings = new();
@@ -46,6 +47,19 @@ namespace Game.Core.Tests
             router.Frame("box");
             CollectionAssert.AreEqual(new[] { "frame Narration", "frame Speech" }, target.Calls);
             Assert.AreEqual(2, warnings.Count);
+        }
+
+        [Test]
+        public void StandScale_RoutesPercentAsRatio()
+        {
+            var router = Router();
+            var target = new Target();
+            router.Enter(target);
+            router.StandScale("right", 50);
+            router.StandScale("right", 100, 2f);
+            router.StandScale("right", 0);
+            CollectionAssert.AreEqual(new[] { "scale Right 0.5 0", "scale Right 1 2" }, target.Calls);
+            Assert.AreEqual(1, warnings.Count);
         }
 
         [Test]
@@ -89,6 +103,13 @@ namespace Game.Core.Tests
         [TestCase("stand", "right ifine 120", false)]
         [TestCase("unstand", "center", true)]
         [TestCase("unstand", "", false)]
+        [TestCase("stand_scale", "right 20", true)]
+        [TestCase("stand_scale", "right 100 2", true)]
+        [TestCase("stand_scale", "right 100 1.5", true)]
+        [TestCase("stand_scale", "right", false)]
+        [TestCase("stand_scale", "right 0", false)]
+        [TestCase("stand_scale", "top 20", false)]
+        [TestCase("stand_scale", "right 20 -1", false)]
         [TestCase("frame", "narration", true)]
         [TestCase("frame", "dialogue", true)]
         [TestCase("frame", "plate", false)]

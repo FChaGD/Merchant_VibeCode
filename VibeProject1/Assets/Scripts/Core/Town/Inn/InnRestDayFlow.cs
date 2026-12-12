@@ -17,12 +17,15 @@ namespace Game.Core
     {
         private readonly IInnRestService service;
         private readonly IRestEventRunner runner;
+        private readonly bool forced;
         private readonly List<RestEventRecord> records = new();
         private int eventToken;
         private bool started;
 
-        public InnRestDayFlow(int plannedDays, IInnRestService service, IRestEventRunner runner)
+        /// <param name="forced">강제 휴식(설계 149 §6) - 중단을 받지 않고 랜덤 이벤트를 내지 않는다. 시작 때 값으로 끝까지 간다(도중 해금돼도 유지).</param>
+        public InnRestDayFlow(int plannedDays, IInnRestService service, IRestEventRunner runner, bool forced = false)
         {
+            this.forced = forced;
             PlannedDays = plannedDays < 0 ? 0 : plannedDays;
             this.service = service;
             this.runner = runner;
@@ -30,7 +33,7 @@ namespace Game.Core
 
         public int PlannedDays { get; }
         public RestDayPhase Phase { get; private set; } = RestDayPhase.Waiting;
-        public bool CanStop => started && Phase == RestDayPhase.Waiting;
+        public bool CanStop => !forced && started && Phase == RestDayPhase.Waiting;
         /// <summary>확정·랜덤 이벤트가 진행 중 - 진행 화면은 이 동안 숨는다(이벤트 화면을 가리지 않게).</summary>
         public bool IsEventRunning => Phase == RestDayPhase.FixedEvent || Phase == RestDayPhase.RandomEvent;
         public int SettledDays { get; private set; }
@@ -96,7 +99,7 @@ namespace Game.Core
         {
             Phase = RestDayPhase.RandomEvent;
             var token = ++eventToken;
-            if (runner != null && runner.TryStartRandom(outcome => OnRandomDone(token, outcome)))
+            if (!forced && runner != null && runner.TryStartRandom(outcome => OnRandomDone(token, outcome)))
             {
                 if (token == eventToken && Phase == RestDayPhase.RandomEvent) Changed?.Invoke();
                 return;

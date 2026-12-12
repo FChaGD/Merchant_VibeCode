@@ -61,6 +61,8 @@ namespace Game.Core
     public interface IRestEventViewBinder
     {
         void BindScreens(IEventEncounterScreens screens);
+        /// <summary>Hub 연출 명령(`bg`·`fade`) 대상(설계 149 §4.1). 없으면 null - 명령은 경고 후 건너뛴다.</summary>
+        void BindStage(IOpeningStageTarget stage);
     }
 
     /// <summary>디버그 전용(설계 109 §7) - 다음 확정 점검에서 조건·횟수를 무시하고 그 휴식 이벤트를 시작한다(1회).</summary>

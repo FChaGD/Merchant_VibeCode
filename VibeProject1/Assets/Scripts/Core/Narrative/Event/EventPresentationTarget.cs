@@ -16,6 +16,9 @@ namespace Game.Core
         private readonly IEventEncounterScreens screens;
         private readonly SpeakerPresentation speakers;
         private readonly List<ChoicePerson> people = new();
+        /// <summary>플레이어의 대사 넘김이나 선택을 기다리는 중 - 대본이 멈춘 것과 구분할 때 쓴다(설계 149 §3.6).</summary>
+        public bool IsAwaitingPlayer => pendingAdvance != null || pendingChoice != null;
+
         private string description;
         private bool aborted;
         private Action pendingAdvance;      // 대화 화면에 떠 있는 줄의 넘김 - Abort가 대신 넘긴다

@@ -16,6 +16,7 @@ namespace Game.Core
         public const string RestButton = "Inn.RestButton";
         public const string RestTooltip = "Inn.RestTooltip";
         public const string RestTooltipText = "Inn.RestTooltipText";
+        public const string TabPanel = "Inn.TabPanel";
         // 탭은 인벤토리 팝업 Id(InventoryPopupIds)로 구분한다.
         public static string TabButton(string popupId) => $"Inn.Tab.{popupId}";
         public static string BodyPrefix(string popupId) => $"Inn.{popupId}";

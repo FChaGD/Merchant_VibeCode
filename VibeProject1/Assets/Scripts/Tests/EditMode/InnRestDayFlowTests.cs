@@ -77,6 +77,40 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void Forced_CannotStop_NoRandomEvent()
+        {
+            runner.FixedAvailable = true;
+            runner.RandomAvailable = true;
+            var flow = new InnRestDayFlow(1, service, runner, forced: true);
+            flow.Start();
+            Assert.IsFalse(flow.CanStop);
+            Assert.IsFalse(flow.Stop());
+            flow.OnWaitFinished();
+            runner.Finish("결심");
+            CollectionAssert.DoesNotContain(runner.Calls, "Random");
+            Assert.AreEqual(RestEndReason.Completed, flow.EndReason);
+            Assert.AreEqual(1, flow.SettledDays);
+        }
+
+        [Test]
+        public void Forced_KeepsRulesUntilRestEnds()
+        {
+            // 규칙은 시작 때 값이다 - 첫날 밤 이벤트가 나가기를 해금해도 둘째 날까지 같은 규칙으로 간다.
+            runner.FixedAvailable = true;
+            runner.RandomAvailable = true;
+            var flow = new InnRestDayFlow(2, service, runner, forced: true);
+            flow.Start();
+            flow.OnWaitFinished();
+            runner.Finish("결심");
+            runner.FixedAvailable = false;
+            Assert.AreEqual(RestDayPhase.Waiting, flow.Phase);
+            Assert.IsFalse(flow.CanStop);
+            flow.OnWaitFinished();
+            Assert.AreEqual(RestEndReason.Completed, flow.EndReason);
+            CollectionAssert.DoesNotContain(runner.Calls, "Random");
+        }
+
+        [Test]
         public void NoRunner_CompletesAllDays()
         {
             var flow = Start(3, withRunner: false);

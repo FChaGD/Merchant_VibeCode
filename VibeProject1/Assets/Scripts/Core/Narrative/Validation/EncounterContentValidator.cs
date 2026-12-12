@@ -134,11 +134,12 @@ namespace Game.Core
             }
             // 플레이어 대화 명령·게이지 강조(설계 145 §5.1) - 장소 제한이 없고 대화 대본에서도 쓰여 ValidatePlayerTalkCommands가 모든 노드에서 따로 본다.
             if (PlayerTalkCommands.IsKnown(name) || name == GaugePulseRouter.CommandName) return;
-            // 오프닝 연출 명령(설계 141) - 오프닝 대본에서만 쓴다.
+            // Hub 연출 명령(설계 141) - 대상 화면이 있는 장소에서만 쓴다(설계 149 §4.1).
             if (OpeningStageCommands.IsKnown(name))
             {
-                if (place != EventPlace.Opening) errors.Add($"{at} <<{name}>>은(는) 오프닝 대본에서만 쓸 수 있다.");
+                if (!OpeningStageCommands.IsAllowedAt(place)) errors.Add($"{at} <<{name}>>은(는) {EventPlaceNames.Of(place)} 이벤트에서 쓸 수 없다.");
                 else if (!OpeningStageCommands.IsValid(name, args)) errors.Add($"{at} {OpeningStageCommands.UsageOf(name)} 형식이 아니다.");
+                else if (name == OpeningStageCommands.Background && !HubBackgroundKeys.IsKnown(args[0])) errors.Add($"{at} 배경 키 '{args[0]}'가 없다({string.Join(", ", HubBackgroundKeys.All)}).");
                 return;
             }
             // 이름·인자 종류는 명세 표(EventCommandSpecs, 설계 89 §5.6)를 따른다 - 명령 한 줄에 오류는 최대 1개.
@@ -180,6 +181,33 @@ namespace Game.Core
                 }
             }
             return errors;
+        }
+
+        /// <summary>
+        /// 시설 진입 마을 이벤트 대본은 첫 대사 전에 `<<fade in 초>>`가 있어야 한다(설계 149 §3.3) - 실행 담당이 장막을 내린 채 대본을 시작하므로 없으면 이벤트 내내 검은 화면이다.
+        /// </summary>
+        public static List<string> ValidateTownEvents(IReadOnlyList<EventEntry> events, IReadOnlyList<YarnScriptNode> nodes)
+        {
+            var errors = new List<string>();
+            foreach (var e in events)
+            {
+                if (e.Place != EventPlace.Town || !TownEventMoments.IsFacility(e.Moment)) continue;
+                foreach (var node in nodes)
+                {
+                    if (node.Title == e.YarnNode && !StartsWithFadeIn(node)) errors.Add($"{node.Title}: 시설 진입 이벤트 대본은 첫 대사 전에 <<{OpeningStageCommands.Fade} in 초>>가 있어야 한다.");
+                }
+            }
+            return errors;
+        }
+
+        private static bool StartsWithFadeIn(YarnScriptNode node)
+        {
+            foreach (var line in node.Lines)
+            {
+                if (!line.IsCommand) return false;
+                if (line.CommandName == OpeningStageCommands.Fade && line.CommandArgs.Count > 0 && OpeningStageCommands.TryParseFade(line.CommandArgs[0], out var covered) && !covered) return true;
+            }
+            return false;
         }
 
         private static bool ArgsValid(EventCommandSpec spec, List<string> args, EventScriptRules rules)

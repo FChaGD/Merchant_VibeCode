@@ -24,6 +24,12 @@ namespace Game.Core
         public const string InventoryConsumable = "Inventory.Consumable";
         public const string InventoryPersonalItem = "Inventory.PersonalItem";
         public const string MenuInfoTab = "Menu.InfoTab";
+        /// <summary>숙소 나가기·휴식 중단(설계 149 §6) - 잠겨 있으면 하루 강제 휴식.</summary>
+        public const string InnLeave = "Inn.Leave";
+        /// <summary>휴식 일수 조절 - 잠겨 있으면 1일 고정.</summary>
+        public const string InnRestDays = "Inn.RestDays";
+        /// <summary>디냘 변환 창(설계 149 §5.1).</summary>
+        public const string GoldConversion = "GoldConversion";
 
         public const string PanelCurrency = "CurrencyPanel";
         public const string PanelInventoryShortcuts = "InventoryShortcuts";
@@ -40,7 +46,7 @@ namespace Game.Core
             .Append(Date)
             .Concat(InventoryKeys)
             .Concat(TownFacilityCatalog.AllFacilityIds.Select(Facility))
-            .Append(MenuInfoTab)
+            .Concat(new[] { MenuInfoTab, InnLeave, InnRestDays, GoldConversion })
             .ToArray();
 
         public static IReadOnlyList<string> KeysOfPanel(string panel) => panel switch

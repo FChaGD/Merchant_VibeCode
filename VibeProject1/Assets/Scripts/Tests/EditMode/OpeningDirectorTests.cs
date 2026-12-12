@@ -51,6 +51,14 @@ namespace Game.Core.Tests
                 if (fadeSeconds > 0f) FadeDone = onDone;
                 else onDone();
             }
+            public bool Covered;
+            public Action CurtainDone;
+            public void SetCurtain(bool covered, float seconds, Action onDone)
+            {
+                Covered = covered;
+                if (seconds > 0f) CurtainDone = onDone;
+                else onDone?.Invoke();
+            }
         }
 
         private Runner runner;
@@ -128,6 +136,38 @@ namespace Game.Core.Tests
             Assert.IsTrue(stage.Visible, "즉시 교체는 대사를 닫지 않는다");
             screens.SetBackground("forest", 2f, () => { });
             Assert.IsFalse(stage.Visible, "배경이 페이드되는 동안 배경만 보인다(기획 135 4행)");
+        }
+
+        [Test]
+        public void CurtainFadeIn_ShowsStageWithEmptyWindowFirst()
+        {
+            var inner = new FakeScreens();
+            var screens = new OpeningScreens(inner, notices, fx);
+            var stage = (EventPresentationTargetTests.FakeStage)inner.DialogueStage;
+            screens.SetCurtain(true, 4f, () => { });
+            Assert.IsFalse(stage.Visible, "덮을 때는 건드리지 않는다");
+            stage.Text = "이전 대사";
+            screens.SetCurtain(false, 4f, () => { });
+            Assert.IsTrue(stage.Visible, "걷히는 동안 일러스트가 보인다(148 14행)");
+            Assert.AreEqual(string.Empty, stage.Text);
+        }
+
+        [Test]
+        public void ResetStage_ClearsEffects_KeepsWorkingAfterDestroy()
+        {
+            var inner = new FakeScreens();
+            var screens = new OpeningScreens(inner, notices, fx);
+            screens.SetBackground("black", 0f, () => { });
+            Assert.IsFalse(fx.Dim, "배경을 깔면 필터를 끈다");
+            screens.SetCurtain(true, 0f, null);
+            screens.ResetStage();
+            Assert.IsFalse(fx.Covered);
+            Assert.IsTrue(fx.Dim);
+            Assert.AreEqual(OpeningVignette.Off, fx.Vignette);
+            inner.IsAvailable = false;
+            fx.Covered = true;
+            screens.ResetStage();
+            Assert.IsTrue(fx.Covered, "파괴된 화면을 건드리지 않는다");
         }
 
         [Test]

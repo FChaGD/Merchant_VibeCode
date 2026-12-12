@@ -37,9 +37,11 @@ namespace Game.Core
         private PointerPressRelay pressRelay;
         private RectTransformDimensionsChangeRelay dimensionsRelay;
         private ITooltipHandle tooltip;
+        private IUnlockReader unlocks;
+        private ProgressGaugePulseView pulse;
         private float fittedPanelWidth = -1f;
 
-        public void RegisterCurrencyUI(SceneUIRoot sceneUIRoot, IGoldHoldingsReader goldHoldings, IPanelNavigator uiManager, ICaravanRosterProvider roster, IReputationReader reputation = null)
+        public void RegisterCurrencyUI(SceneUIRoot sceneUIRoot, IGoldHoldingsReader goldHoldings, IPanelNavigator uiManager, ICaravanRosterProvider roster, IReputationReader reputation = null, IUnlockReader unlocks = null)
         {
             Unbind();
 
@@ -60,6 +62,12 @@ namespace Game.Core
             this.goldHoldings = goldHoldings;
             this.roster = roster;
             this.uiManager = uiManager;
+            this.unlocks = unlocks;
+            if (unlocks != null)
+            {
+                if (!panelRoot.TryGetComponent(out pulse)) Debug.LogWarning("재화 HUD에 강조 요소가 없어 해금 때 강조하지 않는다(Tools > Game > Build Hub Scene).");
+                unlocks.Unlocked += HandleUnlocked;
+            }
 
             if (sceneUIRoot.TryGetElement<Image>(HubUIElementIds.CurrencyIcon, out var icon) && currencyIcon != null)
             {
@@ -137,6 +145,7 @@ namespace Game.Core
             if (reputation != null) reputation.Changed -= Refresh;
             if (pressRelay != null) pressRelay.ShortClicked -= OpenConversion;
             if (dimensionsRelay != null) dimensionsRelay.DimensionsChanged -= HandlePanelResized;
+            if (unlocks != null) unlocks.Unlocked -= HandleUnlocked;
             tooltip?.Dispose();
 
             goldHoldings = null;
@@ -146,6 +155,8 @@ namespace Game.Core
             pressRelay = null;
             dimensionsRelay = null;
             tooltip = null;
+            unlocks = null;
+            pulse = null;
             fittedPanelWidth = -1f;
         }
 
@@ -233,6 +244,17 @@ namespace Game.Core
             return width + group.spacing * Mathf.Max(0, count - 1);
         }
 
-        private void OpenConversion() => uiManager?.Open(UIPanelIds.GoldConversion);
+        // 디냘 칸이 처음 드러나는 순간을 알린다(148 17행) - 패널 표시 자체는 해금 숨김 규칙이 맡는다.
+        private void HandleUnlocked(string key)
+        {
+            if (key == UnlockKeys.CurrencyGold && pulse != null) pulse.Pulse();
+        }
+
+        // 변환 창은 따로 해금된다(사용자 결정 2026-12-12) - 잠긴 동안에도 툴팁은 나온다.
+        private void OpenConversion()
+        {
+            if (unlocks != null && !unlocks.IsUnlocked(UnlockKeys.GoldConversion)) return;
+            uiManager?.Open(UIPanelIds.GoldConversion);
+        }
     }
 }

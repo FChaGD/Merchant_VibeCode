@@ -18,6 +18,7 @@ namespace Game.Core
 
         private RestEventSession session;
         private IEventEncounterScreens boundScreens;
+        private IOpeningStageTarget boundStage;
 
         public void RegisterSelf(IDependencyRegistrar registrar)
         {
@@ -51,6 +52,7 @@ namespace Game.Core
                 Runner = runner,
                 Router = router,
                 StageRouter = registrar.TryResolve(out IDialogueStageRouter restStage) ? restStage : null, // 무대 연출 명령(설계 140 §5.2)
+                EffectsRouter = registrar.TryResolve(out IOpeningStageRouter effects) ? effects : null, // Hub 연출 명령(설계 149 §4.1)
                 Services = EventEffectCommandHub.CreateBaseServices(registrar),
                 Context = context.Build,
                 Random01 = () => Random.value,
@@ -60,6 +62,7 @@ namespace Game.Core
                 Warn = message => Debug.LogWarning(message),
             });
             session.BindScreens(boundScreens);
+            session.BindStage(boundStage);
         }
 
         public bool IsRunning => session != null && session.IsRunning;
@@ -78,6 +81,12 @@ namespace Game.Core
             session?.BindScreens(screens);
         }
 
+        public void BindStage(IOpeningStageTarget stage)
+        {
+            boundStage = stage;
+            session?.BindStage(stage);
+        }
+
         private void Update()
         {
             if (session == null) return;
@@ -86,6 +95,7 @@ namespace Game.Core
                 // Hub 언로드 - 진행 중 이벤트는 휴식 진행 화면 정리(흐름 Abort)가 먼저 끝낸다. 남았으면 여기서 끝낸다.
                 if (session.IsRunning) session.Abort();
                 BindScreens(null);
+                BindStage(null);
                 return;
             }
             session.Tick(GameTime.UnscaledDelta);

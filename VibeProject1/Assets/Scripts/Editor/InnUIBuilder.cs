@@ -68,6 +68,7 @@ namespace Game.Core.Editor
             var panelRect = panel.GetComponent<RectTransform>();
             EditorUIBuilder.SetAnchors(panelRect, new Vector2(0.43f, EditorFacilityScreenBuilder.PanelBottom), new Vector2(0.98f, EditorFacilityScreenBuilder.PanelTop));
             EditorUIBuilder.EnsureImage(panel, EditorUIColors.Panel);
+            EditorUIBuilder.EnsureMarker(panel, InnUIElementIds.TabPanel);
 
             var tabWidth = 1f / TabSpecs.Count;
             for (var i = 0; i < TabSpecs.Count; i++)

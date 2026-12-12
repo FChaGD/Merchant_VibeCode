@@ -56,6 +56,12 @@ namespace Game.Core
         void SetStanding(DialogueSide side, StandingState state);
     }
 
+    /// <summary>자리 그림 크기 연출(설계 149 §4.3) - 이벤트 대화 화면만 구현한다. 이름표는 그대로 두고 그림만 바꾼다.</summary>
+    public interface IDialogueStandingScaleView
+    {
+        void SetStandingScale(DialogueSide side, float scale, float seconds);
+    }
+
     /// <summary>말풍선 아래 선택지(설계 88 §5) - 상행 대화 화면만 구현한다. 이벤트 선택지는 선택 화면(EventPresentationTarget)이 맡는다.</summary>
     public interface IDialogueOptionsView
     {

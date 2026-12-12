@@ -99,7 +99,7 @@ namespace Game.Core.Editor
             FieldEventUIBuilder.Build(layers.ModalPopups, cargoRecovery);
             // 오프닝 화면(설계 141 §5.3~§5.6) - 이벤트 화면 위 대사창·비네팅, 배경 덮개, 획득 안내.
             var hubBackground = EditorUIBuilder.FindMarker(sceneUIRoot, HubUIElementIds.Background);
-            if (hubBackground != null) OpeningUIBuilder.Build(hubBackground.transform, layers.ModalPopups, layers.PopupExemptLayer);
+            if (hubBackground != null) OpeningUIBuilder.Build(hubBackground.transform, layers.ModalPopups, layers.PopupExemptLayer, contentRoot);
             else Debug.LogWarning("Hub 배경이 없어 오프닝 화면을 만들지 않았다.");
             // AI 생성 아트(기획 117번) - 구조 빌더가 넣은 단색 배경·글자색을 덮어쓰므로 반드시 마지막에 돈다.
             HubArtSkinBuilder.Apply(sceneUIRoot);

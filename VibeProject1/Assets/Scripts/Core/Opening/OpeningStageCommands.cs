@@ -13,6 +13,10 @@ namespace Game.Core
         void SetVignette(OpeningVignette mode);
         /// <summary>배경을 바꾼다. 페이드가 끝나면 onDone(0초면 즉시).</summary>
         void SetBackground(string key, float fadeSeconds, Action onDone);
+        /// <summary>화면 전체 검은 장막(설계 149 §4.2) - covered면 덮고 아니면 걷는다. 끝나면 onDone(0초면 즉시).</summary>
+        void SetCurtain(bool covered, float seconds, Action onDone);
+        /// <summary>이벤트가 끝났다 - 장막·비네팅·대화 필터를 원래대로 돌린다. 배경은 이어지는 화면이 쓰므로 남긴다(설계 149 §4.1).</summary>
+        void ResetStage();
     }
 
     public interface IOpeningStageRouter
@@ -26,21 +30,36 @@ namespace Game.Core
     {
         public const string Background = "bg";
         public const string Vignette = "vignette";
+        public const string Fade = "fade";
 
-        public static bool IsKnown(string name) => name == Background || name == Vignette;
+        public static bool IsKnown(string name) => name == Background || name == Vignette || name == Fade;
+
+        /// <summary>연출 대상(Hub 화면)이 있는 장소 - 상행·도착은 Field라 대상이 없다(설계 149 §4.1).</summary>
+        public static bool IsAllowedAt(EventPlace place) => place is EventPlace.Opening or EventPlace.Town or EventPlace.Rest;
 
         public static string UsageOf(string name) => name switch
         {
             Background => "<<bg 배경키 [페이드초]>>",
+            Fade => "<<fade out|in 초>>",
             _ => "<<vignette off|pulse|red>>",
         };
 
         public static bool IsValid(string name, IReadOnlyList<string> args) => name switch
         {
             Vignette => args.Count == 1 && TryParseVignette(args[0], out _),
-            Background => args.Count is 1 or 2 && (args.Count == 1 || float.TryParse(args[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var s) && s >= 0f),
+            Background => args.Count is 1 or 2 && (args.Count == 1 || IsSeconds(args[1])),
+            Fade => args.Count == 2 && TryParseFade(args[0], out _) && IsSeconds(args[1]),
             _ => false,
         };
+
+        private static bool IsSeconds(string text) => float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var s) && s >= 0f;
+
+        /// <summary>out = 덮는다, in = 걷는다.</summary>
+        public static bool TryParseFade(string text, out bool covered)
+        {
+            covered = text == "out";
+            return covered || text == "in";
+        }
 
         public static bool TryParseVignette(string text, out OpeningVignette mode)
         {
@@ -69,6 +88,7 @@ namespace Game.Core
         {
             registry.AddCommand(OpeningStageCommands.Vignette, (Action<string>)Vignette);
             registry.AddCommand(OpeningStageCommands.Background, (Func<string, float, IEnumerator>)Background);
+            registry.AddCommand(OpeningStageCommands.Fade, (Func<string, float, IEnumerator>)Fade);
         }
 
         public void Enter(IOpeningStageTarget target) => current = target;
@@ -89,15 +109,31 @@ namespace Game.Core
         public IEnumerator Background(string key, float fadeSeconds = 0f)
         {
             if (!HasTarget(OpeningStageCommands.Background)) yield break;
+            var target = current;
             var done = false;
-            current.SetBackground(key, Math.Max(0f, fadeSeconds), () => done = true);
-            while (!done) yield return null;
+            target.SetBackground(key, Math.Max(0f, fadeSeconds), () => done = true);
+            while (!done && ReferenceEquals(current, target)) yield return null;
+        }
+
+        /// <summary>화면 전체 페이드(설계 149 §4.2) - 일러스트·대사창까지 함께 덮는다. 끝날 때까지 대본이 기다리고, `bg`와 달리 클릭은 기다리지 않는다.</summary>
+        public IEnumerator Fade(string direction, float seconds)
+        {
+            if (!HasTarget(OpeningStageCommands.Fade)) yield break;
+            if (!OpeningStageCommands.TryParseFade(direction, out var covered))
+            {
+                warn($"<<fade {direction}>>: out/in 중 하나다 - 건너뜀");
+                yield break;
+            }
+            var target = current;
+            var done = false;
+            target.SetCurtain(covered, Math.Max(0f, seconds), () => done = true);
+            while (!done && ReferenceEquals(current, target)) yield return null;
         }
 
         private bool HasTarget(string name)
         {
             if (current != null) return true;
-            warn($"<<{name}>>: 오프닝 화면이 없다 - 건너뜀");
+            warn($"<<{name}>>: 연출 화면이 없다 - 건너뜀");
             return false;
         }
     }

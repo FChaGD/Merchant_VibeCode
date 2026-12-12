@@ -19,6 +19,7 @@ namespace Game.Core
         // 화자별 마지막 표시 이름 - 말하기 전에 세워 둔 인물의 이름이 먼저 드러나지 않게, 서술 줄에서 본명으로 돌아가지 않게(기획 135 39~60행).
         private readonly Dictionary<string, string> shownNames = new();
         private DialogueWindow window;
+        private readonly HashSet<DialogueSide> scaled = new();
 
         private readonly IDialogueLineObserver lineObserver;
 
@@ -58,7 +59,25 @@ namespace Game.Core
         public void Unstand(DialogueSide side)
         {
             layout.Unstand(side);
+            ResetScale(side);
             DrawStanding();
+        }
+
+        /// <summary>배율은 자리의 상태다 - 같은 자리에 다시 세워도 유지되고(밝기만 바꾸는 경우, 148 36행), 내리거나 대본이 끝나면 원래 크기로 돌아간다.</summary>
+        public void SetScale(DialogueSide side, float scale, float seconds)
+        {
+            if (stage is not IDialogueStandingScaleView view)
+            {
+                UnityEngine.Debug.LogWarning($"<<{DialogueStageCommands.StandScale}>>: 이 대화 화면은 그림 크기를 바꿀 수 없다 - 건너뜀");
+                return;
+            }
+            scaled.Add(side);
+            view.SetStandingScale(side, scale, seconds);
+        }
+
+        private void ResetScale(DialogueSide side)
+        {
+            if (scaled.Remove(side)) (stage as IDialogueStandingScaleView)?.SetStandingScale(side, 1f, 0f);
         }
 
         public void SetVisibleLength(int length) => stage.SetVisibleCharacters(length);
@@ -79,6 +98,7 @@ namespace Game.Core
         public void Hide()
         {
             layout.Reset();
+            foreach (var side in DialogueStageLayout.Sides) ResetScale(side);
             activeSide = null;
             shownNames.Clear();
             window = DialogueWindow.Speech;

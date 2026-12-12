@@ -14,9 +14,18 @@ namespace Game.Core.Editor
     /// </summary>
     internal static class OpeningUIBuilder
     {
-        private static readonly Color ForestPlaceholder = new(0.10f, 0.20f, 0.13f, 1f);
+        // 그림이 생기기 전 Placeholder 색(설계 141 §5.4, 149 §4.1).
+        private static readonly (string Key, Color Color)[] Backgrounds =
+        {
+            (HubBackgroundKeys.Black, Color.black),
+            (HubBackgroundKeys.Forest, new Color(0.10f, 0.20f, 0.13f, 1f)),
+            (HubBackgroundKeys.Village, new Color(0.45f, 0.42f, 0.30f, 1f)),
+            (HubBackgroundKeys.VillageNight, new Color(0.10f, 0.12f, 0.24f, 1f)),
+            (HubBackgroundKeys.Inn, new Color(0.36f, 0.24f, 0.14f, 1f)),
+            (HubBackgroundKeys.InnNight, new Color(0.14f, 0.09f, 0.10f, 1f)),
+        };
 
-        public static void Build(Transform background, Transform modalPopups, Transform popupExemptLayer)
+        public static void Build(Transform background, Transform modalPopups, Transform popupExemptLayer, Transform contentRoot)
         {
             var current = Backdrop(background, "OpeningBackdrop");
             var next = Backdrop(background, "OpeningBackdropNext");
@@ -44,15 +53,27 @@ namespace Game.Core.Editor
             so.FindProperty("dialogueDim").objectReferenceValue = dialogue.Find("Dim").GetComponent<Image>();
             so.FindProperty("dialogueGroup").objectReferenceValue = EditorUIBuilder.GetOrAddComponent<CanvasGroup>(dialogue.gameObject);
             var list = so.FindProperty("backgrounds");
-            list.arraySize = 2;
-            SetBackground(list.GetArrayElementAtIndex(0), "black", Color.black);
-            SetBackground(list.GetArrayElementAtIndex(1), "forest", ForestPlaceholder);   // 낯선 숲 그림 생성 전 Placeholder 색
+            list.arraySize = Backgrounds.Length;
+            for (var i = 0; i < Backgrounds.Length; i++) SetBackground(list.GetArrayElementAtIndex(i), Backgrounds[i].Key, Backgrounds[i].Color);
+            so.FindProperty("curtain").objectReferenceValue = BuildCurtain(contentRoot);
             so.ApplyModifiedProperties();
 
             EditorUIBuilder.DestroyChildIfExists(modalPopups, "OpeningPlate"); // 해설용 대사창은 이벤트 대화 화면으로 옮겼다(2026-12-04)
 
             // 획득 안내: 좌측 상단 맨 위 줄(사용자 결정 2026-12-04) - 선택 화면 설명문 상자(y .66~.90) 위 빈 공간이라 겹치지 않는다. 위에서 아래로 쌓는다.
             AcquisitionNoticeUIBuilder.Build(popupExemptLayer, "AcquisitionNotices", new Vector2(0.02f, 0.65f), new Vector2(0.30f, 0.985f), OpeningUIElementIds.Notices);
+        }
+
+        // 화면 전체 장막(설계 149 §4.2) - 재화 HUD·획득 안내까지 덮도록 맨 뒤 자식으로 둔다. 레이캐스트를 켜 두어 덮인 동안 클릭을 막는다.
+        private static Image BuildCurtain(Transform contentRoot)
+        {
+            var go = EditorUIBuilder.GetOrCreateUIObject(contentRoot, "ScreenCurtain");
+            EditorUIBuilder.SetStretch(go.GetComponent<RectTransform>());
+            go.transform.SetAsLastSibling();
+            var image = EditorUIBuilder.EnsureImage(go, Color.black);
+            image.raycastTarget = true;
+            go.SetActive(false);
+            return image;
         }
 
         private static Image Backdrop(Transform background, string name)

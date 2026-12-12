@@ -106,7 +106,7 @@ namespace Game.Core.Tests
         public void FacilityKeys_AreIncludedInAll()
         {
             Assert.That(UnlockKeys.All, Does.Contain(UnlockKeys.Facility(TownFacilityIds.Inn)));
-            Assert.That(UnlockKeys.All.Count, Is.EqualTo(15 + TownFacilityCatalog.AllFacilityIds.Count));
+            Assert.That(UnlockKeys.All.Count, Is.EqualTo(18 + TownFacilityCatalog.AllFacilityIds.Count));
         }
     }
 }

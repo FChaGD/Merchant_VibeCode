@@ -17,6 +17,7 @@ MonoBehaviour:
     YarnNode: E1_BrokenCart
     Occurrence: 0
     Place: 0
+    Moment: 
     Title: 
     Importance: 3
     Repeat: 0
@@ -26,6 +27,7 @@ MonoBehaviour:
     YarnNode: E2_Toll
     Occurrence: 0
     Place: 0
+    Moment: 
     Title: 
     Importance: 3
     Repeat: 1
@@ -35,6 +37,7 @@ MonoBehaviour:
     YarnNode: E3_Storm
     Occurrence: 0
     Place: 0
+    Moment: 
     Title: 
     Importance: 3
     Repeat: 1
@@ -44,6 +47,7 @@ MonoBehaviour:
     YarnNode: E4_CartOwnerReturns
     Occurrence: 1
     Place: 0
+    Moment: 
     Title: 
     Importance: 2
     Repeat: 0
@@ -56,6 +60,7 @@ MonoBehaviour:
     YarnNode: QuestTest_Event
     Occurrence: 1
     Place: 0
+    Moment: 
     Title: 
     Importance: 3
     Repeat: 1
@@ -68,6 +73,7 @@ MonoBehaviour:
     YarnNode: QuestTest_Battle
     Occurrence: 1
     Place: 0
+    Moment: 
     Title: 
     Importance: 3
     Repeat: 1
@@ -80,6 +86,7 @@ MonoBehaviour:
     YarnNode: Rest_Fixed1
     Occurrence: 1
     Place: 1
+    Moment: 
     Title: "\uC218\uC0C1\uD55C \uD589\uC0C1\uC778"
     Importance: 3
     Repeat: 0
@@ -92,6 +99,7 @@ MonoBehaviour:
     YarnNode: Rest_Random1
     Occurrence: 0
     Place: 1
+    Moment: 
     Title: "\uB5A0\uB3CC\uC774 \uAD81\uC218"
     Importance: 3
     Repeat: 1
@@ -101,6 +109,7 @@ MonoBehaviour:
     YarnNode: Rest_Random2
     Occurrence: 0
     Place: 1
+    Moment: 
     Title: "\uC5EC\uAD00 \uBC16 \uC18C\uB780"
     Importance: 3
     Repeat: 1
@@ -110,6 +119,7 @@ MonoBehaviour:
     YarnNode: S1_Corpses
     Occurrence: 1
     Place: 0
+    Moment: 
     Title: 
     Importance: 0
     Repeat: 0
@@ -125,6 +135,7 @@ MonoBehaviour:
     YarnNode: S1_Ifine
     Occurrence: 1
     Place: 0
+    Moment: 
     Title: 
     Importance: 0
     Repeat: 0
@@ -140,6 +151,7 @@ MonoBehaviour:
     YarnNode: S1_Checkpoint
     Occurrence: 1
     Place: 2
+    Moment: 
     Title: 
     Importance: 0
     Repeat: 0
@@ -148,6 +160,45 @@ MonoBehaviour:
     - Key: seen
       Negated: 0
       Argument: Opening
+  - Id: S3_VillageEnter
+    YarnNode: S3_VillageEnter
+    Occurrence: 1
+    Place: 4
+    Moment: Enter
+    Title: 
+    Importance: 0
+    Repeat: 0
+    Weight: 100
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: S1_Checkpoint
+  - Id: S3_InnBargain
+    YarnNode: S3_InnBargain
+    Occurrence: 1
+    Place: 4
+    Moment: Facility:Inn
+    Title: 
+    Importance: 0
+    Repeat: 0
+    Weight: 100
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: S3_VillageEnter
+  - Id: S3_NightResolve
+    YarnNode: S3_NightResolve
+    Occurrence: 1
+    Place: 1
+    Moment: 
+    Title: "\uACB0\uC2EC"
+    Importance: 0
+    Repeat: 0
+    Weight: 100
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: S3_InnBargain
   dialogues:
   - Id: D1
     YarnNode: D1_Departure
@@ -401,6 +452,12 @@ MonoBehaviour:
     IntroFilter: 
   - Id: village_guard
     Name: "\uB9C8\uC744 \uC790\uACBD\uB300"
+    IllustrationKey: None
+    IntroName: 
+    IntroCrop: 
+    IntroFilter: 
+  - Id: innkeeper
+    Name: "\uC5EC\uAD00\uC8FC\uBAA8"
     IllustrationKey: None
     IntroName: 
     IntroCrop: 

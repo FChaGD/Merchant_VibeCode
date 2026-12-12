@@ -55,6 +55,14 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void ParentRaycastBlocked_ReturnsFalse_EvenIfInteractable()
+        {
+            parent.AddComponent<CanvasGroup>().blocksRaycasts = false;
+            Assert.IsTrue(button.IsInteractable());
+            Assert.IsFalse(ShortcutKeyGate.ShouldInvoke(button), "모습만 유지한 차단(BlockInputKeepLook)에서도 키가 막힌다");
+        }
+
+        [Test]
         public void ParentCanvasGroupNotInteractable_ReturnsFalse()
         {
             var group = parent.AddComponent<CanvasGroup>();

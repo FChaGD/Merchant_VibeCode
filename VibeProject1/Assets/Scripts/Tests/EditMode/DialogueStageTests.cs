@@ -8,8 +8,10 @@ namespace Game.Core.Tests
 {
     public class DialogueStageTests
     {
-        private sealed class FakeStage : IDialogueStageView, IDialogueOptionsView
+        private sealed class FakeStage : IDialogueStageView, IDialogueOptionsView, IDialogueStandingScaleView
         {
+            public readonly List<string> Scales = new();
+            public void SetStandingScale(DialogueSide side, float scale, float seconds) => Scales.Add($"{side} {scale} {seconds}");
             public bool Visible;
             public string Name;
             public string Text;
@@ -51,6 +53,23 @@ namespace Game.Core.Tests
             var layout = new DialogueStageLayout();
             Assert.AreEqual(DialogueSide.Left, layout.Apply(L("a", "1")));
             Assert.AreEqual(DialogueSide.Right, layout.Apply(L("b", "2")));
+        }
+
+        [Test]
+        public void StandScale_ResetOnUnstandAndHide_KeptOnRestand()
+        {
+            var stage = new FakeStage();
+            var view = new StagedDialogueView(stage, new SpeakerPresentation(_ => null));
+            view.Stand(DialogueSide.Right, "a", 0f);
+            view.SetScale(DialogueSide.Right, 0.2f, 0f);
+            view.Stand(DialogueSide.Right, "a", 100f);
+            CollectionAssert.AreEqual(new[] { "Right 0.2 0" }, stage.Scales, "같은 인물을 다시 세워도 배율은 유지된다(148 36행)");
+            view.Unstand(DialogueSide.Right);
+            CollectionAssert.AreEqual(new[] { "Right 0.2 0", "Right 1 0" }, stage.Scales);
+
+            view.SetScale(DialogueSide.Left, 0.5f, 0f);
+            view.Hide();
+            Assert.AreEqual("Left 1 0", stage.Scales[^1], "대본이 끝나면 원래 크기로 돌아간다");
         }
 
         [Test]

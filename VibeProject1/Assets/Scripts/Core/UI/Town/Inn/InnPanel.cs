@@ -9,6 +9,7 @@ namespace Game.Core
     /// 탭마다 편집 본문 컨트롤러를 따로 둔다 - 탭을 바꿀 때 보이는 본문만 Show하고 나머지는 Hide해 드래그·버리기 선택 상태가 남지 않게 한다.
     /// 휴식 가능 여부는 InnRestPlan 하나로 판정해 버튼 활성과 툴팁 사유가 어긋나지 않는다. 판정 기준은 휴식 결제와 같은 지출 계약(개인 → 골드 상자,
     /// 설계 109 §4.5)이다 - 표시용 보유 조회는 변경 알림만 쓴다.
+    /// 나가기·일수 조절·물품 탭은 열 때 해금 상태를 읽어 드러낸다(InnStayRules, 설계 149 §6) - 화면이 열린 동안 해금이 바뀌는 경로는 없다.
     /// </summary>
     public sealed class InnPanel : IUIPanel, IPanelCloseGuard, IDisposable
     {
@@ -22,15 +23,19 @@ namespace Game.Core
         private readonly List<InventoryArrangementController> bodies = new();
         private readonly ITooltipHandle restTooltip;
         private readonly int defaultTabIndex;
+        private readonly IUnlockReader unlocks;   // 선택적 - 없으면 전부 열림
+        private readonly List<string> tabIds = new();
 
         private int days = InnRestPlan.MinDays;
         private bool isOpen;
+        private InnStayRules rules;
 
         public string PanelId => UIPanelIds.Facility(TownFacilityIds.Inn);
 
         /// <param name="tabSources">탭 순서대로 각 탭 인벤토리의 조회·정리 계약. elements.Tabs와 같은 순서다.</param>
-        public InnPanel(InnElements elements, IReadOnlyList<(IInventoryReader Reader, IInventoryArrangement Arrangement)> tabSources, IInnRestService rest, IGoldHoldingsReader gold, IGoldSpender spender, ITooltipController tooltips, IInnRestStarter progress, IPanelNavigator uiManager, IInputManager input)
+        public InnPanel(InnElements elements, IReadOnlyList<(IInventoryReader Reader, IInventoryArrangement Arrangement)> tabSources, IInnRestService rest, IGoldHoldingsReader gold, IGoldSpender spender, ITooltipController tooltips, IInnRestStarter progress, IPanelNavigator uiManager, IInputManager input, IUnlockReader unlocks = null)
         {
+            this.unlocks = unlocks;
             this.elements = elements;
             this.rest = rest;
             this.gold = gold;
@@ -43,6 +48,7 @@ namespace Game.Core
                 var spec = tab.Spec;
                 // 골드 상자는 상단 물류품에만 있어 숙소 탭에는 골드 정보를 넘기지 않는다(설계 102번 §4.2).
                 bodies.Add(new InventoryArrangementController(tab.Body, input, null, tabSources[i].Reader, tabSources[i].Arrangement, spec.AllowsRotation, spec.HasStaging, spec.HasSections));
+                tabIds.Add(spec.PopupId);
                 var index = i;
                 tab.Button.onClick.RemoveAllListeners();
                 tab.Button.onClick.AddListener(() => SelectTab(index));
@@ -70,8 +76,11 @@ namespace Game.Core
         {
             isOpen = true;
             days = InnRestPlan.MinDays;
+            rules = InnStayRules.Read(unlocks);
+            elements.DaysDownButton.gameObject.SetActive(rules.CanChangeDays);
+            elements.DaysUpButton.gameObject.SetActive(rules.CanChangeDays);
             elements.Root.SetActive(true);
-            SelectTab(defaultTabIndex);
+            OpenFirstTab();
             RefreshRest();
         }
 
@@ -104,6 +113,14 @@ namespace Game.Core
             if (gold != null) gold.Changed -= HandleGoldChanged;
             restTooltip?.Dispose();
             foreach (var body in bodies) body.Dispose();
+        }
+
+        private void OpenFirstTab()
+        {
+            for (var i = 0; i < tabIds.Count; i++) elements.Tabs[i].Button.gameObject.SetActive(InnStayRules.IsTabVisible(tabIds[i], unlocks));
+            var first = InnStayRules.PickTab(tabIds, defaultTabIndex, unlocks);
+            elements.TabPanel.SetActive(first >= 0);
+            SelectTab(first); // -1이면 모든 본문을 숨긴다
         }
 
         private void SelectTab(int index)
@@ -148,13 +165,15 @@ namespace Game.Core
 
             var reason = InnRestPlan.BlockReason(days, costPerDay, spender.CanAfford);
             elements.RestButton.interactable = reason == null;
+            // 강제 휴식이어도 디냘이 모자라 쉴 수 없으면 나갈 수 있게 한다 - 휴식도 나가기도 못 하는 상태를 막는다.
+            elements.ExitButton.gameObject.SetActive(rules.CanLeave || reason != null);
             restTooltip?.SetText(reason);
         }
 
         private void StartRest()
         {
             if (InnRestPlan.BlockReason(days, rest.CostPerDay, spender.CanAfford) != null) return;
-            progress.Begin(days); // 진행 화면이 같은 채널에서 열리며 채널이 이 패널을 숨긴다.
+            progress.Begin(days, forced: !rules.CanLeave); // 진행 화면이 같은 채널에서 열리며 채널이 이 패널을 숨긴다.
         }
     }
 }

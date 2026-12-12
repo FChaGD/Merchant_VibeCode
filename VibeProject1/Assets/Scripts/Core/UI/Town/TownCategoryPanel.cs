@@ -17,10 +17,14 @@ namespace Game.Core
         private readonly IPanelNavigator uiManager;
         private readonly IInventoryPopupToggle inventoryPopups;
         private readonly CurrentTownFacilityFilter facilityFilter;
+        private readonly ITownEventRunner townEvents;   // 선택적 - 없으면 바로 시설 화면
+        private readonly FacilityBackdrop backdrop;     // 선택적 - 없으면 배경을 바꾸지 않는다
         private readonly List<GameObject> visibleBuffer = new();
 
-        public TownCategoryPanel(string categoryId, TownCategoryDepthElements elements, IPanelNavigator uiManager, IInventoryPopupToggle inventoryPopups, CurrentTownFacilityFilter facilityFilter)
+        public TownCategoryPanel(string categoryId, TownCategoryDepthElements elements, IPanelNavigator uiManager, IInventoryPopupToggle inventoryPopups, CurrentTownFacilityFilter facilityFilter, ITownEventRunner townEvents = null, FacilityBackdrop backdrop = null)
         {
+            this.backdrop = backdrop;
+            this.townEvents = townEvents;
             this.categoryId = categoryId;
             this.elements = elements;
             this.uiManager = uiManager;
@@ -42,14 +46,23 @@ namespace Game.Core
 
                 // 시설 버튼/뒤로 가기는 카테고리 4개가 공유하는 요소라, 열 때마다 이 카테고리 기준으로 다시 연결한다.
                 // 시설 화면에 들어갈 때 열린 인벤토리 팝업을 모두 닫는다(Docs/설계/50번 §6.2, 모든 시설 공통). 화면이 없는
-                // 시설은 UIManager가 "등록되지 않은 패널" 경고를 낸다.
+                // 시설은 UIManager가 "등록되지 않은 패널" 경고를 낸다. 시설 진입 이벤트가 있으면 끝난 뒤에 연다(설계 149 §3.3).
+                var capturedId = facilityId;
                 var panelId = UIPanelIds.Facility(facilityId);
                 button.onClick.RemoveAllListeners();
                 button.onClick.AddListener(() =>
                 {
                     inventoryPopups.CloseAllInventoryPopups();
-                    uiManager.Open(panelId);
+                    backdrop?.Enter(capturedId);
+                    if (townEvents == null || !townEvents.TryRunFacility(capturedId, OpenScreen)) OpenScreen();
                 });
+
+                void OpenScreen()
+                {
+                    uiManager.Open(panelId);
+                    backdrop?.ShowInside();
+                }
+
                 visibleBuffer.Add(button.gameObject);
             }
 

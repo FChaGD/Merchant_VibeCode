@@ -116,6 +116,8 @@ namespace Game.Core.Editor
             root.transform.Find("ReputationIcon").SetSiblingIndex(5);
             reputationGo.transform.SetSiblingIndex(6);
 
+            PulseUIBuilder.Build(root); // 디냘 칸 해금 강조(설계 149 §5.1)
+
             // 툴팁(설계 101번 §5.1) - 공용 툴팁 모양. 문구가 금액 칸보다 길어 패널 바로 아래 띠(패널 전체 폭)에 두고, 가로 레이아웃에서 뺀다.
             // 예전 구조(자식 "Label")는 걷어낸다.
             var legacyTooltip = root.transform.Find("CapacityTooltip");

@@ -24,7 +24,7 @@ namespace Game.Core.Editor
 
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             using var workbook = new XLWorkbook();
-            AddSheet(workbook, "Event", "Id", "YarnNode", "Occurrence", "Importance", "Repeat", "Weight", "Conditions");
+            AddSheet(workbook, "Event", "Id", "YarnNode", "Occurrence", "Place", "Moment", "Importance", "Repeat", "Weight", "Conditions");
             AddSheet(workbook, "Dialogue", "Id", "YarnNode", "Occurrence", "Trigger", "Speakers", "Weight", "Conditions", "Keyword", "RepeatOf");
             AddSheet(workbook, "Person", "Id", "IllustrationKey", "IntroName", "IntroCrop", "IntroFilter");
             AddSheet(workbook, "PersonStrings", "Id", "Name");

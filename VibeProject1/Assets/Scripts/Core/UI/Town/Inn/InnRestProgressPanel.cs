@@ -70,13 +70,13 @@ namespace Game.Core
         }
 
         /// <summary>숙소의 "휴식"에서 부른다.</summary>
-        public void Begin(int days)
+        public void Begin(int days, bool forced)
         {
             flow?.Abort();   // 끝나지 않은 이전 휴식이 남았으면(정상 경로엔 없음) 먼저 끝낸다
             if (flow != null) flow.Changed -= HandleFlowChanged;
             costPerDay = rest.CostPerDay;
             run = new RestProgressRun(days, RestPacing.SecondsPerDay(days, pacing));
-            flow = new InnRestDayFlow(days, rest, events);
+            flow = new InnRestDayFlow(days, rest, events, forced);
             flow.Changed += HandleFlowChanged;
             flow.Start();
             uiManager.Open(PanelId);

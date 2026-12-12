@@ -15,6 +15,9 @@ namespace Game.Core.Tests
             public Action Done;
             public void SetVignette(OpeningVignette mode) => Vignette = mode;
             public void SetBackground(string key, float fadeSeconds, Action onDone) { Background = key; Fade = fadeSeconds; Done = onDone; }
+            public bool? Covered;
+            public void SetCurtain(bool covered, float seconds, Action onDone) { Covered = covered; Fade = seconds; Done = onDone; }
+            public void ResetStage() { }
         }
 
         private readonly List<string> warnings = new();
@@ -27,6 +30,11 @@ namespace Game.Core.Tests
         [TestCase("bg", "forest 1.5", true)]
         [TestCase("bg", "forest x", false)]
         [TestCase("bg", "", false)]
+        [TestCase("fade", "out 4", true)]
+        [TestCase("fade", "in 0.5", true)]
+        [TestCase("fade", "out", false)]
+        [TestCase("fade", "up 4", false)]
+        [TestCase("fade", "in -1", false)]
         [TestCase("vignette", "pulse", true)]
         [TestCase("vignette", "red", true)]
         [TestCase("vignette", "off", true)]
@@ -61,6 +69,22 @@ namespace Game.Core.Tests
             Assert.IsTrue(routine.MoveNext());
             target.Done();
             Assert.IsFalse(routine.MoveNext());
+        }
+
+        [Test]
+        public void Fade_WaitsUntilCurtainDone()
+        {
+            var router = Router();
+            var target = new Target();
+            router.Enter(target);
+            var routine = router.Fade("out", 4f);
+            Assert.IsTrue(routine.MoveNext());
+            Assert.AreEqual(true, target.Covered);
+            Assert.AreEqual(4f, target.Fade);
+            target.Done();
+            Assert.IsFalse(routine.MoveNext());
+            router.Fade("in", 4f).MoveNext();
+            Assert.AreEqual(false, target.Covered);
         }
 
         [Test]

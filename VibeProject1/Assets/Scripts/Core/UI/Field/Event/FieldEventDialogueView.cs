@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,7 +12,7 @@ namespace Game.Core
     /// 꼬리는 밝게 표시된(말하는) 자리를 가리키고, 서술·결과 줄(양쪽 어두움)은 숨긴다. 선택지는 선택 화면이 맡아 여기서는 그리지 않는다.
     /// 배경 전체가 클릭 받기라 화면 아무 곳이나 누르면 넘어간다. 루트 켜기·끄기는 패널(ViewRootPanel)이 한다 - 루트가 꺼지면 구독도 OnDisable에서 풀린다.
     /// </summary>
-    public class FieldEventDialogueView : MonoBehaviour, IDialogueStageView
+    public class FieldEventDialogueView : MonoBehaviour, IDialogueStageView, IDialogueStandingScaleView
     {
         [SerializeField] private GameObject body;
         [SerializeField] private FieldDialogueClickCatcher clickCatcher;
@@ -32,6 +34,7 @@ namespace Game.Core
 
         private bool leftActive;
         private bool rightActive;
+        private readonly Dictionary<DialogueSide, (Coroutine routine, float target)> scaling = new();
 
         public event Action Clicked;
         public event Action FormationRequested;
@@ -46,7 +49,45 @@ namespace Game.Core
         {
             if (clickCatcher != null) clickCatcher.Clicked -= RaiseClicked;
             if (formationButton != null) formationButton.onClick.RemoveListener(RaiseFormation);
+            // 꺼지면 코루틴이 멈춘다(정비창 보기 등) - 중간 크기로 굳지 않게 목표 크기로 맞춘다.
+            foreach (var pair in scaling) ApplyScale(pair.Key, pair.Value.target);
+            scaling.Clear();
         }
+
+        public void SetStandingScale(DialogueSide side, float scale, float seconds)
+        {
+            if (scaling.TryGetValue(side, out var running)) StopCoroutine(running.routine);
+            scaling.Remove(side);
+            if (seconds <= 0f || !isActiveAndEnabled)
+            {
+                ApplyScale(side, scale);
+                return;
+            }
+            scaling[side] = (StartCoroutine(Scale(side, scale, seconds)), scale);
+        }
+
+        private IEnumerator Scale(DialogueSide side, float target, float seconds)
+        {
+            var figure = FigureOf(side);
+            if (figure == null) yield break;
+            var from = figure.rectTransform.localScale.x;
+            for (var t = 0f; t < seconds; t += GameTime.UnscaledDelta)
+            {
+                ApplyScale(side, Mathf.Lerp(from, target, t / seconds));
+                yield return null;
+            }
+            ApplyScale(side, target);
+            scaling.Remove(side);
+        }
+
+        // 기준점은 그림 중심(RectTransform 기본 피벗) - 발밑 기준이면 인물이 자라는 것처럼 보인다(설계 149 §4.3).
+        private void ApplyScale(DialogueSide side, float scale)
+        {
+            var figure = FigureOf(side);
+            if (figure != null) figure.rectTransform.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        private Image FigureOf(DialogueSide side) => side switch { DialogueSide.Left => leftFigure, DialogueSide.Center => centerFigure, _ => rightFigure };
 
         private void RaiseClicked() => Clicked?.Invoke();
         /// <summary>Hub(휴식 이벤트)는 정비창 열람 모드가 없어 버튼을 숨긴다(설계 109 §6.2) - 편집 화면이 열리면 이벤트 중 대열을 바꿀 수 있게 된다.</summary>
@@ -71,7 +112,7 @@ namespace Game.Core
         {
             if (side == DialogueSide.Center && centerRoot == null) return;
             var root = side switch { DialogueSide.Left => leftRoot, DialogueSide.Center => centerRoot, _ => rightRoot };
-            var figure = side switch { DialogueSide.Left => leftFigure, DialogueSide.Center => centerFigure, _ => rightFigure };
+            var figure = FigureOf(side);
             var nameText = side switch { DialogueSide.Left => leftName, DialogueSide.Center => centerName, _ => rightName };
             var speaking = state.Visible && state.Highlighted;
             if (side == DialogueSide.Left) leftActive = speaking;

@@ -28,6 +28,7 @@ namespace Game.Core
         private HubInventoryShortcutBinder inventoryShortcuts;
         // 퀘스트 보상 정리(설계 107번 §8.3 Hub 발생) - Bootstrap 상주 신호를 구독하므로 Hub 언로드 때 해제한다(Field에서 인벤토리 팝업을 열지 않게).
         private HubQuestRewardCleanup questRewardCleanup;
+        private FacilityBackdrop facilityBackdrop;
         // 휴식 이벤트 무역품 정리 화면(설계 109 §6.2) - Bootstrap 상주 저장소를 구독하므로 Hub 언로드·재로드 때 해제한다.
         private FieldCargoRecoveryPanel restCargoRecovery;
 
@@ -134,7 +135,7 @@ namespace Game.Core
             registrar.TryResolve<IScenarioMovePending>(out var scenarioMovePending); // 출발 버튼 '이동'(설계 138 §4.4)
             hubUIController.RegisterHubUI(sceneUIRoot, uiManager, sceneRevealSignal, townFacilityFilter, scenarioMovePending);
             registrar.TryResolve<IReputationReader>(out var reputation); // 평판 칸(설계 107번 §10)
-            currencyHudController.RegisterCurrencyUI(sceneUIRoot, goldHoldings, uiManager, caravanRosterProvider, reputation);
+            currencyHudController.RegisterCurrencyUI(sceneUIRoot, goldHoldings, uiManager, caravanRosterProvider, reputation, unlocks);
             dateHudController.RegisterDateUI(sceneUIRoot, dateReader);
             inventoryShortcuts ??= new HubInventoryShortcutBinder(input);
             inventoryShortcuts.Bind(sceneUIRoot, uiManager);
@@ -163,11 +164,14 @@ namespace Game.Core
 
             // 마을 카테고리 depth - 카테고리마다 패널 인스턴스가 따로지만 화면 요소는 하나를 공유한다
             // (Docs/설계/37번 §4.2). 요소가 없으면(인스톨러 미실행) 카테고리 depth만 빠지고 나머지는 정상 동작한다.
+            registrar.TryResolve<ITownEventRunner>(out var townEvents); // 시설 진입 이벤트(설계 149 §3.2)
+            facilityBackdrop?.Dispose();
+            facilityBackdrop = sceneUIRoot.TryGetElement<OpeningEffectsView>(OpeningUIElementIds.Effects, out var backdropView) ? new FacilityBackdrop(backdropView, uiManager) : null; // 시설 안 배경(설계 149 §4.4)
             if (TownCategoryDepthElements.TryBind(sceneUIRoot, out var townCategoryDepth))
             {
                 foreach (var categoryId in TownFacilityCatalog.CategoryIds)
                 {
-                    panelRegistrar.RegisterDepthPanel(new TownCategoryPanel(categoryId, townCategoryDepth, uiManager, uiManager, townFacilityFilter));
+                    panelRegistrar.RegisterDepthPanel(new TownCategoryPanel(categoryId, townCategoryDepth, uiManager, uiManager, townFacilityFilter, townEvents, facilityBackdrop));
                 }
             }
 
@@ -185,7 +189,7 @@ namespace Game.Core
             var screenContext = new HubScreenContext(registrar, sceneUIRoot, uiManager, panelRegistrar, GetTooltipController(), inventoryPopupSources, input, goldItemInfo, currentLocationRepository, this);
             foreach (var binding in screenBindings) binding.Bind(screenContext);
             var eventScreens = BindRestEvents(registrar, sceneUIRoot, uiManager, panelRegistrar, input, goldItemInfo, questCargoWarnings);
-            BindOpening(registrar, sceneUIRoot, eventScreens);
+            BindStageEvents(registrar, sceneUIRoot, eventScreens);
 
             // 팝업 축(Docs/설계/38번 §5·§6, Docs/Refactor/2026-10-26_공통.md B-4) - 모달 팝업이나 시설 화면이 열리면 DepthLayer/PersistentLayer를 숨긴다.
             // PersistentLayer에는 인벤토리 버튼이 있다. PopupExemptLayer(재화 HUD)는 숨기지 않고 휴식 진행 중 입력만 막는다. PopupLayer는 대상이 아니다.
@@ -197,6 +201,12 @@ namespace Game.Core
             };
             // 바인딩이 기여하는 규칙(숙소 - 휴식 진행 중 재화·날짜 HUD 입력 차단, 설계 103번 §3).
             foreach (var binding in screenBindings) (binding as IHideRuleSource)?.CollectHideRules(sceneUIRoot, hideRules);
+            // 마을 이벤트 중 입력 차단(설계 149 §3.4) - 시설 진입 전 장막이 내려오는 동안 버튼이 아직 보이고, 재화 HUD는 이벤트 화면 위에 남는다.
+            if (townEvents != null)
+            {
+                var townEventLayers = CollectLayers(sceneUIRoot, HubUIElementIds.DepthLayer, HubUIElementIds.PersistentLayer, HubUIElementIds.PopupExemptLayer);
+                hideRules.Add(new LayerHideRule(townEvents.RunningCondition, townEventLayers, LayerHideMode.BlockInputKeepLook));
+            }
             // 기능 해금(설계 137 §6.5). 출발 버튼은 대기 중인 시나리오 이동이 있으면 잠겨 있어도 '이동'으로 보인다(설계 138 §4.4).
             var departureExtra = scenarioMovePending != null
                 ? new Dictionary<string, IUIHideCondition> { [UnlockKeys.Departure] = UIHideConditions.NoScenarioMovePending(scenarioMovePending) }
@@ -287,21 +297,29 @@ namespace Game.Core
 
         // Hub 오프닝(설계 141 §5.1) - 휴식 이벤트와 같은 이벤트 화면 묶음을 오프닝 무대로 감싸 넘기고, 새 게임 오프닝 대기 중이면 시작한다. 휴식과 오프닝은 동시에
         // 돌지 않는다(오프닝 동안 숙소는 해금 전). 화면 요소가 없으면(Hub 미재빌드) 경고만 한다.
-        private static void BindOpening(IDependencyResolver registrar, SceneUIRoot sceneUIRoot, IEventEncounterScreens eventScreens)
+        // 마을 이벤트(설계 149 §3.2)도 같은 묶음을 쓴다 - 오프닝이 시작하지 않았을 때만 진입 이벤트를 고른다. 휴식 이벤트는 연출 명령 대상으로만 쓴다(§4.1).
+        private static void BindStageEvents(IDependencyResolver registrar, SceneUIRoot sceneUIRoot, IEventEncounterScreens eventScreens)
         {
-            if (!registrar.TryResolve<IOpeningBinder>(out var binder)) return;
+            registrar.TryResolve<IOpeningBinder>(out var binder);
+            registrar.TryResolve<ITownEventViewBinder>(out var town);
+            registrar.TryResolve<IRestEventViewBinder>(out var rest);
             if (eventScreens == null
                 || !sceneUIRoot.TryGetElement<AcquisitionNoticeView>(OpeningUIElementIds.Notices, out var notices)
                 || !sceneUIRoot.TryGetElement<OpeningEffectsView>(OpeningUIElementIds.Effects, out var effects))
             {
-                binder.BindScreens(null);
+                binder?.BindScreens(null);
+                town?.BindScreens(null);
+                rest?.BindStage(null);
                 if (registrar.TryResolve<INewGameState>(out var state) && state.OpeningPending)
                     Debug.LogWarning("Hub에 오프닝 화면 요소가 없어 오프닝을 시작할 수 없다(Tools > Game > Build Hub Scene).");
                 return;
             }
             effects.BindMenuButton(registrar.TryResolve(out IMenuButtonVisibility menuButton) ? menuButton : null);
-            binder.BindScreens(new OpeningScreens(eventScreens, notices, effects));
-            binder.TryStart();
+            var screens = new OpeningScreens(eventScreens, notices, effects);
+            binder?.BindScreens(screens);
+            town?.BindScreens(screens);
+            rest?.BindStage(screens);
+            if (binder == null || !binder.TryStart()) town?.TryRunEnter();
         }
 
         private void DisposeRestCargoRecovery()

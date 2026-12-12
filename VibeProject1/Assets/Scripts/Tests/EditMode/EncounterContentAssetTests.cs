@@ -52,6 +52,7 @@ namespace Game.Core.Tests
                 CharacterExists = id => stats != null && stats.TryGetEntry(id, out _),
                 SpeakerExists = id => personIds.Contains(id) || (stats != null && stats.TryGetEntry(id, out _)),
             }));
+            errors.AddRange(EncounterContentValidator.ValidateTownEvents(table.Events, nodes));   // 설계 149 §3.3
             // 플레이어 대화 명령(설계 145 §2.3) - 모든 노드.
             var confirmedSpeakers = new Dictionary<string, string>();
             foreach (var d in table.Dialogues) if (d.Occurrence == DialogueOccurrence.TalkConfirmed && d.Speakers.Count > 0) confirmedSpeakers[d.Id] = d.Speakers[0];

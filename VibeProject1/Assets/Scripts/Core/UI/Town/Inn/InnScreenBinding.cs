@@ -47,7 +47,8 @@ namespace Game.Core
             progressPanel = new InnRestProgressPanel(progressElements, rest, context.Optional<IDateReader>(), gold, spender, context.Optional<IGoldItemInfo>(),
                 context.Optional<IRestEventRunner>(), context.UIManager, context.Runner, restPacing);
             context.Panels.RegisterScreenPanel(progressPanel);
-            var panel = new InnPanel(innElements, tabSources, rest, gold, spender, context.Tooltips, progressPanel, context.UIManager, context.Input);
+            var panel = new InnPanel(innElements, tabSources, rest, gold, spender, context.Tooltips, progressPanel, context.UIManager, context.Input,
+                context.Optional<IUnlockReader>());
             context.Panels.RegisterScreenPanel(panel);
             return panel;
         }

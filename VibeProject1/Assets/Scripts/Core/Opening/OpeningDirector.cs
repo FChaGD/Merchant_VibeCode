@@ -11,10 +11,12 @@ namespace Game.Core
         /// <summary>이벤트 대화 화면(필터 포함)과 메뉴 버튼을 감춰 배경만 보인다.</summary>
         void SetUIHidden(bool hidden);
         void SetBackground(string key, float fadeSeconds, Action onDone);
+        void SetCurtain(bool covered, float seconds, Action onDone);
     }
 
     /// <summary>
-    /// 오프닝 화면 묶음(설계 141 §5.3) - Hub 이벤트 화면(대화·선택)을 그대로 넘기되 대화 무대가 줄마다 획득 안내 대기열에 알리게 감싼다. 오프닝 연출 명령의 대상이기도 하다.
+    /// Hub 연출 화면 묶음(설계 141 §5.3) - 오프닝과 마을 이벤트(설계 149 §3.2)가 같은 인스턴스를 쓰고, 휴식 이벤트는 연출 명령 대상으로만 쓴다.
+    /// Hub 이벤트 화면(대화·선택)을 그대로 넘기되 대화 무대가 줄마다 획득 안내 대기열에 알리게 감싼다. 오프닝 연출 명령의 대상이기도 하다.
     /// </summary>
     public sealed class OpeningScreens : IEventEncounterScreens, IOpeningStageTarget
     {
@@ -70,6 +72,8 @@ namespace Game.Core
                 onDone?.Invoke();
                 return;
             }
+            // 배경을 깐 이벤트에서는 배경만 있어 대화 필터가 필요 없다 - 배경을 쓰지 않는 휴식 이벤트는 필터가 남는다(설계 149 §4.1).
+            effects.SetDialogueDim(false);
             if (fadeSeconds <= 0f)
             {
                 effects.SetBackground(key, fadeSeconds, onDone);
@@ -94,7 +98,33 @@ namespace Game.Core
             }
         }
 
-        private sealed class NoticeStage : IDialogueStageView, IDialogueLineObserver
+        public void SetCurtain(bool covered, float seconds, Action onDone)
+        {
+            if (effects == null)
+            {
+                onDone?.Invoke();
+                return;
+            }
+            if (!covered && seconds > 0f)
+            {
+                // 걷히는 동안 일러스트가 이미 서 있어야 한다(148 14행). 일러스트는 첫 대사 전까지 꺼져 있고 대사창과 한 묶음이라 빈 창도 함께 켠다.
+                stage.SetWindow(DialogueWindow.Speech, false);
+                stage.SetBubble(string.Empty, string.Empty);
+                stage.SetContinueMarker(false);
+                stage.SetVisible(true);
+            }
+            effects.SetCurtain(covered, seconds, onDone);
+        }
+
+        public void ResetStage()
+        {
+            if (effects == null || !IsAvailable) return;   // Play 종료 때는 화면이 먼저 파괴된다
+            effects.SetCurtain(false, 0f, null);
+            effects.SetVignette(OpeningVignette.Off);
+            effects.SetDialogueDim(true);
+        }
+
+        private sealed class NoticeStage : IDialogueStageView, IDialogueLineObserver, IDialogueStandingScaleView
         {
             private readonly IDialogueStageView inner;
             private readonly AcquisitionNoticeQueue notices;
@@ -112,6 +142,7 @@ namespace Game.Core
             public void SetVisibleCharacters(int count) => inner.SetVisibleCharacters(count);
             public void SetContinueMarker(bool shown) => inner.SetContinueMarker(shown);
             public void SetStanding(DialogueSide side, StandingState state) => inner.SetStanding(side, state);
+            public void SetStandingScale(DialogueSide side, float scale, float seconds) => (inner as IDialogueStandingScaleView)?.SetStandingScale(side, scale, seconds);
         }
     }
 
@@ -176,7 +207,7 @@ namespace Game.Core
             if (screens != null && screens.IsAvailable)   // Play 종료 때는 화면이 먼저 파괴된다
             {
                 screens.Notices.Flush();
-                screens.SetVignette(OpeningVignette.Off);
+                screens.ResetStage();
             }
             state.ClearOpening();
             Completed?.Invoke();

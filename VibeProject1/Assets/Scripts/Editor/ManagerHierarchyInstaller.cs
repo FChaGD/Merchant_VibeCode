@@ -126,7 +126,8 @@ namespace Game.Core.Editor
             // "무관한 부분"의 경계를 코드 구조 자체로 드러낸다.
             var menuButton = MenuButtonUIBuilder.Build(root.transform);
             MenuScreenUIBuilder.Build(menuButton, uiManager);
-            SyncManagedComponents(dependencyManager, coreManagers.Concat(dataRepositories).Append(dialogueScriptRunner).Append(eventEffectCommandHub).Append(menuButton).ToArray());
+            var fatalError = FatalErrorUIBuilder.Build(root.transform); // 계속할 수 없는 오류 화면(설계 149 §3.6)
+            SyncManagedComponents(dependencyManager, coreManagers.Concat(dataRepositories).Append(dialogueScriptRunner).Append(eventEffectCommandHub).Append(menuButton).Append(fatalError).ToArray());
 
             EditorSceneManager.MarkSceneDirty(root.scene);
             Debug.Log("매니저 하이어라키 생성/동기화 완료. 씬을 저장(Ctrl+S)해야 변경사항이 파일에 반영된다.");
@@ -397,6 +398,8 @@ namespace Game.Core.Editor
             var newGameManager = EditorUIBuilder.GetOrCreateManager<NewGameManager>(uiManager.transform, nameof(NewGameManager));
             // Hub 오프닝 진행(설계 141 §5.2).
             var openingCoordinator = EditorUIBuilder.GetOrCreateManager<OpeningCoordinator>(uiManager.transform, nameof(OpeningCoordinator));
+            // 마을 이벤트(설계 149 §3.2) - Hub 진입·시설 진입.
+            var townEventCoordinator = EditorUIBuilder.GetOrCreateManager<TownEventCoordinator>(uiManager.transform, nameof(TownEventCoordinator));
 
             return new MonoBehaviour[]
             {
@@ -443,6 +446,7 @@ namespace Game.Core.Editor
                 playerTalkManager,
                 newGameManager,
                 openingCoordinator,
+                townEventCoordinator,
             };
         }
 

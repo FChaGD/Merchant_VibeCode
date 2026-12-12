@@ -109,7 +109,7 @@ namespace Game.Core
 
         public static bool IsAllowedAt(EventCommandSpec spec, EventPlace place)
             => spec.Places == EventCommandPlaces.Both
-               || (place != EventPlace.Opening && (spec.Places == EventCommandPlaces.Rest) == (place == EventPlace.Rest)); // 도착은 상행과 같게(설계 139 §3.1), 오프닝은 공용 명령만(설계 141)
+               || (place is not (EventPlace.Opening or EventPlace.Town) && (spec.Places == EventCommandPlaces.Rest) == (place == EventPlace.Rest)); // 도착은 상행과 같게(설계 139 §3.1), 오프닝·마을은 공용 명령만(설계 141·149)
 
         /// <summary>인자 종류가 Yarn 명령 처리기에서 받는 형식.</summary>
         public static Type ClrTypeOf(EventArgKind kind) => kind switch
