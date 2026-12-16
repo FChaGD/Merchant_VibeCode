@@ -32,6 +32,9 @@ namespace Game.Core
             [SerializeField] private Sprite icon;
             // 그림 대체 도형 - 흰색, 표시 쪽이 색을 곱한다(정비창 파랑·전투 진영 색). 아이콘과 따로 둬 아이콘을 아트로 바꿔도 그림 자리는 도형 유지.
             [SerializeField] private Sprite artPlaceholder;
+            // 외형 후보(설계 150 §6.1) - 이 종류의 유닛이 대신 쓸 수 있는 그림 전용 항목 이름. 자기 자신은 적지 않아도 항상 후보다.
+            // 적 타입을 늘리지 않고 그림만 여러 벌 두기 위한 것 - 능력치·퀘스트는 원래 종류 이름을 쓴다.
+            [SerializeField] private List<string> variantKinds = new();
 
             public string UnitKind => unitKind;
             public AnimatorOverrideController Front => front;
@@ -41,6 +44,7 @@ namespace Game.Core
             public Vector2 ProjectileLaunchOffset => projectileLaunchOffset;
             public Sprite Icon => icon;
             public Sprite ArtPlaceholder => artPlaceholder;
+            public IReadOnlyList<string> VariantKinds => variantKinds;
 
             public Entry(string unitKind, AnimatorOverrideController front, UnitArtFacings facings)
             {
@@ -65,6 +69,8 @@ namespace Game.Core
                 walkFacing = facings.Walk;
                 attackFacing = facings.Attack;
             }
+
+            public void SetVariantKinds(IEnumerable<string> kinds) => variantKinds = new List<string>(kinds);
 
             /// <summary>기본값 채우기 메뉴가 빈 값을 채운다.</summary>
             public void SetPlaceholders(Sprite newIcon, Sprite newArtPlaceholder)

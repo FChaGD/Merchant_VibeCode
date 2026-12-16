@@ -23,6 +23,8 @@ namespace Game.Core
             public Vector2 Position { get; }
             // null이면 종류별 기본 스탯 그대로 사용 - 유닛 정보 패널에서 값을 조절하면 여기에 채워진다.
             public BattleUnitStats? StatsOverride { get; set; }
+            // 뽑은 외형 이름(설계 150 §6.3) - 같은 항목으로 미리보기·전투 유닛을 여러 번 만들어도 외형이 바뀌지 않게 여기 둔다. 첫 생성 때 채워진다.
+            public string ArtKind { get; set; }
 
             public Entry(int id, BattleTestUnitKind kind, Vector2 position)
             {

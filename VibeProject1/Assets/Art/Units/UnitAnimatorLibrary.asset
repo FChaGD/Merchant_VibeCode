@@ -22,6 +22,7 @@ MonoBehaviour:
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: 0e23e17fb0fb5394aa5daa80c1d235d4, type: 3}
     artPlaceholder: {fileID: 21300000, guid: 67cdaf7f193f3594bbf330ecaf38c6e8, type: 3}
+    variantKinds: []
   - unitKind: Archer
     front: {fileID: 22100000, guid: 69b490dcc30a232459c39b5ea6bf3b39, type: 2}
     attackFacing: 1
@@ -31,6 +32,7 @@ MonoBehaviour:
     projectileLaunchOffset: {x: -0.52, y: -0.16}
     icon: {fileID: 21300000, guid: 38df371349efef444a0e54641e33ccb5, type: 3}
     artPlaceholder: {fileID: 21300000, guid: 1e8cc3e9576425f4487e71b52998c190, type: 3}
+    variantKinds: []
   - unitKind: Facility
     front: {fileID: 0}
     attackFacing: 0
@@ -40,6 +42,7 @@ MonoBehaviour:
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: 0e23e17fb0fb5394aa5daa80c1d235d4, type: 3}
     artPlaceholder: {fileID: 21300000, guid: 67cdaf7f193f3594bbf330ecaf38c6e8, type: 3}
+    variantKinds: []
   - unitKind: Marauder
     front: {fileID: 22100000, guid: 610e1457171dfc34aa78c22a1d44590c, type: 2}
     attackFacing: 0
@@ -49,6 +52,40 @@ MonoBehaviour:
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: d21691ae7cbe9f043a9d8625c83a6086, type: 3}
     artPlaceholder: {fileID: 21300000, guid: 855993230f38ae3438c715153eb3c7ac, type: 3}
+    variantKinds:
+    - Marauder2
+    - Marauder3
+    - Marauder4
+  - unitKind: Marauder2
+    front: {fileID: 22100000, guid: f0c6e35a095536243987ac24dd4ce32e, type: 2}
+    attackFacing: 0
+    idleFacing: 0
+    walkFacing: 0
+    projectileSprite: {fileID: 0}
+    projectileLaunchOffset: {x: 0, y: 0}
+    icon: {fileID: 0}
+    artPlaceholder: {fileID: 0}
+    variantKinds: []
+  - unitKind: Marauder3
+    front: {fileID: 22100000, guid: 3ab8958cc78f98e43a37cc9854878ea4, type: 2}
+    attackFacing: 0
+    idleFacing: 0
+    walkFacing: 0
+    projectileSprite: {fileID: 0}
+    projectileLaunchOffset: {x: 0, y: 0}
+    icon: {fileID: 0}
+    artPlaceholder: {fileID: 0}
+    variantKinds: []
+  - unitKind: Marauder4
+    front: {fileID: 22100000, guid: 7f024230580826b4596f450ece2dfc60, type: 2}
+    attackFacing: 0
+    idleFacing: 0
+    walkFacing: 0
+    projectileSprite: {fileID: 0}
+    projectileLaunchOffset: {x: 0, y: 0}
+    icon: {fileID: 0}
+    artPlaceholder: {fileID: 0}
+    variantKinds: []
   - unitKind: Monster
     front: {fileID: 0}
     attackFacing: 0
@@ -58,6 +95,7 @@ MonoBehaviour:
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: 3bd0a158bf0275145aea93b03c36b37d, type: 3}
     artPlaceholder: {fileID: 21300000, guid: a86b24bd403e33945ae760c985bffb85, type: 3}
+    variantKinds: []
   - unitKind: ShieldBearer
     front: {fileID: 0}
     attackFacing: 0
@@ -67,6 +105,7 @@ MonoBehaviour:
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: 01ad68622be09844a9b452687b729d5b, type: 3}
     artPlaceholder: {fileID: 21300000, guid: a2f57f86aea6ae249b3d63b8742adf95, type: 3}
+    variantKinds: []
   - unitKind: Wagon
     front: {fileID: 0}
     attackFacing: 0
@@ -76,6 +115,7 @@ MonoBehaviour:
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: 3bd0a158bf0275145aea93b03c36b37d, type: 3}
     artPlaceholder: {fileID: 21300000, guid: a86b24bd403e33945ae760c985bffb85, type: 3}
+    variantKinds: []
   - unitKind: Warrior
     front: {fileID: 22100000, guid: ad94eae3c9e94a9449229bbbc25247ec, type: 2}
     attackFacing: 0
@@ -85,3 +125,4 @@ MonoBehaviour:
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: d21691ae7cbe9f043a9d8625c83a6086, type: 3}
     artPlaceholder: {fileID: 21300000, guid: 855993230f38ae3438c715153eb3c7ac, type: 3}
+    variantKinds: []

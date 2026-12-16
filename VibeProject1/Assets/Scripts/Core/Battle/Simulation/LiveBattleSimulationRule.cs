@@ -421,14 +421,16 @@ namespace Game.Core
                 .ToList();
         }
 
-        // 적도 적 타입 문자열로 그림을 찾는다(약탈자 = "Marauder", 설계 124 §5.2) - 그림 없는 타입은 그림 대체 도형(설계 130)·즉시 피해 그대로.
+        // 적도 적 타입 문자열로 그림을 찾는다(약탈자 = "Marauder", 설계 124 §5.2). 그림·타격 시점만 유닛마다 뽑은 외형 이름으로 찾고
+        // 나머지는 적 타입 그대로다(설계 150) - 그림 없는 타입은 그림 대체 도형(설계 130)·즉시 피해 그대로.
         private BattleCharacterUnit CreateEnemy(BattleUnitStats enemyStats, Vector2 spawnCenter, PartyMorale enemyMorale, MoraleWaveCoordinator enemyWaveCoordinator, float fleeTravelDistance)
         {
-            var (controller, facings, projectileArt) = ArtSource.Find(enemyStats.EnemyType);
+            var artKind = ArtSource.PickArtKind(enemyStats.EnemyType);
+            var (controller, facings, projectileArt) = ArtSource.Find(artKind);
             return new BattleCharacterUnit(
                 spawnCenter, isAlly: false, enemyStats, damageFormula, enemyMorale, enemyWaveCoordinator, spatialQuery, fleeTravelDistance,
                 icon: ArtSource.ArtPlaceholderOf(enemyStats.EnemyType), obstacleNavigator: midBattleObstacleNavigator,
-                animatorController: controller, attackTiming: ArtSource.ReadTiming(enemyStats.EnemyType, controller), artFacings: facings,
+                animatorController: controller, attackTiming: ArtSource.ReadTiming(artKind, controller), artFacings: facings,
                 projectileLauncher: midBattleProjectiles, projectileArt: projectileArt);
         }
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -22,8 +23,28 @@ namespace Game.Core
         // 종류별 투사체 그림 힌트 - 유닛마다 새로 만들지 않는다.
         private readonly Dictionary<string, UnitProjectileArt> projectileArts = new();
 
+        // 후보 수를 받아 0 이상 후보 수 미만을 돌려준다 - 테스트가 고정값으로 검증할 수 있게 바꿔 끼운다.
+        private readonly Func<int, int> roll;
+
         // library null이면 전부 그림 없음(기존 도형·아이콘).
-        public UnitArtSource(UnitAnimatorLibrary library) => this.library = library;
+        public UnitArtSource(UnitAnimatorLibrary library, Func<int, int> roll = null)
+        {
+            this.library = library;
+            this.roll = roll ?? (count => UnityEngine.Random.Range(0, count));
+        }
+
+        public string PickArtKind(string unitKind)
+        {
+            var entry = FindEntry(unitKind);
+            if (entry == null || entry.VariantKinds.Count == 0) return unitKind;
+
+            // 그림이 없는 후보는 뺀다 - 뽑히면 그 유닛만 대체 도형으로 나온다.
+            var candidates = new List<string>(entry.VariantKinds.Count + 1);
+            if (entry.Front != null) candidates.Add(unitKind);
+            foreach (var kind in entry.VariantKinds)
+                if (FindEntry(kind)?.Front != null) candidates.Add(kind);
+            return candidates.Count == 0 ? unitKind : candidates[roll(candidates.Count)];
+        }
 
         public (AnimatorOverrideController controller, UnitArtFacings facings, UnitProjectileArt projectileArt) Find(string unitKind)
         {

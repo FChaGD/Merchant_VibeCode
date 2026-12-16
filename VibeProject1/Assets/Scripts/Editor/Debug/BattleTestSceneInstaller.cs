@@ -56,6 +56,11 @@ namespace Game.Core.Editor.DebugTools
             // 남아있던 잔재 - 이 씬의 UI는 전부 BattleTestPanelHost/BattleTestController가 맡고
             // SyncManagedComponents에도 등록되지 않아 DI가 연결되지 않는 죽은 오브젝트다.
             EditorUIBuilder.DestroyChildIfExists(managersRoot.transform, "UIManager");
+            // 씬 신설 때 Bootstrap에서 복사돼 남은 매니저 - 이 씬의 DI 목록에 없어 쓰이지 않는데, InputManager는 입력 체계 개편(설계 99) 뒤
+            // 필수가 된 산하 컴포넌트가 없어 Awake에서 예외를 냈다(설계 150 §12).
+            EditorUIBuilder.DestroyChildIfExists(managersRoot.transform, "GameManager");
+            EditorUIBuilder.DestroyChildIfExists(managersRoot.transform, "InputManager");
+            EditorUIBuilder.DestroyChildIfExists(managersRoot.transform, "SceneTransitionEffectController");
 
             var dependencyManager = EditorUIBuilder.GetOrCreateManager<DependencyManager>(managersRoot.transform, "DependencyManager");
 

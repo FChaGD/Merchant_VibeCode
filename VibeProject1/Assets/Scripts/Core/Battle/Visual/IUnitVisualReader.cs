@@ -12,6 +12,12 @@ namespace Game.Core
         /// <summary>그림(Override)·상태별 그림 방향·화살 그림. 그림이 없으면 controller null.</summary>
         (AnimatorOverrideController controller, UnitArtFacings facings, UnitProjectileArt projectileArt) Find(string unitKind);
 
+        /// <summary>
+        /// 유닛 하나가 쓸 외형 이름을 무작위로 고른다(설계 150 §6.2). 부를 때마다 다시 뽑으므로 유닛마다 한 번만 부르고 값을 들고 있는다.
+        /// 결과는 Find·ReadTiming에만 쓴다 - 아이콘·대체 도형·능력치는 원래 종류 이름으로 조회한다. 후보가 없는 종류는 받은 이름 그대로.
+        /// </summary>
+        string PickArtKind(string unitKind);
+
         /// <summary>그림 자리용 - 그림(있으면)과 대체 도형을 함께.</summary>
         UnitArtVisual ArtOf(string unitKind);
 
