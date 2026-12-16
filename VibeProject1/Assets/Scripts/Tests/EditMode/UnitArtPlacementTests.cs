@@ -67,6 +67,19 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void PlaceholderSprites_DestroyedCache_IsRebuilt()
+        {
+            // 에디터에서 씬을 새로 열면 캐시한 도형이 파괴된다 - 파괴된 참조를 돌려주면 안 된다.
+            Object.DestroyImmediate(BattlePlaceholderSprite.WhiteSquare);
+            Object.DestroyImmediate(BattlePlaceholderSprite.WhiteCircle);
+            Object.DestroyImmediate(BattleGaugeSprite.Centered);
+
+            Assert.IsTrue(BattlePlaceholderSprite.WhiteSquare != null);
+            Assert.IsTrue(BattlePlaceholderSprite.WhiteCircle != null);
+            Assert.IsTrue(BattleGaugeSprite.Centered != null);
+        }
+
+        [Test]
         public void IconView_NoArt_DrawsPlaceholder()
         {
             var (icon, _, _) = CreateIconView();

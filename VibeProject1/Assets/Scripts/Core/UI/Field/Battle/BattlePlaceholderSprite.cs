@@ -19,16 +19,17 @@ namespace Game.Core
         // 정렬용이라 128px보다 작아도 충분하다(FormationPlaceholderIcons는 팔레트 아이콘용이라 더 큼).
         private const int ShapeTextureSize = 64;
 
+        // ??=는 Unity가 파괴한 객체를 null로 보지 않는다 - 에디터에서 씬을 새로 열면 캐시가 파괴되므로 == null로 확인해 다시 만든다.
         private static Sprite whiteSquare;
         private static Sprite whiteCircle;
 
-        public static Sprite WhiteSquare => whiteSquare ??= Sprite.Create(
+        public static Sprite WhiteSquare => whiteSquare != null ? whiteSquare : whiteSquare = Sprite.Create(
             Texture2D.whiteTexture,
             new Rect(0f, 0f, Texture2D.whiteTexture.width, Texture2D.whiteTexture.height),
             new Vector2(0.5f, 0.5f),
             Texture2D.whiteTexture.width); // 텍스처 너비=PPU로 둬서 스케일 1일 때 정확히 1x1 월드유닛이 되게 한다.
 
-        public static Sprite WhiteCircle => whiteCircle ??= CreateShapeSprite(DrawCircle);
+        public static Sprite WhiteCircle => whiteCircle != null ? whiteCircle : whiteCircle = CreateShapeSprite(DrawCircle);
 
         // FormationPlaceholderIcons(Editor 전용 asmdef)와 도형 판정 로직이 겹치지만, 이쪽은 런타임에
         // 흰색+알파로 구워야 틴트가 어긋나지 않는다(WhiteSquare 주석 참고) - 에디터/런타임 어셈블리

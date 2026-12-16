@@ -85,6 +85,7 @@ namespace Game.Core.Editor.Art
             AssetDatabase.SaveAssets();
             // 새 프레임은 원본 규격 그대로라 같은 종류의 다른 클립과 크기·밀도·기준점이 다르다 - 종류 전체를 다시 맞춘다(설계 129 §5.5).
             UnitClipNormalizer.NormalizeKind(req.UnitKind);
+            UnitAtlasBuilder.UpdateKind(req.UnitKind);
 
             return new UnitAnimExportResult { Ok = true, ClipPath = clipPath, ScaleWarning = CheckScale(req, headWidthUnits) };
         }

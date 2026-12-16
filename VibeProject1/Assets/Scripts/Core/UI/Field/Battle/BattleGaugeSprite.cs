@@ -19,7 +19,8 @@ namespace Game.Core
         private static Texture2D texture;
         private static Sprite centered;
 
-        public static Sprite Centered => centered ??= CreateSprite();
+        // ??= 대신 == null 확인 - 이유는 BattlePlaceholderSprite와 같다.
+        public static Sprite Centered => centered != null ? centered : centered = CreateSprite();
 
         private static Sprite CreateSprite()
         {
