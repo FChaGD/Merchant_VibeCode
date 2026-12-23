@@ -220,8 +220,9 @@ namespace Game.Core
             {
                 target = spatialQuery.FindNearest(Position, targets);
                 retargetRequested = false;
-                TryRollFleeCheck(); // §7.6 체크 이벤트 2 - 타겟 (재)결정 시
                 if (target == null) return;
+                // §7.6 체크 이벤트 2 - 타겟 (재)결정 시. 못 찾은 동안은 매 틱 이 분기를 지나므로 반드시 찾은 뒤에만 판정한다.
+                TryRollFleeCheck();
             }
 
             var distance = (target.Position - Position).magnitude;
@@ -248,8 +249,9 @@ namespace Game.Core
             {
                 target = tacticsBehaviors.TargetSelector.Select(Position, recognized);
                 retargetRequested = false;
-                TryRollFleeCheck(); // §7.6 체크 이벤트 2 - 타겟 (재)결정 시
                 if (target == null) return;
+                // §7.6 체크 이벤트 2 - 타겟 (재)결정 시. 못 찾은 동안은 매 틱 이 분기를 지나므로 반드시 찾은 뒤에만 판정한다.
+                TryRollFleeCheck();
             }
 
             var isOutsideRadius = !tacticsBehaviors.RadiusZone.Contains(Position);
