@@ -283,7 +283,7 @@ namespace Game.Core.Editor.DebugTools
         }
 
         // ==================== 유닛 팔레트(요구사항 #1/#6) ====================
-        // 아군/적 팔레트를 각각 화면 좌상단/우상단 구석에 3칸씩 나눠 배치한다(기존엔 상단 중앙에 6칸을
+        // 아군/적 팔레트를 각각 화면 좌상단/우상단 구석에(아군 4칸·적 3칸) 나눠 배치한다(기존엔 상단 중앙에 6칸을
         // 한 줄로 몰아넣어 가로가 넓고 세로가 짧아 아이콘이 눌려 보였다) - 칸 수를 6→3으로 줄이고 세로
         // 여유(ExtentInputPanel/EnemySetupPanel 윗쪽 빈 공간)를 그만큼 더 써서 아이콘이 정사각형에
         // 가깝게 보이도록 한다.
@@ -301,16 +301,18 @@ namespace Game.Core.Editor.DebugTools
             EditorUIBuilder.SetAnchors(enemyRoot.GetComponent<RectTransform>(), new Vector2(0.79f, 0.88f), new Vector2(0.98f, 0.99f));
             EditorUIBuilder.EnsureImage(enemyRoot, new Color(0f, 0f, 0f, 0.15f));
 
-            // 아군 3종·적 3종 - 종류만 직렬화한다. 그림·대체 도형은 Play 때 유닛 시각 정의 항목에서 읽는다(설계 130 - 도형 대응을 여기 다시 적지 않는다).
+            // 아군 4종·적 3종 - 종류만 직렬화한다. 그림·대체 도형은 Play 때 유닛 시각 정의 항목에서 읽는다(설계 130 - 도형 대응을 여기 다시 적지 않는다).
             var allyIcons = new[]
             {
-                BuildPaletteIcon(allyRoot.transform, "AllyWarrior", 0, new Color(0.75f, 0.87f, 1f, 1f)),
-                BuildPaletteIcon(allyRoot.transform, "AllyArcher", 1, new Color(0.75f, 0.87f, 1f, 1f)),
-                BuildPaletteIcon(allyRoot.transform, "AllyShieldBearer", 2, new Color(0.75f, 0.87f, 1f, 1f)),
+                BuildPaletteIcon(allyRoot.transform, "AllyWarrior", 0, new Color(0.75f, 0.87f, 1f, 1f), slotCount: 4),
+                BuildPaletteIcon(allyRoot.transform, "AllyArcher", 1, new Color(0.75f, 0.87f, 1f, 1f), slotCount: 4),
+                BuildPaletteIcon(allyRoot.transform, "AllyShieldBearer", 2, new Color(0.75f, 0.87f, 1f, 1f), slotCount: 4),
+                BuildPaletteIcon(allyRoot.transform, "AllyHealer", 3, new Color(0.75f, 0.87f, 1f, 1f), slotCount: 4),
             };
             allyIcons[0].BindAlly("Warrior");
             allyIcons[1].BindAlly("Archer");
             allyIcons[2].BindAlly("ShieldBearer");
+            allyIcons[3].BindAlly("Healer");
 
             var enemyIcons = new[]
             {
@@ -335,9 +337,8 @@ namespace Game.Core.Editor.DebugTools
             return (allyRoot, ghostImage, allyIcons, enemyIcons);
         }
 
-        private static BattleTestPaletteIconView BuildPaletteIcon(Transform parent, string name, int slotIndex, Color backgroundColor)
+        private static BattleTestPaletteIconView BuildPaletteIcon(Transform parent, string name, int slotIndex, Color backgroundColor, int slotCount = 3)
         {
-            const int slotCount = 3;
             var slotWidth = 1f / slotCount;
             var left = slotIndex * slotWidth + 0.02f;
             var right = (slotIndex + 1) * slotWidth - 0.02f;

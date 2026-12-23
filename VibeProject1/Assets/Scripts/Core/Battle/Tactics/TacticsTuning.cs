@@ -52,5 +52,9 @@ namespace Game.Core
         // SurroundRing(포위) - 합류한 멤버 중 공격 불가 상태가 있으면 반지름이 줄어들고(하한 =
         // ClusterBoundingRadius), 없으면 이상적 반지름으로 되돌아오는 속도(§13.3′-4).
         public const float SurroundRingShrinkSpeedMetersPerSecond = 1f;
+        // 치유사 후방 유지(기획 156 §5) - 아군 뒤로 사거리의 이 비율만큼 떨어져 선다(5m → 3m). 1에 가까우면 아군이 조금만 앞서도 회복이 끊긴다.
+        public const float HealerRearRangeRatio = 0.6f;
+        // 치유사 후방 유지 - 목표 자리와 이 거리 안이면 움직이지 않는다.
+        public const float HealerRearToleranceMeters = 0.5f;
     }
 }

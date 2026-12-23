@@ -23,6 +23,14 @@ MonoBehaviour:
     Ko: "\uAC00\uC7A5 \uAC15\uB825\uD55C \uC801 \uC6B0\uC120"
   - Id: LowestHp
     Ko: "\uAC00\uC7A5 \uC801\uC740 \uCCB4\uB825 \uC6B0\uC120"
+  - Id: LowestHpRatioAlly
+    Ko: "\uCCB4\uB825 \uBE44\uC728\uC774 \uAC00\uC7A5 \uB0AE\uC740 \uC544\uAD70"
+  - Id: NearestAlly
+    Ko: "\uAC00\uAE4C\uC6B4 \uC544\uAD70"
+  - Id: FrontlineAllyFirst
+    Ko: "\uC804\uC5F4 \uC6B0\uC120"
+  - Id: RangedAllyFirst
+    Ko: "\uC6D0\uAC70\uB9AC \uC6B0\uC120"
   positioningStrings:
   - Id: ApproachAttack
     Ko: "\uC811\uADFC \uACF5\uACA9"
@@ -36,6 +44,10 @@ MonoBehaviour:
     Ko: "\uD3EC\uC704 \uACF5\uACA9"
   - Id: Disperse
     Ko: "\uC0B0\uAC1C \uACF5\uACA9"
+  - Id: KeepRear
+    Ko: "\uD6C4\uBC29 \uC720\uC9C0"
+  - Id: ApproachHeal
+    Ko: "\uC811\uADFC \uD68C\uBCF5"
   selfPreservationStrings:
   - Id: Resilient
     Ko: "\uC790\uAE30\uBCF4\uC2E0 \uC5C6\uB294 \uB9F9\uACF5"
@@ -45,3 +57,9 @@ MonoBehaviour:
     Ko: "\uC801 \uC811\uADFC \uC2DC \uAC70\uB9AC \uC720\uC9C0 \uD6C4 \uACF5\uACA9"
   - Id: RetreatOnHit
     Ko: "\uD53C\uACA9 \uC2DC \uD6C4\uD1F4 \uD6C4 \uC7AC\uACF5\uACA9"
+  - Id: HealFirst
+    Ko: "\uD68C\uBCF5 \uC6B0\uC120"
+  - Id: KeepDistance
+    Ko: "\uC801 \uC811\uADFC \uC2DC \uAC70\uB9AC \uC720\uC9C0"
+  - Id: FallBackOnHit
+    Ko: "\uD53C\uACA9 \uC2DC \uD6C4\uD1F4"

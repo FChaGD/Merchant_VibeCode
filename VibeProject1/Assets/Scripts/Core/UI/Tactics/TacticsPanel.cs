@@ -50,6 +50,11 @@ namespace Game.Core
         private TMP_Dropdown rangedPositioningDropdown;
         private TMP_Dropdown rangedSelfPreservationDropdown;
 
+        private Toggle supporterOverrideToggle;
+        private TMP_Dropdown supporterTargetDropdown;
+        private TMP_Dropdown supporterPositioningDropdown;
+        private TMP_Dropdown supporterSelfPreservationDropdown;
+
         private ITacticsRepository repository;
         private IPanelNavigator uiManager;
 
@@ -91,6 +96,7 @@ namespace Game.Core
             BindPartyDropdowns();
             BindRoleGroupDropdowns("Frontline", frontlineOverrideToggle, frontlineTargetDropdown, frontlinePositioningDropdown, frontlineSelfPreservationDropdown);
             BindRoleGroupDropdowns("RangedDealer", rangedOverrideToggle, rangedTargetDropdown, rangedPositioningDropdown, rangedSelfPreservationDropdown);
+            BindRoleGroupDropdowns("Supporter", supporterOverrideToggle, supporterTargetDropdown, supporterPositioningDropdown, supporterSelfPreservationDropdown);
 
             isBound = true;
             panelRoot.SetActive(false);
@@ -128,10 +134,16 @@ namespace Game.Core
             if (!sceneUIRoot.TryGetElement<TMP_Dropdown>(TacticsUIElementIds.RangedPositioningDropdown, out rangedPositioningDropdown)) return WarnMissing(TacticsUIElementIds.RangedPositioningDropdown);
             if (!sceneUIRoot.TryGetElement<TMP_Dropdown>(TacticsUIElementIds.RangedSelfPreservationDropdown, out rangedSelfPreservationDropdown)) return WarnMissing(TacticsUIElementIds.RangedSelfPreservationDropdown);
 
+            if (!sceneUIRoot.TryGetElement<Toggle>(TacticsUIElementIds.SupporterOverrideToggle, out supporterOverrideToggle)) return WarnMissing(TacticsUIElementIds.SupporterOverrideToggle);
+            if (!sceneUIRoot.TryGetElement<TMP_Dropdown>(TacticsUIElementIds.SupporterTargetDropdown, out supporterTargetDropdown)) return WarnMissing(TacticsUIElementIds.SupporterTargetDropdown);
+            if (!sceneUIRoot.TryGetElement<TMP_Dropdown>(TacticsUIElementIds.SupporterPositioningDropdown, out supporterPositioningDropdown)) return WarnMissing(TacticsUIElementIds.SupporterPositioningDropdown);
+            if (!sceneUIRoot.TryGetElement<TMP_Dropdown>(TacticsUIElementIds.SupporterSelfPreservationDropdown, out supporterSelfPreservationDropdown)) return WarnMissing(TacticsUIElementIds.SupporterSelfPreservationDropdown);
+
             // 오버라이드 토글은 화면에 존재하되 비활성 - 개체별 방향성이 생기기 전까지는 누를 대상이
             // 없다(Docs/설계/12번 §6-1).
             frontlineOverrideToggle.interactable = false;
             rangedOverrideToggle.interactable = false;
+            supporterOverrideToggle.interactable = false;
 
             return true;
         }
@@ -178,6 +190,7 @@ namespace Game.Core
 
             RefreshRoleGroupSelection("Frontline", frontlineTargetDropdown, frontlinePositioningDropdown, frontlineSelfPreservationDropdown);
             RefreshRoleGroupSelection("RangedDealer", rangedTargetDropdown, rangedPositioningDropdown, rangedSelfPreservationDropdown);
+            RefreshRoleGroupSelection("Supporter", supporterTargetDropdown, supporterPositioningDropdown, supporterSelfPreservationDropdown);
         }
 
         private void RefreshRoleGroupSelection(string roleGroup, TMP_Dropdown targetDropdown, TMP_Dropdown positioningDropdown, TMP_Dropdown selfPreservationDropdown)

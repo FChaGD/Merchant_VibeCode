@@ -49,6 +49,7 @@ namespace Game.Core
         public string RoleGroup => tacticsBehaviors?.RoleGroup;
         // 방진 형성 로직(Docs/설계/12번 §12.4)이 "Blocking 전열 유닛"을 식별해야 해서 노출.
         public string Positioning => tacticsBehaviors?.Positioning;
+        public bool IsHealer => tacticsBehaviors?.Healer != null;
         // 방진 형성 로직(Docs/설계/12번 §12.4)이 코디네이터 Update 시점(이 유닛의 이번 틱 Tick 전)에
         // 읽어야 해서 노출 - TickAndGetRecognized를 또 호출하지 않도록 스냅샷만 전달한다.
         public IReadOnlyCollection<IDamageable> RecognizedEnemies => tacticsBehaviors?.RecognitionTracker.RecognizedSnapshot ?? Array.Empty<IDamageable>();
@@ -88,6 +89,9 @@ namespace Game.Core
         private readonly IObstacleNavigator obstacleNavigator;
         // 원거리 타격을 투사체로 쏘는 창구(설계 128 §5.3). null이면 원거리여도 즉시 피해 - 배치 미리보기 유닛·기존 테스트. 실제 전투는 두 전투 규칙이 항상 넘긴다.
         private readonly IProjectileLauncher projectileLauncher;
+        // 사망 불가 캐릭터(기획 156 §3.4)는 false - HP가 1 아래로 내려가지 않고, 1이 되면 강제 도주한다.
+        private readonly bool canDie;
+        private const float UndyingMinHp = 1f;
         // 장애물을 지날 때까지 같은 쪽으로 돌기 위한 좌우 결정(기획 71번 §4-5).
         private ObstacleAvoidanceState avoidanceState;
 
@@ -137,8 +141,9 @@ namespace Game.Core
             PartyMorale partyMorale, MoraleWaveCoordinator waveCoordinator, IUnitSpatialQuery spatialQuery, float fleeTravelDistance,
             UnitTacticsBehaviors tacticsBehaviors = null, Sprite icon = null, float? startingHp = null,
             IObstacleNavigator obstacleNavigator = null, UnitCombatArt art = default,
-            UnitAttackTiming attackTiming = default, IProjectileLauncher projectileLauncher = null)
+            UnitAttackTiming attackTiming = default, IProjectileLauncher projectileLauncher = null, bool canDie = true)
         {
+            this.canDie = canDie;
             Position = startPosition;
             IsAlly = isAlly;
             this.stats = stats;
@@ -169,9 +174,13 @@ namespace Game.Core
             currentTargets = targets;
             landedHitThisTick = false;
             if (attackRemaining > 0f) attackRemaining -= deltaTime;
+            // 치유사는 회복할 아군이 없는 동안에도 대기시간이 흐른다 - 멈춰 두면 쉬다가 하는 첫 회복이 한 주기 늦는다. 공격 유닛은 TryAttack에서 사거리 안일 때만 줄인다.
+            if (IsHealer) attackCooldown -= deltaTime;
             AdvancePendingHit(deltaTime);
             ApplyRegen(deltaTime);
             TickMorale(deltaTime);
+            // 치유사는 싸울 아군이 없으면 도주한다(기획 156 §3.5) - 복귀 중이어도 판정해야 해서 상태 분기보다 먼저 본다.
+            if (IsHealer && !isFleeing && !HealerTactics.HasFighter(sameSideUnits)) DecideFlee();
             if (isFleeing)
             {
                 if (fleeHeld) TickFleeHold(deltaTime);
@@ -187,7 +196,11 @@ namespace Game.Core
                 return;
             }
 
-            if (tacticsBehaviors != null)
+            if (IsHealer)
+            {
+                TickEngageAsHealer(deltaTime, targets, sameSideUnits);
+            }
+            else if (tacticsBehaviors != null)
             {
                 TickEngageWithTactics(deltaTime, targets, sameSideUnits);
             }
@@ -249,6 +262,42 @@ namespace Game.Core
             }
         }
 
+        // 치유사 교전(기획 156) - 공격 주기·사거리·타격 지연은 공격과 같은 경로(TryAttack)를 쓰고, 대상과 위치만 HealerTactics가 정한다.
+        // 다친 아군이 없으면 공격하지 않고 위치만 잡는다(§6-7).
+        private void TickEngageAsHealer(float deltaTime, IReadOnlyList<IDamageable> allEnemies, IReadOnlyList<IBattleCombatant> sameSideUnits)
+        {
+            // 인식 목록은 방진 형성이 아군 전체 것을 모아 읽는다 - 치유사도 계속 갱신한다.
+            var recognized = tacticsBehaviors.RecognitionTracker.TickAndGetRecognized(deltaTime, allEnemies, tacticsBehaviors.RadiusZone);
+
+            var healer = tacticsBehaviors.Healer;
+            var home = tacticsBehaviors.HomePosition;
+            var pursuit = tacticsBehaviors.PursuitPolicy;
+            var zone = tacticsBehaviors.RadiusZone;
+            if (healer.UpdateTarget(deltaTime, this, sameSideUnits, home, stats.Range, stats.AttackInterval, pursuit, zone))
+            {
+                TryRollFleeCheck(); // §7.6 체크 이벤트 2 - 타겟 (재)결정 시
+            }
+            target = healer.Target;
+
+            var isOutsideRadius = !zone.Contains(Position);
+            var justHealed = target != null && TryAttack(deltaTime, target);
+
+            // 자기 보호는 회복 대상이 아니라 자신에게 가장 가까운 적을 피한다. 공격 유닛처럼 인식한 적에만 반응한다.
+            var nearestEnemy = spatialQuery.FindNearest(Position, recognized);
+            var destination = nearestEnemy != null && tacticsBehaviors.SelfPreservationModifier.TryGetOverrideMovement(
+                deltaTime, Position, nearestEnemy, stats.Range, out var overrideDestination)
+                ? overrideDestination
+                : healer.ComputeMoveTarget(this, sameSideUnits, recognized, home, stats.Range, pursuit, zone);
+            MoveWithinLimits(destination, deltaTime);
+
+            // 활동 반경·추적 지침은 파티 전체 설정이라 치유사도 따른다 - 이탈 판정이 나면 반경 안의 다른 아군을 먼저 찾고, 없으면 배치 위치로 돌아간다.
+            if (target != null && pursuit.ShouldDisengage(deltaTime, isOutsideRadius, justHealed))
+            {
+                isReturning = !healer.TryRetargetWithinZone(this, sameSideUnits, home, stats.Range, pursuit, zone);
+                target = healer.Target;
+            }
+        }
+
         // 트리거되면 인식된 적 중 반경 내의 적으로 재타겟하고, 없으면 타겟을 비우고 복귀 상태로
         // 전환한다(Docs/기획/시스템/12번 §2.3).
         private void Disengage(IReadOnlyList<IDamageable> recognized)
@@ -276,7 +325,11 @@ namespace Game.Core
                 deltaTime, Position, currentTarget, stats.Range, out var overrideDestination)
                 ? overrideDestination
                 : tacticsBehaviors.PositioningStrategy.ComputeMoveTarget(this, Position, currentTarget, stats.Range, tacticsBehaviors.HomePosition, sameSideUnits);
+            MoveWithinLimits(desiredDestination, deltaTime);
+        }
 
+        private void MoveWithinLimits(Vector2 desiredDestination, float deltaTime)
+        {
             var clampedDestination = tacticsBehaviors.PursuitPolicy.ClampDestination(desiredDestination, tacticsBehaviors.RadiusZone);
             // 전장 경계 하드 캡(Docs/기획/시스템/12번 §2.2-1) - 추적 프리셋이 무엇이든 상관없이 항상 적용된다.
             // 카메라가 못 가는 곳은 캐릭터도 스스로 못 간다는 원칙(사기 도주 TickFlee는 별도 경로라 예외).
@@ -304,7 +357,7 @@ namespace Game.Core
             var distance = (currentTarget.Position - Position).magnitude;
             if (distance > stats.Range) return landedHitThisTick;
 
-            attackCooldown -= deltaTime;
+            if (!IsHealer) attackCooldown -= deltaTime; // 치유사는 Tick에서 줄인다.
             // 앞 타격이 아직 예비 동작 중이면 새 공격을 시작하지 않는다(타격 지연이 간격보다 긴 데이터 오류 대비).
             // 공격 동작이 끝나기 전에는 새 공격을 시작하지 않는다(클립 길이가 간격보다 긴 데이터 오류 대비, 설계 125 §5.1).
             if (attackCooldown > 0f || pendingHitTarget != null || IsAttacking) return landedHitThisTick;
@@ -335,8 +388,10 @@ namespace Game.Core
             if (hitTarget is not { IsAlive: true }) return;
             if ((hitTarget.Position - Position).magnitude > stats.Range) return;
 
+            // 회복이 평타(기획 156) - 사거리가 길어도 화살을 쏘지 않는다.
+            if (IsHealer) (hitTarget as IBattleCombatant)?.ReceiveHeal(stats.Attack);
             // 원거리는 피해 대신 화살을 쏜다 - 피해는 도착 때 투사체 시스템이 준다(설계 128 §5.3). OnAttacked·추격용 타격 신호는 발사 시점 그대로.
-            if (IsRanged && projectileLauncher != null) projectileLauncher.Launch(this, hitTarget, stats.Attack);
+            else if (IsRanged && projectileLauncher != null) projectileLauncher.Launch(this, hitTarget, stats.Attack);
             else hitTarget.TakeDamage(damageFormula.ComputeDamage(stats.Attack, hitTarget.Defense), this);
             OnAttacked?.Invoke(hitTarget);
             landedHitThisTick = true;
@@ -397,6 +452,12 @@ namespace Game.Core
         {
             if (stats.HpRegenPerSecond <= 0f) return;
             currentHp = Mathf.Min(stats.MaxHp, currentHp + stats.HpRegenPerSecond * deltaTime);
+        }
+
+        public void ReceiveHeal(float amount)
+        {
+            if (!IsAlive || isFleeing || amount <= 0f) return;
+            currentHp = Mathf.Min(stats.MaxHp, currentHp + amount);
         }
 
         // 매초 개인 목표치(파동으로만 갱신, §7.4) 쪽으로 다가간다 - PartyMorale을 더 이상 직접
@@ -513,7 +574,7 @@ namespace Game.Core
         public void TakeDamage(float amount, IBattleCombatant attacker)
         {
             if (!IsAlive) return;
-            currentHp = Mathf.Max(0f, currentHp - amount);
+            currentHp = Mathf.Max(canDie ? 0f : UndyingMinHp, currentHp - amount);
             OnDamaged?.Invoke(amount);
             // 재탐색 트리거(기획 08번 §5.1-1) - 타겟이 사거리 밖(접근 중)인 상태에서 피격당하면 다음
             // Tick에서 재탐색한다. 이미 사거리 안에서 교전 중이면 이 거리 비교 자체가 성립하지 않아
@@ -535,6 +596,10 @@ namespace Game.Core
                 waveCoordinator.SpawnWave(Position, delta); // §7.3 중심 좌표 = 사망한 캐릭터 위치
                 attacker.NotifyKilledEnemy(); // §7.1 처치 회복(+4) - 공격자 진영에 반영
                 OnDied?.Invoke();
+            }
+            else if (!canDie && currentHp <= UndyingMinHp)
+            {
+                DecideFlee(); // 강제 도주(기획 156 §3.4) - 도주 중에도 표적으로 남지만 HP는 1에서 더 줄지 않는다.
             }
             else
             {

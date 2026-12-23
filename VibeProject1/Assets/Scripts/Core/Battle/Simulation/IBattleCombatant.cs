@@ -32,6 +32,8 @@ namespace Game.Core
         // 인식된 적 목록을 읽어야 해서 추가 - IEnemyRecognitionTracker.RecognizedSnapshot을 그대로
         // 전달한다. 방향성 지시 미적용 유닛(적)은 빈 컬렉션(N/A) - Attack/Range와 같은 패턴.
         IReadOnlyCollection<IDamageable> RecognizedEnemies { get; }
+        // 아군을 회복하는 유닛인지(기획 156) - 치유사만 남으면 도주하는 판정이 "싸울 수 있는 아군"을 셀 때 쓴다.
+        bool IsHealer { get; }
         // 디버깅 전용(Assets/Scripts/Core/Debug/Battle/BattleMoveTargetGizmoView가 캐릭터→목적지
         // 선을 그리는 용도) - 이번 틱 실제로 이동을 시도한 목적지(자기보호/전장 경계 clamp까지
         // 반영된 최종값). 이동 의도가 없으면(공격 중, 도주/복귀 등 이 값을 안 채우는 상태) null.
@@ -50,6 +52,9 @@ namespace Game.Core
         // 이 유닛이 상대를 처치했을 때(피해자의 TakeDamage 내부에서 공격자 쪽을 향해 호출) - 자기
         // 진영 PartyMorale에 +4를 반영하고 자기 위치를 중심으로 파동을 생성한다(기획 §7.1/§7.3).
         void NotifyKilledEnemy();
+        // 아군 치유사의 회복(기획 156). 방어력과 무관하게 그대로 더하고 최대 HP에서 멈춘다. 도주 중에는 받지 않는다 - 전장을 떠나는 유닛이고,
+        // 사망 불가 캐릭터는 이탈할 때까지 HP 1을 유지해야 한다. 보호 대상(마차·시설)은 회복 대상이 아니라 IDamageable이 아닌 여기 둔다.
+        void ReceiveHeal(float amount);
         void Tick(float deltaTime, IReadOnlyList<IDamageable> targets, IReadOnlyList<IBattleCombatant> sameSideUnits);
     }
 }

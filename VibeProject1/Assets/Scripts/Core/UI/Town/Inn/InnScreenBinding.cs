@@ -44,8 +44,11 @@ namespace Game.Core
             var sceneUIRoot = context.SceneUIRoot;
             if (!InnElements.TryBind(sceneUIRoot, tabSpecs, out var innElements) || !InnRestProgressElements.TryBind(sceneUIRoot, out var progressElements)) return null;
 
+            var catalog = context.Optional<ICharacterCatalogReader>();
+            var recovery = new RestRecoverySummary(context.Optional<IUnitConditionRepository>(),
+                id => catalog != null && catalog.TryGet(id, out var profile) ? profile.Name : id, InnRestProgressPanel.MaxRecoveryLines);
             progressPanel = new InnRestProgressPanel(progressElements, rest, context.Optional<IDateReader>(), gold, spender, context.Optional<IGoldItemInfo>(),
-                context.Optional<IRestEventRunner>(), context.UIManager, context.Runner, restPacing);
+                context.Optional<IRestEventRunner>(), recovery, context.UIManager, context.Runner, restPacing);
             context.Panels.RegisterScreenPanel(progressPanel);
             var panel = new InnPanel(innElements, tabSources, rest, gold, spender, context.Tooltips, progressPanel, context.UIManager, context.Input,
                 context.Optional<IUnlockReader>());

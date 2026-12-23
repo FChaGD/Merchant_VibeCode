@@ -10,7 +10,7 @@ namespace Game.Core
     /// </summary>
     public static class UnitVisualDefaultsPlan
     {
-        public enum Shape { Square, Triangle, Circle, Pentagon, Hexagon }
+        public enum Shape { Square, Triangle, Circle, Pentagon, Hexagon, Diamond }
 
         // 표에 없는 종류(스탯 테이블에만 있는 새 직업·적 타입)의 기본 도형.
         public const Shape DefaultShape = Shape.Square;
@@ -21,6 +21,7 @@ namespace Game.Core
             ("Warrior", Shape.Square),
             ("Archer", Shape.Pentagon),
             ("ShieldBearer", Shape.Hexagon),
+            ("Healer", Shape.Diamond), // 원은 시설이 쓴다
             ("Marauder", Shape.Square),
             ("Monster", Shape.Triangle),
             ("Adversary", Shape.Circle),

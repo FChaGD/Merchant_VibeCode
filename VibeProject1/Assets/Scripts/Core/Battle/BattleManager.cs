@@ -107,6 +107,13 @@ namespace Game.Core
                 durabilityConsumer.SetCaravanAssetDurabilityReader(durabilityReader);
             }
 
+            // 사망 가능 여부(기획 156 §3.4) - 없으면 모든 캐릭터가 기존처럼 사망할 수 있다.
+            if (resultRule is IRequiresCharacterMortality mortalityConsumer
+                && registrar.TryResolve<ICharacterMortalityReader>(out var mortalityReader))
+            {
+                mortalityConsumer.SetCharacterMortalityReader(mortalityReader);
+            }
+
             // 규칙이 시뮬레이션 생성 이벤트를 노출하면(IBattleSimulationEvents), 그대로 흘려보낸다 -
             // 뷰 계층(FieldUIController/BattleViewPresenter)은 BattleManager만 알면 되고 규칙의 구체
             // 타입(LiveBattleSimulationRule)을 몰라도 된다(DIP).

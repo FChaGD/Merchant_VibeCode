@@ -65,10 +65,12 @@ namespace Game.Core
             registrar.TryResolve(out IFormationRepository formation);
             registrar.TryResolve(out IFieldFormationActivityRepository activities);
             registrar.TryResolve(out IUnitConditionRepository conditions);   // 합류 HP(설계 147 §8)
+            registrar.TryResolve(out ICharacterMortality mortality);          // 사망 가능 여부(기획 156 §3.4)
 
             return new EventEffectServices
             {
                 Gold = gold,
+                Mortality = mortality,
                 Personal = personal != null ? new EventPersonalItems(personal, personal) : null,
                 Wagons = owned != null && assetCatalog != null
                     ? new EventWagonGrants(kind => assetCatalog.TryGet(kind, out var p) && p.Kind == FormationUnitKind.Wagon ? p.Name : null, kind => owned.TryAddOwned(kind, out _))

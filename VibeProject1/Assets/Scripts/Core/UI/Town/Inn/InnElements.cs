@@ -102,6 +102,7 @@ namespace Game.Core
         public TMP_Text GoldLabel { get; private set; }
         public TMP_Text BoxGoldLabel { get; private set; }
         public TMP_Text EventLogLabel { get; private set; }
+        public TMP_Text RecoveryLabel { get; private set; }
         public TMP_Text ResultLabel { get; private set; }
         public Button StopButton { get; private set; }
         public Button ConfirmButton { get; private set; }
@@ -117,6 +118,7 @@ namespace Game.Core
                 & InventoryArrangementElements.TryGet(sceneUIRoot, InnUIElementIds.ProgressGold, out TMP_Text gold)
                 & InventoryArrangementElements.TryGet(sceneUIRoot, InnUIElementIds.ProgressBoxGold, out TMP_Text boxGold)
                 & InventoryArrangementElements.TryGet(sceneUIRoot, InnUIElementIds.ProgressEventLog, out TMP_Text eventLog)
+                & InventoryArrangementElements.TryGet(sceneUIRoot, InnUIElementIds.ProgressRecovery, out TMP_Text recovery)
                 & InventoryArrangementElements.TryGet(sceneUIRoot, InnUIElementIds.ProgressResult, out TMP_Text result)
                 & InventoryArrangementElements.TryGet(sceneUIRoot, InnUIElementIds.ProgressStopButton, out Button stop)
                 & InventoryArrangementElements.TryGet(sceneUIRoot, InnUIElementIds.ProgressConfirmButton, out Button confirm);
@@ -132,6 +134,7 @@ namespace Game.Core
                 GoldLabel = gold,
                 BoxGoldLabel = boxGold,
                 EventLogLabel = eventLog,
+                RecoveryLabel = recovery,
                 ResultLabel = result,
                 StopButton = stop,
                 ConfirmButton = confirm,

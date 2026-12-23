@@ -280,6 +280,9 @@ namespace Game.Core.Editor
             // 스탯 테이블은 저장소만 든다(자기 회복 능력도 저장소가 조회).
             var characterRecoveryManager = EditorUIBuilder.GetOrCreateManager<CharacterRecoveryManager>(uiManager.transform, nameof(CharacterRecoveryManager));
 
+            // 캐릭터 사망 가능 여부(기획 156 §3.4) - 시작값은 캐릭터 카탈로그, 대본이 바꾼 값만 보관한다.
+            var characterMortalityManager = EditorUIBuilder.GetOrCreateManager<CharacterMortalityManager>(uiManager.transform, nameof(CharacterMortalityManager));
+
             // 방향성 지시 UI(TacticsPanel)가 반영할 대상 - 배치와 같은 성격의 인메모리 저장소.
             var tacticsRepository = EditorUIBuilder.GetOrCreateManager<InMemoryTacticsRepository>(uiManager.transform, nameof(InMemoryTacticsRepository));
             EditorTableWiring.WirePartyPolicyCatalog(tacticsRepository);
@@ -436,6 +439,7 @@ namespace Game.Core.Editor
                 innRestService,
                 innRestEventCoordinator,
                 characterRecoveryManager,
+                characterMortalityManager,
                 caravanAssetSaleService,
                 questManager,
                 reputationManager,

@@ -29,5 +29,10 @@ namespace Game.Core
         public const string RangedTargetDropdown = "Tactics.RangedTargetDropdown";
         public const string RangedPositioningDropdown = "Tactics.RangedPositioningDropdown";
         public const string RangedSelfPreservationDropdown = "Tactics.RangedSelfPreservationDropdown";
+
+        public const string SupporterOverrideToggle = "Tactics.SupporterOverrideToggle";
+        public const string SupporterTargetDropdown = "Tactics.SupporterTargetDropdown";
+        public const string SupporterPositioningDropdown = "Tactics.SupporterPositioningDropdown";
+        public const string SupporterSelfPreservationDropdown = "Tactics.SupporterSelfPreservationDropdown";
     }
 }

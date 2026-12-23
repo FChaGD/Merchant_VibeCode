@@ -31,6 +31,7 @@ namespace Game.Core
         public const string ProgressEventArea = "InnRestProgress.EventArea";
         public const string ProgressEventLog = "InnRestProgress.EventLog";
         public const string ProgressRecoveryArea = "InnRestProgress.RecoveryArea";
+        public const string ProgressRecovery = "InnRestProgress.Recovery";
         public const string ProgressResult = "InnRestProgress.Result";
         public const string ProgressStopButton = "InnRestProgress.StopButton";
         public const string ProgressConfirmButton = "InnRestProgress.ConfirmButton";

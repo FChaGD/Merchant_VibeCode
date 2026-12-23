@@ -24,6 +24,8 @@ namespace Game.Core
         /// <summary>마차 지급(설계 141 §6).</summary>
         public EventWagonGrants Wagons;
         public EventRosterEffects Roster;
+        /// <summary>사망 가능 여부 변경(기획 156 §3.4).</summary>
+        public ICharacterMortality Mortality;
         public ISessionState Session;
         public ITripClockAdjuster Clock;
         public EventRoadDifficultyEffects Road;
@@ -46,6 +48,8 @@ namespace Game.Core
     /// </summary>
     public sealed class EventEffectCommands
     {
+        public const string QuietOption = "quiet";
+
         private static readonly EventEffectServices NoServices = new();
 
         private readonly Func<EventEffectServices> servicesOf;
@@ -72,7 +76,8 @@ namespace Game.Core
             registry.AddCommand(EventCommandSpecs.GoodsRemove, (Func<string, int, IEnumerator>)GoodsRemove);
             registry.AddCommand(EventCommandSpecs.Delay, (Func<float, IEnumerator>)Delay);
             registry.AddCommand(EventCommandSpecs.Difficulty, (Func<int, string, int, IEnumerator>)Difficulty);
-            registry.AddCommand(EventCommandSpecs.Join, (Func<string, int, IEnumerator>)Join);
+            registry.AddCommand(EventCommandSpecs.Join, (Func<string, int, string, IEnumerator>)Join);
+            registry.AddCommand(EventCommandSpecs.CanDie, (Func<string, string, IEnumerator>)CanDie);
             registry.AddCommand(EventCommandSpecs.Leave, (Func<string, IEnumerator>)Leave);
             registry.AddCommand(EventCommandSpecs.RestEnd, (Func<IEnumerator>)RestEnd);
             registry.AddCommand(EventCommandSpecs.PersonalAdd, (Func<string, int, IEnumerator>)PersonalAdd);
@@ -220,8 +225,8 @@ namespace Game.Core
             yield return Show(text);
         }
 
-        /// <summary>hp = 0이면 지정 없음(최대 HP로 합류, 설계 147 §8).</summary>
-        public IEnumerator Join(string characterId, int hp = 0)
+        /// <summary>hp = 0이면 지정 없음(최대 HP로 합류, 설계 147 §8). option이 quiet면 결과 줄을 내지 않는다.</summary>
+        public IEnumerator Join(string characterId, int hp = 0, string option = "")
         {
             if (!host.IsRunning) yield break;   // 도주·패배로 끝난 이벤트의 흘려보내는 대본 - 효과 없음
             if (Services.Roster == null)
@@ -235,6 +240,7 @@ namespace Game.Core
                 Services.Warn($"<<join {characterId}>>: {result} - 건너뜀");
                 yield break;
             }
+            if (option == QuietOption) yield break;
             yield return Show(EventEffectFormat.Joined(Services.Roster.NameOf(characterId)));
         }
 
@@ -255,6 +261,20 @@ namespace Game.Core
             }
             yield return Show(EventEffectFormat.Left(name));
         }
+
+        public IEnumerator CanDie(string characterId, string value)
+        {
+            if (!host.IsRunning) yield break;   // 도주·패배로 끝난 이벤트의 흘려보내는 대본 - 효과 없음
+            if (Services.Mortality == null || !TryParseBool(value, out var canDie))
+            {
+                Services.Warn($"<<can_die {characterId} {value}>>: 실행 불가 - 건너뜀");
+                yield break;
+            }
+            Services.Mortality.SetCanDie(characterId, canDie);
+        }
+
+        // Yarn 컴파일러가 true/false를 대소문자 다르게 넘길 수 있어 bool.TryParse(대소문자 무시)를 쓴다.
+        public static bool TryParseBool(string text, out bool value) => bool.TryParse(text, out value);
 
         public IEnumerator RestEnd()
         {

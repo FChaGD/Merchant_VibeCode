@@ -19,3 +19,5 @@ MonoBehaviour:
     Ko: "\uAD81\uC218"
   - Id: ShieldBearer
     Ko: "\uBC29\uD328\uBCD1"
+  - Id: Healer
+    Ko: "\uCE58\uC720\uC0AC"

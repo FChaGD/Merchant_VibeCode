@@ -19,3 +19,5 @@ MonoBehaviour:
     RoleGroup: RangedDealer
   - MercenaryClass: ShieldBearer
     RoleGroup: Frontline
+  - MercenaryClass: Healer
+    RoleGroup: Supporter

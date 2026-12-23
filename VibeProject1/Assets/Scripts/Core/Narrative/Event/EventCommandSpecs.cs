@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Game.Core
 {
     /// <summary>효과 명령 인자 종류(설계 89 §5.6). 품목·캐릭터 존재는 검증기가 테이블 조회 함수로 확인한다.</summary>
-    public enum EventArgKind { Int, PositiveInt, Seconds, ItemId, ItemIdOrRandom, CharacterId, DifficultyMode, WagonKindId }
+    public enum EventArgKind { Int, PositiveInt, Seconds, ItemId, ItemIdOrRandom, CharacterId, DifficultyMode, WagonKindId, Quiet, Bool }
 
     /// <summary>명령을 쓸 수 있는 이벤트 장소(설계 109 §3.4) - 상행 시계·도로·전투가 없는 휴식에서 상행 명령을 막는다.</summary>
     public enum EventCommandPlaces { Trip, Rest, Both }
@@ -59,6 +59,7 @@ namespace Game.Core
         public const string Difficulty = "difficulty";
         public const string Join = "join";
         public const string Leave = "leave";
+        public const string CanDie = "can_die";
         public const string RestEnd = "rest_end";
         public const string PersonalAdd = "personal_add";
         public const string WagonAdd = "wagon_add";
@@ -78,8 +79,11 @@ namespace Game.Core
             new EventCommandSpec(Difficulty, "<<difficulty 증감 leg|permanent>> 또는 <<difficulty 증감 days 양수>>", EventCommandPlaces.Trip, 2,
                 EventArgKind.Int, EventArgKind.DifficultyMode, EventArgKind.PositiveInt),
             // 합류 HP(설계 147 §8) - 생략 시 최대 HP. 빈사 합류 연출용(기획 146 §3.5).
-            new EventCommandSpec(Join, "<<join 캐릭터Id [HP]>>", 1, EventArgKind.CharacterId, EventArgKind.PositiveInt),
+            // quiet = 결과 줄 생략 - 대본이나 다른 명령(companion_join)이 이미 합류를 알리는 자리에서 안내가 겹치지 않게(기획 156).
+            new EventCommandSpec(Join, "<<join 캐릭터Id [HP] [quiet]>>", 1, EventArgKind.CharacterId, EventArgKind.PositiveInt, EventArgKind.Quiet),
             new EventCommandSpec(Leave, "<<leave 캐릭터Id>>", 1, EventArgKind.CharacterId),
+            // 사망 가능 여부 변경(기획 156 §3.4) - 플레이어에게 알리지 않는다.
+            new EventCommandSpec(CanDie, "<<can_die 캐릭터Id true|false>>", 2, EventArgKind.CharacterId, EventArgKind.Bool),
             // 휴식 강제 종료(설계 109 §5.4) - 그날을 미성립으로 끝낸다. 대본은 끝까지 진행한다.
             new EventCommandSpec(RestEnd, "<<rest_end>>", EventCommandPlaces.Rest, 0),
             // 개인 물품 지급(설계 140 §4) - 개수 생략 시 1.

@@ -117,10 +117,11 @@ namespace Game.Core.Editor
             BuildText(panelRect, "Gold", InnUIElementIds.ProgressGold, new Vector2(0.05f, 0.52f), new Vector2(0.95f, 0.59f), TextAlignmentOptions.Center, 22f);
             BuildText(panelRect, "BoxGold", InnUIElementIds.ProgressBoxGold, new Vector2(0.05f, 0.45f), new Vector2(0.95f, 0.52f), TextAlignmentOptions.Center, 22f);
 
-            // 이벤트 기록 목록(설계 109 §6.3)·회복 표시 자리(지략·행정력 구현 때 - 지금은 빈 영역).
+            // 이벤트 기록 목록(설계 109 §6.3)·HP 회복 표시(기획 156 §6-12). 지략·행정력 회복도 구현되면 이 영역을 나눠 쓴다.
             var eventArea = BuildArea(panelRect, "EventArea", InnUIElementIds.ProgressEventArea, new Vector2(0.05f, 0.21f), new Vector2(0.48f, 0.43f));
             BuildText(eventArea, "EventLog", InnUIElementIds.ProgressEventLog, new Vector2(0.03f, 0.04f), new Vector2(0.97f, 0.96f), TextAlignmentOptions.TopLeft, 18f);
-            BuildArea(panelRect, "RecoveryArea", InnUIElementIds.ProgressRecoveryArea, new Vector2(0.52f, 0.21f), new Vector2(0.95f, 0.43f));
+            var recoveryArea = BuildArea(panelRect, "RecoveryArea", InnUIElementIds.ProgressRecoveryArea, new Vector2(0.52f, 0.21f), new Vector2(0.95f, 0.43f));
+            BuildText(recoveryArea, "Recovery", InnUIElementIds.ProgressRecovery, new Vector2(0.03f, 0.04f), new Vector2(0.97f, 0.96f), TextAlignmentOptions.TopLeft, 18f);
 
             BuildText(panelRect, "Result", InnUIElementIds.ProgressResult, new Vector2(0.05f, 0.13f), new Vector2(0.95f, 0.2f), TextAlignmentOptions.Center, 24f);
             // 중단과 확인은 같은 자리 - 진행 중엔 중단, 결과 상태엔 확인만 보인다(기획 94 4-13).

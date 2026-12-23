@@ -228,6 +228,8 @@ namespace Game.Core
             EventArgKind.ItemIdOrRandom => value == EventCargoGoods.RandomTarget || rules.ItemExists(value),
             EventArgKind.CharacterId => rules.CharacterExists(value),
             EventArgKind.WagonKindId => rules.WagonKindExists(value),
+            EventArgKind.Quiet => value == EventEffectCommands.QuietOption,
+            EventArgKind.Bool => EventEffectCommands.TryParseBool(value, out _),
             EventArgKind.DifficultyMode => EventRoadDifficultyEffects.IsMode(value),
             _ => false,
         };

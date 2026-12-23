@@ -27,11 +27,14 @@ namespace Game.Core
         // 식별해야 해서 노출 - PositioningStrategy는 이미 구체 전략 인스턴스로 조립돼 있어 원본
         // 식별자 값을 잃어버리므로 별도로 들고 있는다.
         public string Positioning { get; }
+        // 치유사 판단(기획 156). null이면 적을 공격하는 유닛 - 있으면 TargetSelector·PositioningStrategy는 쓰지 않아 null이다.
+        public HealerTactics Healer { get; }
 
         public UnitTacticsBehaviors(
             IActivityRadiusZone radiusZone, IEnemyRecognitionTracker recognitionTracker, ITargetSelector targetSelector,
             IPositioningStrategy positioningStrategy, ISelfPreservationModifier selfPreservationModifier, IPursuitPolicy pursuitPolicy,
-            Vector2 homePosition, IActivityRadiusZone fieldBoundaryZone, string roleGroup, string positioning)
+            Vector2 homePosition, IActivityRadiusZone fieldBoundaryZone, string roleGroup, string positioning,
+            HealerTactics healer = null)
         {
             RadiusZone = radiusZone;
             RecognitionTracker = recognitionTracker;
@@ -43,6 +46,7 @@ namespace Game.Core
             FieldBoundaryZone = fieldBoundaryZone;
             RoleGroup = roleGroup;
             Positioning = positioning;
+            Healer = healer;
         }
     }
 }

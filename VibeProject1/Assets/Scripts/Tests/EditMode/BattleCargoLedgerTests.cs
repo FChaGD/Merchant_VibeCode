@@ -38,6 +38,8 @@ namespace Game.Core.Tests
             public IDamageable CurrentTarget => null;
             public string RoleGroup => null;
             public string Positioning => null;
+            public bool IsHealer => false;
+            public void ReceiveHeal(float amount) { }
             public IReadOnlyCollection<IDamageable> RecognizedEnemies => Array.Empty<IDamageable>();
             public Vector2? DebugMoveTarget => null;
             public event Action OnDied;

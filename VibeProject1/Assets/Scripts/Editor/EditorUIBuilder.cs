@@ -32,6 +32,8 @@ namespace Game.Core.Editor
             go.layer = LayerMask.NameToLayer("UI");
             Undo.RegisterCreatedObjectUndo(go, $"Create {name}");
             Undo.SetTransformParent(go.transform, parent, $"Parent {name}");
+            // 부모 지정이 월드 크기를 유지하므로, 캔버스 배율이 1이 아닐 때(화면 크기 비례 캔버스) 그 역수가 자체 배율로 남는다 - 1로 고정한다.
+            go.transform.localScale = Vector3.one;
             return go;
         }
 

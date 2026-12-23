@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Game.Core.Editor
 {
     /// <summary>
-    /// 플레이스홀더 도형(사각형/삼각형/원형/오각형/육각형)을 절차적으로 생성한다 - 파랑(유닛 아이콘 에셋·지도 표식)과
+    /// 플레이스홀더 도형(사각형/삼각형/원형/오각형/육각형/마름모)을 절차적으로 생성한다 - 파랑(유닛 아이콘 에셋·지도 표식)과
     /// 흰색(유닛 그림 대체 도형, 설계 130) 두 벌. 이미 존재하면 재사용하며, 실제 아트가 준비되면 이 생성 로직 자체를 지워도 된다.
     /// </summary>
     public static class FormationPlaceholderIcons
@@ -22,6 +22,7 @@ namespace Game.Core.Editor
         public static Sprite GetOrCreateCircle() => GetOrCreate(Folder, "Circle", IconColor, 100f, DrawCircle);
         public static Sprite GetOrCreatePentagon() => GetOrCreate(Folder, "Pentagon", IconColor, 100f, DrawPentagon);
         public static Sprite GetOrCreateHexagon() => GetOrCreate(Folder, "Hexagon", IconColor, 100f, DrawHexagon);
+        public static Sprite GetOrCreateDiamond() => GetOrCreate(Folder, "Diamond", IconColor, 100f, DrawDiamond);
 
         // 그림 대체 도형(설계 130 §6.6) - 흰색이라 표시 쪽이 색을 곱한다(정비창 파랑·전투 진영 색). PPU = 픽셀 크기라 1 월드 유닛 -
         // 예전 런타임 흰 도형(BattlePlaceholderSprite)과 같은 크기라 전투 몸 크기가 바뀌지 않는다.
@@ -30,9 +31,11 @@ namespace Game.Core.Editor
         public static Sprite GetOrCreateWhiteCircle() => GetOrCreate(WhiteFolder, "Circle", WhiteColor, Size, DrawCircle);
         public static Sprite GetOrCreateWhitePentagon() => GetOrCreate(WhiteFolder, "Pentagon", WhiteColor, Size, DrawPentagon);
         public static Sprite GetOrCreateWhiteHexagon() => GetOrCreate(WhiteFolder, "Hexagon", WhiteColor, Size, DrawHexagon);
+        public static Sprite GetOrCreateWhiteDiamond() => GetOrCreate(WhiteFolder, "Diamond", WhiteColor, Size, DrawDiamond);
 
         private static void DrawPentagon(Texture2D texture, Color32 color) => DrawRegularPolygon(texture, color, 5, rotationDegrees: 180f);
         private static void DrawHexagon(Texture2D texture, Color32 color) => DrawRegularPolygon(texture, color, 6, rotationDegrees: 90f);
+        private static void DrawDiamond(Texture2D texture, Color32 color) => DrawRegularPolygon(texture, color, 4);
 
         private static Sprite GetOrCreate(string folder, string name, Color32 color, float pixelsPerUnit, Action<Texture2D, Color32> draw)
         {

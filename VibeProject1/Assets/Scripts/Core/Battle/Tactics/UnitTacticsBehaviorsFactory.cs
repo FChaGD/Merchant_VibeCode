@@ -13,8 +13,14 @@ namespace Game.Core
         {
             var radiusZone = ActivityRadiusZoneFactory.Create(profile.RadiusPreset, profile.HomePosition, standardActivityRadius);
             var recognitionTracker = EnemyRecognitionTrackerFactory.Create(profile.RecognitionType);
-            var targetSelector = TargetSelectorFactory.Create(profile.TargetPriority, spatialQuery);
-            var positioningStrategy = PositioningStrategyFactory.Create(profile.Positioning, frontlineCoordinator, rangedSurroundCoordinator, spatialQuery);
+            // 회복 우선순위를 고른 유닛은 적 대신 아군을 대상으로 삼는다(기획 156) - 적 기준 선택자·위치잡이를 만들지 않는다.
+            var healer = HealerTacticsFactory.IsHealPriority(profile.TargetPriority)
+                ? HealerTacticsFactory.Create(profile.TargetPriority, profile.Positioning, spatialQuery)
+                : null;
+            var targetSelector = healer == null ? TargetSelectorFactory.Create(profile.TargetPriority, spatialQuery) : null;
+            var positioningStrategy = healer == null
+                ? PositioningStrategyFactory.Create(profile.Positioning, frontlineCoordinator, rangedSurroundCoordinator, spatialQuery)
+                : null;
             var selfPreservationModifier = SelfPreservationModifierFactory.Create(profile.SelfPreservation);
             var pursuitPolicy = PursuitPolicyFactory.Create(profile.Pursuit);
             // 전장 경계 - 추적 프리셋과 무관하게 항상 적용되는 이동 하드 캡(Docs/기획/시스템/12번 §2.2-1,
@@ -26,7 +32,7 @@ namespace Game.Core
 
             return new UnitTacticsBehaviors(
                 radiusZone, recognitionTracker, targetSelector, positioningStrategy, selfPreservationModifier, pursuitPolicy,
-                profile.HomePosition, fieldBoundaryZone, profile.RoleGroup, profile.Positioning);
+                profile.HomePosition, fieldBoundaryZone, profile.RoleGroup, profile.Positioning, healer);
         }
     }
 }

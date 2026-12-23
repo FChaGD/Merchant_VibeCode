@@ -11,7 +11,7 @@ namespace Game.Core
     /// (BattleManager 무변경). 승패 조건: 적 전멸(사망+도주)=Victory, 모든 마차 파괴 또는 전투 가능 아군
     /// (캐릭터+시설) 없음=Defeat(Docs/기획/시스템/73번).
     /// </summary>
-    public class LiveBattleSimulationRule : MonoBehaviour, IBattleResultRule, IRequiresFormationReader, IRequiresCaravanRoster, IRequiresTacticsReader, IRequiresUnitConditionRepository, IRequiresFieldFormationActivityRepository, IRequiresTradeGoodsReader, IRequiresCaravanAssetDurability, IRequiresUnitVisualReader, IBattleSimulationEvents, IPausableBattleSimulation, IObstacleFieldDebugSource
+    public class LiveBattleSimulationRule : MonoBehaviour, IBattleResultRule, IRequiresFormationReader, IRequiresCaravanRoster, IRequiresTacticsReader, IRequiresUnitConditionRepository, IRequiresFieldFormationActivityRepository, IRequiresTradeGoodsReader, IRequiresCaravanAssetDurability, IRequiresUnitVisualReader, IRequiresCharacterMortality, IBattleSimulationEvents, IPausableBattleSimulation, IObstacleFieldDebugSource
     {
         // 직업→역할군 매핑 - 실제 데이터(직업별 항목)는 에디터에서 에셋을 만들어 채운다
         // (Docs/설계/12번 §2.1). 비어있으면 UnitTacticsProfileResolver가 경고 후 기본값으로 대체한다.
@@ -50,6 +50,8 @@ namespace Game.Core
         private IInventoryReader tradeGoodsReader;
         // 마차·시설 내구도(설계 91번 §4.1) - 없으면(Bootstrap 미재빌드) ProtectedUnitTuning.MaxHp로 꽉 찬 채 시작한다.
         private ICaravanAssetDurabilityReader durabilityReader;
+        // 사망 가능 여부(기획 156 §3.4) - 없으면(Bootstrap 미재빌드) 전원 사망 가능.
+        private ICharacterMortalityReader mortalityReader;
         // 이번 전투의 마차·시설 - 종료 시 결과 기록(ProtectedUnitRecord)을 만든다. BuildSimulation()마다 새로 채운다.
         private readonly List<BattleProtectedUnit> battleProtectedUnits = new();
         private BattleSimulationLoop simulation;
@@ -106,6 +108,7 @@ namespace Game.Core
         public void SetTacticsReader(ITacticsReader reader) => tacticsReader = reader;
         public void SetUnitConditionRepository(IUnitConditionRepository repository) => unitConditionRepository = repository;
         public void SetTradeGoodsReader(IInventoryReader reader) => tradeGoodsReader = reader;
+        public void SetCharacterMortalityReader(ICharacterMortalityReader reader) => mortalityReader = reader;
         public void SetCaravanAssetDurabilityReader(ICaravanAssetDurabilityReader reader) => durabilityReader = reader;
 
         // BattleManager.ResolveDependencies가 IRequiresFieldFormationActivityRepository로 캐스팅해
@@ -373,7 +376,8 @@ namespace Game.Core
             var art = ArtSource.Find(mercenaryClass);
             // 그림 없는 직업(방패병)은 유닛 시각 정의의 그림 대체 도형 × 진영 색(설계 130 §6.4) - 정비창과 같은 모양.
             var characterUnit = new BattleCharacterUnit(position, isAlly: true, stats, damageFormula, midBattleAllyMorale, midBattleAllyWaveCoordinator, spatialQuery, midBattleFleeTravelDistance, tacticsBehaviors, startingHp: startingHp, obstacleNavigator: midBattleObstacleNavigator,
-                icon: ArtSource.ArtPlaceholderOf(mercenaryClass), art: art, attackTiming: ArtSource.ReadTiming(mercenaryClass, art.Controller), projectileLauncher: midBattleProjectiles);
+                icon: ArtSource.ArtPlaceholderOf(mercenaryClass), art: art, attackTiming: ArtSource.ReadTiming(mercenaryClass, art.Controller), projectileLauncher: midBattleProjectiles,
+                canDie: mortalityReader == null || mortalityReader.CanDie(mercenaryUnit.CharacterId));
             allyUnitIds.Add((unitId, characterUnit));
             return characterUnit;
         }

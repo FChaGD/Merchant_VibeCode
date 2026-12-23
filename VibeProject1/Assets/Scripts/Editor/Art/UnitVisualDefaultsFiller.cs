@@ -63,6 +63,7 @@ namespace Game.Core.Editor.Art
             Shape.Circle => FormationPlaceholderIcons.GetOrCreateCircle(),
             Shape.Pentagon => FormationPlaceholderIcons.GetOrCreatePentagon(),
             Shape.Hexagon => FormationPlaceholderIcons.GetOrCreateHexagon(),
+            Shape.Diamond => FormationPlaceholderIcons.GetOrCreateDiamond(),
             _ => FormationPlaceholderIcons.GetOrCreateSquare(),
         };
 
@@ -72,6 +73,7 @@ namespace Game.Core.Editor.Art
             Shape.Circle => FormationPlaceholderIcons.GetOrCreateWhiteCircle(),
             Shape.Pentagon => FormationPlaceholderIcons.GetOrCreateWhitePentagon(),
             Shape.Hexagon => FormationPlaceholderIcons.GetOrCreateWhiteHexagon(),
+            Shape.Diamond => FormationPlaceholderIcons.GetOrCreateWhiteDiamond(),
             _ => FormationPlaceholderIcons.GetOrCreateWhiteSquare(),
         };
     }

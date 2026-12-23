@@ -25,6 +25,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 30
+    CannotDie: 0
   - Id: Warrior02
     MercenaryClass: Warrior
     MaxHp: 100
@@ -37,6 +38,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 28
+    CannotDie: 0
   - Id: Warrior03
     MercenaryClass: Warrior
     MaxHp: 100
@@ -49,6 +51,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 32
+    CannotDie: 0
   - Id: Warrior04
     MercenaryClass: Warrior
     MaxHp: 100
@@ -61,6 +64,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 27
+    CannotDie: 0
   - Id: Warrior05
     MercenaryClass: Warrior
     MaxHp: 100
@@ -73,6 +77,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 33
+    CannotDie: 0
   - Id: Archer01
     MercenaryClass: Archer
     MaxHp: 70
@@ -85,6 +90,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 22
+    CannotDie: 0
   - Id: Archer02
     MercenaryClass: Archer
     MaxHp: 70
@@ -97,6 +103,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 25
+    CannotDie: 0
   - Id: Archer03
     MercenaryClass: Archer
     MaxHp: 70
@@ -109,6 +116,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 20
+    CannotDie: 0
   - Id: Archer04
     MercenaryClass: Archer
     MaxHp: 70
@@ -121,6 +129,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 24
+    CannotDie: 0
   - Id: Archer05
     MercenaryClass: Archer
     MaxHp: 70
@@ -133,6 +142,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 23
+    CannotDie: 0
   - Id: ShieldBearer01
     MercenaryClass: ShieldBearer
     MaxHp: 150
@@ -145,6 +155,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 38
+    CannotDie: 0
   - Id: ShieldBearer02
     MercenaryClass: ShieldBearer
     MaxHp: 150
@@ -157,6 +168,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 35
+    CannotDie: 0
   - Id: ShieldBearer03
     MercenaryClass: ShieldBearer
     MaxHp: 150
@@ -169,6 +181,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 40
+    CannotDie: 0
   - Id: ShieldBearer04
     MercenaryClass: ShieldBearer
     MaxHp: 150
@@ -181,6 +194,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 36
+    CannotDie: 0
   - Id: ShieldBearer05
     MercenaryClass: ShieldBearer
     MaxHp: 150
@@ -193,6 +207,7 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 0
     SelfRecoveryRate: 37
+    CannotDie: 0
   - Id: Escort01
     MercenaryClass: Warrior
     MaxHp: 100
@@ -205,3 +220,17 @@ MonoBehaviour:
     HireCost: 1000
     ExcludeFromHiring: 1
     SelfRecoveryRate: 30
+    CannotDie: 0
+  - Id: ifine
+    MercenaryClass: Healer
+    MaxHp: 60
+    Attack: 6
+    Defense: 5
+    MoveSpeed: 3
+    AttackInterval: 1.5
+    Range: 5
+    MoraleSyncRate: 5
+    HireCost: 0
+    ExcludeFromHiring: 1
+    SelfRecoveryRate: 25
+    CannotDie: 1

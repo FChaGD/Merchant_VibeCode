@@ -114,25 +114,31 @@ namespace Game.Core.Editor
             EditorUIBuilder.EnsureMarker(root, TacticsUIElementIds.RoleGroupContentRoot);
 
             BuildRoleGroupBlock(
-                root.transform, "Frontline", "전열", topBand: true,
+                root.transform, "Frontline", "전열", 0,
                 TacticsUIElementIds.FrontlineOverrideToggle, TacticsUIElementIds.FrontlineTargetDropdown,
                 TacticsUIElementIds.FrontlinePositioningDropdown, TacticsUIElementIds.FrontlineSelfPreservationDropdown);
 
             BuildRoleGroupBlock(
-                root.transform, "Ranged", "원거리딜러", topBand: false,
+                root.transform, "Ranged", "원거리딜러", 1,
                 TacticsUIElementIds.RangedOverrideToggle, TacticsUIElementIds.RangedTargetDropdown,
                 TacticsUIElementIds.RangedPositioningDropdown, TacticsUIElementIds.RangedSelfPreservationDropdown);
+
+            BuildRoleGroupBlock(
+                root.transform, "Supporter", "지원가", 2,
+                TacticsUIElementIds.SupporterOverrideToggle, TacticsUIElementIds.SupporterTargetDropdown,
+                TacticsUIElementIds.SupporterPositioningDropdown, TacticsUIElementIds.SupporterSelfPreservationDropdown);
         }
 
-        // 전열은 위쪽 절반(0.60~1.00), 원거리딜러는 아래쪽 절반(0.17~0.57)을 쓴다(Docs/설계/11번 §5.1).
+        // 역할군 블록(이름 줄 + 드롭다운 줄)을 위에서부터 같은 간격으로 세 개 쌓는다(기획 156 - 지원가가 더해져 2단에서 3단으로).
         private static void BuildRoleGroupBlock(
-            Transform parent, string name, string roleGroupLabel, bool topBand,
+            Transform parent, string name, string roleGroupLabel, int blockIndex,
             string overrideToggleMarkerId, string targetDropdownMarkerId, string positioningDropdownMarkerId, string selfPreservationDropdownMarkerId)
         {
-            var headerBottom = topBand ? 0.83f : 0.40f;
-            var headerTop = topBand ? 1.00f : 0.57f;
-            var rowBottom = topBand ? 0.60f : 0.17f;
-            var rowTop = topBand ? 0.77f : 0.34f;
+            const float blockPitch = 0.35f;
+            var headerTop = 1.00f - blockIndex * blockPitch;
+            var headerBottom = headerTop - 0.13f;
+            var rowTop = headerBottom - 0.01f;
+            var rowBottom = rowTop - 0.15f;
 
             var headerGo = EditorUIBuilder.GetOrCreateUIObject(parent, name + "Header");
             EditorUIBuilder.SetAnchors(headerGo.GetComponent<RectTransform>(), new Vector2(0.00f, headerBottom), new Vector2(0.45f, headerTop));

@@ -64,6 +64,9 @@ namespace Game.Core.Editor
                     // 선택 열(설계 89 §5.5) - 열이 없거나 비어 있으면 false. 기존 워크북도 그대로 임포트된다.
                     ExcludeFromHiring = row.TryGetValue("ExcludeFromHiring", out var exclude) && !string.IsNullOrWhiteSpace(exclude)
                         && EditorTableReader.ParseBool(row, "ExcludeFromHiring"),
+                    // 선택 열(기획 156 §3.4) - 위와 같은 규칙.
+                    CannotDie = row.TryGetValue("CannotDie", out var cannotDie) && !string.IsNullOrWhiteSpace(cannotDie)
+                        && EditorTableReader.ParseBool(row, "CannotDie"),
                 });
             }
             return entries;
@@ -132,6 +135,7 @@ namespace Game.Core.Editor
                 element.FindPropertyRelative("HireCost").intValue = entry.HireCost;
                 element.FindPropertyRelative("ExcludeFromHiring").boolValue = entry.ExcludeFromHiring;
                 element.FindPropertyRelative("SelfRecoveryRate").floatValue = entry.SelfRecoveryRate;
+                element.FindPropertyRelative("CannotDie").boolValue = entry.CannotDie;
             }
             so.ApplyModifiedProperties();
             EditorUtility.SetDirty(asset);

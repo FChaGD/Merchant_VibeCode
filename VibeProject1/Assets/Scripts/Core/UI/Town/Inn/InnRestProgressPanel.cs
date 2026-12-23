@@ -21,6 +21,8 @@ namespace Game.Core
         private const string MissingText = PlaceholderText.Missing;
         // 이벤트 영역에 보이는 최근 기록 줄 수 - 휴식 최대 30일·하루 최대 2건이라 스크롤 없이 최근 것만 보인다(설계 109 §6.3).
         private const int MaxLogLines = 5;
+        /// <summary>HP 회복 영역 줄 수 - 이벤트 기록과 같은 크기의 영역이라 같은 값.</summary>
+        public const int MaxRecoveryLines = 5;
 
         private readonly InnRestProgressElements elements;
         private readonly IInnRestService rest;
@@ -29,6 +31,7 @@ namespace Game.Core
         private readonly IGoldSpender spender;       // 필수(숙소 화면 배선이 없으면 화면을 등록하지 않는다) - 결제와 같은 순서로 상자 인출을 예상한다
         private readonly IGoldItemInfo goldItems;    // 선택적 - 없으면 상자 가치 0
         private readonly IRestEventRunner events;    // 선택적 - 없으면 이벤트 없는 휴식
+        private readonly RestRecoverySummary recovery;
         private readonly IPanelNavigator uiManager;
         private readonly MonoBehaviour runner;
         private readonly RestPacingSettings pacing;
@@ -47,7 +50,7 @@ namespace Game.Core
         public IUIHideCondition RestingCondition => resting;
 
         public InnRestProgressPanel(InnRestProgressElements elements, IInnRestService rest, IDateReader date, IGoldHoldingsReader gold, IGoldSpender spender,
-            IGoldItemInfo goldItems, IRestEventRunner events, IPanelNavigator uiManager, MonoBehaviour runner, RestPacingSettings pacing)
+            IGoldItemInfo goldItems, IRestEventRunner events, RestRecoverySummary recovery, IPanelNavigator uiManager, MonoBehaviour runner, RestPacingSettings pacing)
         {
             this.elements = elements;
             this.rest = rest;
@@ -56,6 +59,7 @@ namespace Game.Core
             this.spender = spender;
             this.goldItems = goldItems;
             this.events = events;
+            this.recovery = recovery;
             this.uiManager = uiManager;
             this.runner = runner;
             this.pacing = pacing ?? new RestPacingSettings();
@@ -75,6 +79,7 @@ namespace Game.Core
             flow?.Abort();   // 끝나지 않은 이전 휴식이 남았으면(정상 경로엔 없음) 먼저 끝낸다
             if (flow != null) flow.Changed -= HandleFlowChanged;
             costPerDay = rest.CostPerDay;
+            recovery.Begin();
             run = new RestProgressRun(days, RestPacing.SecondsPerDay(days, pacing));
             flow = new InnRestDayFlow(days, rest, events, forced);
             flow.Changed += HandleFlowChanged;
@@ -181,6 +186,7 @@ namespace Game.Core
             elements.CostLabel.text = $"누적 비용 {flow.PaidTotal:N0}";
             RenderForecast(settled);
             elements.EventLogLabel.text = BuildLog();
+            elements.RecoveryLabel.text = recovery.Build();
 
             var ended = flow.Phase == RestDayPhase.Ended;
             elements.ResultLabel.text = ended ? ResultText() : string.Empty;

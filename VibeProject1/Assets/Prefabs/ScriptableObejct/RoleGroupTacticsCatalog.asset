@@ -37,3 +37,17 @@ MonoBehaviour:
     SelfPreservationOptions:
     - Value: Kiting
     - Value: RetreatOnHit
+  - RoleGroup: Supporter
+    TargetPriorityOptions:
+    - Value: LowestHpRatioAlly
+    - Value: NearestAlly
+    - Value: FrontlineAllyFirst
+    - Value: RangedAllyFirst
+    PositioningOptions:
+    - Value: KeepRear
+    - Value: ApproachHeal
+    - Value: Stationary
+    SelfPreservationOptions:
+    - Value: KeepDistance
+    - Value: FallBackOnHit
+    - Value: HealFirst

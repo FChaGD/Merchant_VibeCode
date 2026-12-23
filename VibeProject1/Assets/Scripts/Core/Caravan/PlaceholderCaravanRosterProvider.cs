@@ -182,7 +182,8 @@ namespace Game.Core
 
             foreach (var profile in characterCatalog.All)
             {
-                if (CountHiredOfClass(profile.MercenaryClass) >= StartingCharactersPerClass) continue;
+                // 이벤트 전용 캐릭터는 이벤트로만 합류한다 - 직업에 한 명뿐인 이피네(기획 156)가 시작 인원에 들지 않게.
+                if (profile.ExcludedFromHiring || CountHiredOfClass(profile.MercenaryClass) >= StartingCharactersPerClass) continue;
                 TryOwnCharacter(profile.CharacterId);
             }
         }
