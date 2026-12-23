@@ -15,11 +15,11 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void Moving_SwitchesToWalk_OnlyOnChange()
+        public void Moving_SwitchesToRun_OnlyOnChange()
         {
             var t = new UnitAnimationStateTracker();
             Assert.IsTrue(t.SetMoving(true));
-            Assert.AreEqual(UnitAnimState.Walk, t.Current);
+            Assert.AreEqual(UnitAnimState.Run, t.Current, "전투 이동 = 달리기(설계 154)");
             Assert.IsFalse(t.SetMoving(true), "같은 상태면 다시 재생하지 않는다");
             Assert.IsTrue(t.SetMoving(false));
             Assert.AreEqual(UnitAnimState.Idle, t.Current);
@@ -47,14 +47,14 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void MovingDuringAttack_KeepsAttack_ThenReturnsToWalk()
+        public void MovingDuringAttack_KeepsAttack_ThenReturnsToRun()
         {
             var t = new UnitAnimationStateTracker();
             t.StartAttack(0.8f);
             Assert.IsFalse(t.SetMoving(true), "공격 동작이 우선");
             Assert.AreEqual(UnitAnimState.Attack, t.Current);
             Assert.IsTrue(t.Tick(0.8f));
-            Assert.AreEqual(UnitAnimState.Walk, t.Current);
+            Assert.AreEqual(UnitAnimState.Run, t.Current);
         }
 
         [Test]

@@ -11,7 +11,7 @@ namespace Game.Core.Editor.Art
     public sealed class UnitAnimExportRequest
     {
         public string UnitKind;
-        // 공용 컨트롤러 상태 이름(Idle·Walk·Attack 및 _Left·_Right, 설계 129).
+        // 공용 컨트롤러 상태 이름(Idle·Walk·Run·Attack 및 _Left·_Right, 설계 129·154).
         public string Action;
         // ArtSource/UnitAnim 기준 "날짜/클립폴더".
         public string SourceFolder;
@@ -148,8 +148,8 @@ namespace Game.Core.Editor.Art
             return null;
         }
 
-        // 공용 컨트롤러 - 상태 9개(설계 129), 전이 없음(상태는 코드가 정한다, 설계 126 §5.1). 각 상태 Motion은 자리표시 빈 클립.
-        private static AnimatorController GetOrCreateBaseController()
+        // 공용 컨트롤러 - 상태 12개(설계 129·154), 전이 없음(상태는 코드가 정한다, 설계 126 §5.1). 각 상태 Motion은 자리표시 빈 클립.
+        internal static AnimatorController GetOrCreateBaseController()
         {
             EnsureFolder(OutputRoot);
             var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(BaseControllerPath) ?? AnimatorController.CreateAnimatorControllerAtPath(BaseControllerPath);
@@ -243,9 +243,10 @@ namespace Game.Core.Editor.Art
 
         private static UnitArtFacings WithFacing(UnitArtFacings facings, UnitAnimState state, UnitArtFacing facing) => state switch
         {
-            UnitAnimState.Walk => new UnitArtFacings(facings.Idle, facing, facings.Attack),
-            UnitAnimState.Attack => new UnitArtFacings(facings.Idle, facings.Walk, facing),
-            _ => new UnitArtFacings(facing, facings.Walk, facings.Attack),
+            UnitAnimState.Walk => new UnitArtFacings(facings.Idle, facing, facings.Attack, facings.Run),
+            UnitAnimState.Run => new UnitArtFacings(facings.Idle, facings.Walk, facings.Attack, facing),
+            UnitAnimState.Attack => new UnitArtFacings(facings.Idle, facings.Walk, facing, facings.Run),
+            _ => new UnitArtFacings(facing, facings.Walk, facings.Attack, facings.Run),
         };
 
         // 정본이 Unity로 넘어간 뒤에도 "어느 시안에서 왔나"를 찾을 수 있게 채택 당시 근거를 남긴다(§5.2).

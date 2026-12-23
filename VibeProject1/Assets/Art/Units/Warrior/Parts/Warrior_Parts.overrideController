@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Warrior_Parts
+  m_Controller: {fileID: 9100000, guid: 565c6aa3c9989194ca03064946b02b73, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: 39fede1eb90098a4d93a62e7df94ddbb, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: bcb2c476d2830bd45bfc80cc04c8cbc1, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 1f1e050ceba10a345b1cac0ae08d64a8, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: d1f3032a98e50b3488a1421a039c6210, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 762cdf55e35e572409880728049c8096, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 707622bc859b1694892807e97456bad3, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: c4d2592b8b0e2d44e841c54232913432, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 497a88823fe010a43b8276b4a9de9260, type: 2}

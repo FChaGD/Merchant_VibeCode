@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace Game.Core.Tests
 {
     /// <summary>
-    /// 정비창 그림 표시 테스트 공용 준비물 - 숨긴 Animator 그림 표시(UnitArtImageView)와 공용 컨트롤러 모양(9상태)의 Override.
+    /// 정비창 그림 표시 테스트 공용 준비물 - 숨긴 Animator 그림 표시(UnitArtImageView)와 공용 컨트롤러 모양(12상태)의 Override.
     /// 만든 에셋은 created에 담아 각 테스트 TearDown이 지운다.
     /// </summary>
     internal static class UnitArtTestFixtures
@@ -35,7 +35,7 @@ namespace Game.Core.Tests
         public static void SetField(object target, string name, object value) =>
             target.GetType().GetField(name, Private).SetValue(target, value);
 
-        // 공용 컨트롤러와 같은 모양(9상태) + 대기·걷기 Override(각 1초).
+        // 공용 컨트롤러와 같은 모양(12상태) + 대기·걷기 Override(각 1초).
         public static AnimatorOverrideController MakeController(List<Object> created)
         {
             var baseController = new AnimatorController { name = "UnitBase" };

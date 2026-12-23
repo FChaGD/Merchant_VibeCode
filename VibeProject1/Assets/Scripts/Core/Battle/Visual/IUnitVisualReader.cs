@@ -9,8 +9,11 @@ namespace Game.Core
     /// </summary>
     public interface IUnitVisualReader
     {
-        /// <summary>그림(Override)·상태별 그림 방향·화살 그림. 그림이 없으면 controller null.</summary>
-        (AnimatorOverrideController controller, UnitArtFacings facings, UnitProjectileArt projectileArt) Find(string unitKind);
+        /// <summary>
+        /// 전투 유닛의 그림 힌트 묶음. 그림이 없으면 전부 비어 있다. 라이브러리의 그림 방식(설계 153 §6.1)을 따른다 -
+        /// 프레임이면 파츠 프리팹·공격 궤적이 없고, 파츠면 둘 다 채운다.
+        /// </summary>
+        UnitCombatArt Find(string unitKind);
 
         /// <summary>
         /// 유닛 하나가 쓸 외형 이름을 무작위로 고른다(설계 150 §6.2). 부를 때마다 다시 뽑으므로 유닛마다 한 번만 부르고 값을 들고 있는다.

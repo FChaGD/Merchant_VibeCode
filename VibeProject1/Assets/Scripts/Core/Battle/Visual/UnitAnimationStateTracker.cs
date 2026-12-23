@@ -1,6 +1,7 @@
 namespace Game.Core
 {
-    public enum UnitAnimState { Idle, Walk, Attack }
+    // Run은 뒤에 붙인다 - 정수 값을 인덱스로 쓰는 곳(해시 표·방향 칸 유무 배열)이 기존 값 그대로 동작하게(설계 154).
+    public enum UnitAnimState { Idle, Walk, Attack, Run }
 
     /// <summary>
     /// 유닛 뷰가 Animator에 지시할 상태를 정하는 순수 판단(설계 126 §5.3). 공용 컨트롤러에 전이를 두지 않고 코드가 상태를 정하므로,
@@ -56,7 +57,8 @@ namespace Game.Core
             return true;
         }
 
-        private UnitAnimState MovementState => moving ? UnitAnimState.Walk : UnitAnimState.Idle;
+        // 전투 이동은 달리기(기획 122 §8.7, 설계 154). 걷기는 정비창 이동 아이콘만 쓴다.
+        private UnitAnimState MovementState => moving ? UnitAnimState.Run : UnitAnimState.Idle;
 
         private bool SwitchTo(UnitAnimState state)
         {

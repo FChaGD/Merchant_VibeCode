@@ -55,7 +55,7 @@ namespace Game.Core
             Art = source.ArtOf(isAlly ? mercenaryClass : enemyType);
             if (Art.HasArt && artView != null)
             {
-                artView.ShowFirstFrame(Art.Controller, Art.Facings);
+                artView.ShowFirstFrame(Art.Controller, Art.Facings, Art.Rig);
                 if (artView.IsShowing)
                 {
                     if (iconImage != null) iconImage.enabled = false;

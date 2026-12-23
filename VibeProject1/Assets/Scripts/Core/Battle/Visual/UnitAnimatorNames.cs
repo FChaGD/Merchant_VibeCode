@@ -9,8 +9,9 @@ namespace Game.Core
     public static class UnitAnimatorNames
     {
         public const string Idle = "Idle";
-        // 이동 상태 - 실제 그림은 달리기(설계 125 §5.3). 이름은 설계 123부터 쓰던 값을 유지.
+        // 걷기(정비창 이동 아이콘)와 달리기(전투 이동)는 다른 상태다(설계 154 - 한 칸에 달리기를 넣어 걷기가 누락됐던 것을 나눔).
         public const string Walk = "Walk";
+        public const string Run = "Run";
         // 기본 공격 클립 - 그림 방향은 라이브러리 항목에 따로 적는다(설계 127). 이름은 설계 126 에셋·타이밍 읽기와 같게 유지.
         public const string Attack = "Attack";
         // 방향별 전용 클립(선택, 설계 127 공격 → 129 대기·걷기까지). 없으면 대체 규칙(UnitDirectionalClipRule)으로 다른 클립을 쓴다.
@@ -18,6 +19,8 @@ namespace Game.Core
         public const string IdleRight = "Idle_Right";
         public const string WalkLeft = "Walk_Left";
         public const string WalkRight = "Walk_Right";
+        public const string RunLeft = "Run_Left";
+        public const string RunRight = "Run_Right";
         public const string AttackLeft = "Attack_Left";
         public const string AttackRight = "Attack_Right";
         // 공격 클립의 타격 Event 함수 이름 - 시뮬레이션은 이 Event 시각을 값으로만 읽는다(§5.4).
@@ -27,7 +30,7 @@ namespace Game.Core
         private const string RightSuffix = "_Right";
 
         // 공용 컨트롤러 상태 전체 - 내보내기가 get-or-create한다.
-        public static readonly string[] States = { Idle, Walk, Attack, IdleLeft, IdleRight, WalkLeft, WalkRight, AttackLeft, AttackRight };
+        public static readonly string[] States = { Idle, Walk, Run, Attack, IdleLeft, IdleRight, WalkLeft, WalkRight, RunLeft, RunRight, AttackLeft, AttackRight };
 
         // (상태, 방향 칸) → 해시. 재생마다 문자열을 만들지 않게 미리 계산해 둔다.
         private static readonly int[,] Hashes = BuildHashes();
@@ -49,6 +52,7 @@ namespace Game.Core
         public static string NameOf(UnitAnimState state) => state switch
         {
             UnitAnimState.Walk => Walk,
+            UnitAnimState.Run => Run,
             UnitAnimState.Attack => Attack,
             _ => Idle,
         };
@@ -57,6 +61,7 @@ namespace Game.Core
         public static UnitAnimState AnimStateOf(string state) => BaseOf(state) switch
         {
             Walk => UnitAnimState.Walk,
+            Run => UnitAnimState.Run,
             Attack => UnitAnimState.Attack,
             _ => UnitAnimState.Idle,
         };

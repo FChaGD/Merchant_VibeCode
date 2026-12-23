@@ -1,7 +1,7 @@
 # 채택 내보내기 기록(설계 126 §5.2) - 재생 구성의 정본은 이 폴더의 .anim, 아래는 채택 당시 근거
-exported: 2026-12-02 01:46
-source: ArtSource/UnitAnim/2026-12-02/archer_run4_short55
-timing: cartoon_timing_달리기후보.txt
+exported: 2026-12-17 19:59
+source: ArtSource/UnitAnim/2026-11-27/archer_walk_hydra
+timing: cartoon_timing_확정.txt
 hit: -
 facing: Front
-length: 0.400
+length: 0.666

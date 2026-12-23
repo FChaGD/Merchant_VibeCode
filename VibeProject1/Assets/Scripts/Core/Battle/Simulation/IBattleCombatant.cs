@@ -12,15 +12,11 @@ namespace Game.Core
         // 페이드아웃 연출을 만들 수 있도록 하는 뷰 전용 힌트(Icon/MaxHp와 같은 성격). 도주 시작 전에는
         // 의미 없는 값(0벡터)이다.
         Vector2 FleeVelocity { get; }
-        // 캐릭터 Override Controller(설계 126 §5.4) - Icon과 같은 뷰 전용 힌트. 그림이 없는 유닛(아직 그림 없는 직업·적)은 null이고,
-        // 뷰는 null이면 기존 도형 표시를 쓴다. 판정 타이밍은 이 참조가 아니라 UnitAttackTiming 값으로 따로 받는다.
-        RuntimeAnimatorController AnimatorController { get; }
-        // 상태별 기본 클립의 그림 방향(설계 127 §5.1, 129 §5.2) - 뷰가 방향 반전을 고를 때만 쓰는 힌트. 그림이 없으면 전부 Front.
-        UnitArtFacings ArtFacings { get; }
+        // 그림 힌트 묶음 - Icon과 같은 뷰 전용 힌트라 시뮬레이션은 쓰지 않는다. 그림이 없는 유닛은 전부 비어 있고 뷰가 기존 도형 표시를 쓴다.
+        // 판정 타이밍은 이 묶음이 아니라 UnitAttackTiming 값으로 따로 받는다.
+        UnitCombatArt Art { get; }
         // 원거리 유닛인지(사거리 > ProjectileTuning 기준, 설계 128 §5.1) - 화면이 근접 찌르기 대상을 고를 때 쓴다.
         bool IsRanged { get; }
-        // 투사체 그림 힌트(설계 128 §5.5) - 그림 없는 원거리 유닛·근거리 유닛은 null.
-        UnitProjectileArt ProjectileArt { get; }
         // 방진 형성 로직(Docs/기획/시스템/12번 §3.2)이 "이 적이 지금 보호대상을 타겟팅 중인지" 판정해야 해서
         // 추가 - IsFleeing과 같은 성격의 전투 행동 상태 노출(IDamageable이 아니라 여기 두는 이유: 오직
         // Tick/공격 능력이 있는 대상만 타겟 개념이 있다). 타겟이 없으면 null.

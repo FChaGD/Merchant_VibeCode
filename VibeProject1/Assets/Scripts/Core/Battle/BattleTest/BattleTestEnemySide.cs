@@ -39,18 +39,18 @@ namespace Game.Core
         public BattleCharacterUnit CreatePreviewUnit(BattleTestRoster.Entry entry)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
-            var (controller, facings, projectileArt) = art.Find(ArtKindOf(entry));
+            var unitArt = art.Find(ArtKindOf(entry));
             return new BattleCharacterUnit(entry.Position, isAlly: false, stats, damageFormula, new PartyMorale(), new MoraleWaveCoordinator(0f), spatialQuery, 0f, icon: art.ArtPlaceholderOf(UnitKindKey(entry.Kind)),
-                animatorController: controller, artFacings: facings, projectileArt: projectileArt);
+                art: unitArt);
         }
 
         public BattleCharacterUnit CreateBattleUnit(BattleTestRoster.Entry entry, BattleTestBattleContext context)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
-            var (controller, facings, projectileArt) = art.Find(ArtKindOf(entry));
+            var unitArt = art.Find(ArtKindOf(entry));
             return new BattleCharacterUnit(entry.Position, isAlly: false, stats, damageFormula, Morale, WaveCoordinator, spatialQuery, context.FleeTravelDistance, icon: art.ArtPlaceholderOf(UnitKindKey(entry.Kind)),
-                animatorController: controller, attackTiming: art.ReadTiming(ArtKindOf(entry), controller), artFacings: facings,
-                projectileLauncher: context.ProjectileLauncher, projectileArt: projectileArt);
+                art: unitArt, attackTiming: art.ReadTiming(ArtKindOf(entry), unitArt.Controller),
+                projectileLauncher: context.ProjectileLauncher);
         }
 
         // 그림·타격 시점은 항목마다 한 번 뽑은 외형으로 찾는다. 대체 도형은 적 타입(UnitKindKey) 그대로.

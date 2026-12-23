@@ -61,7 +61,7 @@ namespace Game.Core
             var art = source.Art;
             if (art.HasArt && dragGhostArt != null)
             {
-                dragGhostArt.ShowFirstFrame(art.Controller, art.Facings);
+                dragGhostArt.ShowFirstFrame(art.Controller, art.Facings, art.Rig);
                 dragGhost.color = HiddenGhostColor;
             }
             else

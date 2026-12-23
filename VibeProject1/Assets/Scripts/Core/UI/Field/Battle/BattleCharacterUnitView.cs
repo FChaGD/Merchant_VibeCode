@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Game.Core
@@ -40,7 +41,6 @@ namespace Game.Core
         // 그림 높이(설계 123 §3 - 판정 크기와 무관하게 그림만 1m) / 그림 위 끝과 게이지 사이 여백.
         private const float ArtHeightMeters = 1f;
         private const float GaugeGapAboveArt = 0.07f;
-        private static readonly int FlashPropertyId = Shader.PropertyToID("_Flash");
 
         private static readonly Color FlashColor = Color.white;
         // 사망 시점에 진영 색(파랑/빨강)을 덮어쓰는 색 - 도주와 시각적으로 구분하기 위한 것(§11).
@@ -50,17 +50,23 @@ namespace Game.Core
         private Color baseColor;
         // 투사체 색은 그림 유닛(baseColor 흰색)이어도 진영 색을 유지한다.
         private Color factionColor;
-        // 지금 본체를 그리는 렌더러 - 그림 세트가 있으면 artRenderer, 없으면 루트 bodyRenderer. 틴트·페이드·정렬은 이쪽에 적용한다.
-        private SpriteRenderer activeRenderer;
-        // 그림으로 표시 중인지 - 컨트롤러·그림 렌더러·Animator가 모두 있을 때만.
-        private bool usesArt;
+        // 지금 그림을 그리는 몸체(설계 153 §6.2) - 프레임이면 그림 자식, 파츠면 그 아래 붙인 파츠 인스턴스. 그림이 없으면 null(루트 bodyRenderer 도형).
+        // 틴트·페이드·정렬·깜빡임은 그림이 있으면 몸체에, 없으면 bodyRenderer에 건다.
+        private IUnitArtBody body;
+        private FrameArtBody frameBody;
+        // 파츠 인스턴스는 프리팹별로 보관해 재사용한다 - 뷰가 풀에서 다른 종류 유닛으로 재사용될 때마다 만들고 지우지 않게.
+        private readonly Dictionary<GameObject, PartsArtBody> partsBodies = new();
+        private bool usesArt => body != null;
         // 바인딩 때 한 번 읽어 둔 공격 클립 길이(검진 #7과 같은 이유 - 공격마다 클립을 찾지 않는다). 0이면 공격 그림 생략.
         private float attackClipSeconds;
         private readonly UnitAnimationStateTracker animState = new();
         // 방향별 재생(설계 127 §5.3, 129 §5.3) - 바인딩 때 한 번 확인해 둔 상태별 전용 클립 유무([상태] 인덱스 = UnitAnimState)와 기본 클립 그림 방향.
         // 재생마다 Override를 훑지 않는다.
-        private readonly bool[] hasLeftClip = new bool[3];
-        private readonly bool[] hasRightClip = new bool[3];
+        private static readonly int StateCount = Enum.GetValues(typeof(UnitAnimState)).Length;
+        private readonly bool[] hasLeftClip = new bool[StateCount];
+        private readonly bool[] hasRightClip = new bool[StateCount];
+        // 걷기·달리기 기본 클립 유무 - 한쪽만 있는 종류는 다른 쪽으로 대체한다(설계 154).
+        private bool hasWalkClip, hasRunClip;
         private UnitArtFacings artFacings;
         // 바라보는 방향 - 대기·걷기는 이 방향, 공격은 시작 때 대상 쪽으로 바꾼다.
         private readonly UnitFacingTracker facing = new();
@@ -68,12 +74,16 @@ namespace Game.Core
         // 지금 재생 중인 방향 칸 - 걷는 중 방향만 바뀌었을 때 같은 칸이면 반전만 바꾸고 다시 재생하지 않는다.
         private UnitDirectionalClip playingClip;
         private readonly MovementStateTracker movement = new();
-        private MaterialPropertyBlock flashBlock;
         private Action<BattleCharacterUnitView> onFinished;
 
         // 마지막 공격의 대상 방향과 그림 반전 여부 - 투사체(설계 128)가 발사 위치를 활 쪽에 맞출 때 읽는다.
         public UnitFacingSide LastAttackSide { get; private set; } = UnitFacingSide.Right;
         public bool LastAttackFlipped { get; private set; }
+
+        // 근접 공격 궤적 요청(설계 155 §5.4) - 전투 화면 관리자가 구독해 이펙트 뷰를 띄운다. Unbind가 구독을 모두 지운다(풀 재사용 때 이전 구독이 남지 않게).
+        public event Action<AttackEffectRequest> OnAttackEffectRequested;
+        // 마지막으로 정한 정렬 순서 - 궤적을 공격자 바로 위에 그린다.
+        private int sortingOrder;
 
         private void Awake()
         {
@@ -119,16 +129,17 @@ namespace Game.Core
             }
             unit = null;
             onFinished = null;
+            OnAttackEffectRequested = null;
             StopAllCoroutines();
             animState.Reset();
             FreezeArt();
-            usesArt = false;
             attackClipSeconds = 0f;
             SetArtFlip(false);
             LastAttackSide = UnitFacingSide.Right;
             LastAttackFlipped = false;
             SetFlash(0f);
-            if (artRenderer != null) artRenderer.enabled = false;
+            body?.Hide();
+            body = null;
             gaugeView?.ResetVerticalOffset();
             gaugeView?.Unbind();
         }
@@ -143,22 +154,19 @@ namespace Game.Core
             if (usesArt) TickAnimation();
         }
 
-        // 컨트롤러가 있고 그림 렌더러·Animator가 프리팹에 있을 때만 그림으로 표시한다 - 옛 프리팹(그림 자식·Animator 없음)이면 기존 도형으로 대체.
+        // 컨트롤러가 있고 그림 자식(렌더러·Animator)이 프리팹에 있을 때만 그림으로 표시한다 - 옛 프리팹(그림 자식·Animator 없음)이면 기존 도형으로 대체.
+        // 파츠 프리팹이 있으면 파츠 몸체, 없으면 프레임 몸체(설계 153 §6.2). 고르지 않은 몸체는 모두 끈다(풀 재사용 시 이전 그림이 남지 않게).
         private void BindBodyVisual(IBattleCombatant unit)
         {
-            var controller = unit.AnimatorController;
-            var useArt = controller != null && artRenderer != null && artAnimator != null;
-            usesArt = useArt;
+            var controller = unit.Art.Controller;
+            body = SelectBody(controller, unit.Art.Rig);
+            var useArt = body != null;
             attackClipSeconds = useArt ? UnitAttackTimingReader.Read(controller).Duration : 0f;
-            activeRenderer = useArt ? artRenderer : bodyRenderer;
             bodyRenderer.enabled = !useArt;
-            if (artRenderer != null) artRenderer.enabled = useArt;
-            // 그림 없는 유닛에 재사용되면 옛 컨트롤러를 든 채 속도 0으로 남아도 매 프레임 평가 비용이 든다 - 컴포넌트째 끈다.
-            if (artAnimator != null) artAnimator.enabled = useArt;
 
             // 그림에는 진영 색을 곱하지 않는다(기획 122 5-1) - 곱하면 그림이 뭉개진다.
             baseColor = useArt ? Color.white : factionColor;
-            activeRenderer.color = baseColor;
+            BodyColor = baseColor;
 
             if (!useArt)
             {
@@ -166,7 +174,7 @@ namespace Game.Core
                 return;
             }
 
-            // 루트 크기(0.6m × 체력 비율)를 상쇄해 그림만 1m로 - 게이지는 루트 크기를 그대로 물려받는다.
+            // 루트 크기(0.6m × 체력 비율)를 상쇄해 그림만 1m로 - 게이지는 루트 크기를 그대로 물려받는다. 파츠 인스턴스도 이 노드 아래라 같이 맞춰진다.
             var rootScale = transform.localScale.x;
             artRenderer.transform.localScale = Vector3.one * (ArtHeightMeters / rootScale);
             gaugeView?.SetVerticalOffset((ArtHeightMeters * 0.5f + GaugeGapAboveArt) / rootScale);
@@ -180,10 +188,41 @@ namespace Game.Core
                 hasLeftClip[(int)state] = UnitAttackTimingReader.HasClip(controller, UnitAnimatorNames.StateOf(state, UnitDirectionalClip.Left));
                 hasRightClip[(int)state] = UnitAttackTimingReader.HasClip(controller, UnitAnimatorNames.StateOf(state, UnitDirectionalClip.Right));
             }
-            artFacings = unit.ArtFacings;
-            artAnimator.runtimeAnimatorController = controller;
-            artAnimator.speed = 1f;
+            hasWalkClip = UnitAttackTimingReader.HasClip(controller, UnitAnimatorNames.Walk);
+            hasRunClip = UnitAttackTimingReader.HasClip(controller, UnitAnimatorNames.Run);
+            artFacings = unit.Art.Facings;
+            body.Show(controller);
             PlayState(UnitAnimState.Idle);
+        }
+
+        private IUnitArtBody SelectBody(RuntimeAnimatorController controller, GameObject rig)
+        {
+            if (frameBody == null && artRenderer != null && artAnimator != null) frameBody = new FrameArtBody(artRenderer, artAnimator);
+            IUnitArtBody selected = null;
+            if (controller != null && frameBody != null) selected = rig != null ? PartsBodyOf(rig) : frameBody;
+            if (selected != frameBody) frameBody?.Hide();
+            foreach (var parts in partsBodies.Values)
+                if (parts != selected) parts.Hide();
+            return selected;
+        }
+
+        private PartsArtBody PartsBodyOf(GameObject rig)
+        {
+            if (partsBodies.TryGetValue(rig, out var parts)) return parts;
+            var instance = Instantiate(rig, artRenderer.transform, false);
+            instance.name = rig.name;
+            // 전투 카메라는 전투 레이어만 그린다 - 프리팹 레이어(Default) 그대로면 파츠가 보이지 않는다.
+            var layer = artRenderer.gameObject.layer;
+            foreach (var node in instance.GetComponentsInChildren<Transform>(true)) node.gameObject.layer = layer;
+            parts = new PartsArtBody(instance);
+            partsBodies[rig] = parts;
+            return parts;
+        }
+
+        // 페이드 중 씬이 내려가면 풀 반환(Unbind)을 거치지 않는다 - 합친 그림 텍스처·메시를 여기서 놓는다.
+        private void OnDestroy()
+        {
+            foreach (var parts in partsBodies.Values) parts.Dispose();
         }
 
         private void TickAnimation() => TickAnimation(Time.deltaTime);
@@ -214,7 +253,7 @@ namespace Game.Core
             LastAttackFlipped = flip;
             SetArtFlip(flip);
             playingClip = clip;
-            artAnimator.Play(UnitAnimatorNames.HashOf(UnitAnimState.Attack, clip), 0, 0f);
+            body.Play(UnitAnimatorNames.HashOf(UnitAnimState.Attack, clip), 0f);
         }
 
         // 공격 중 도주로 예비 동작이 취소되면(설계 125 §5.2) 공격 그림을 끊고 이동/대기 그림으로 바꾼다.
@@ -227,48 +266,54 @@ namespace Game.Core
         // 공격은 대상 방향이 필요해 HandleAttackStarted가 직접 재생한다.
         private void PlayState(UnitAnimState state)
         {
+            state = UnitMovementClipRule.Resolve(state, hasWalkClip, hasRunClip);
             var (clip, flip) = Choose(state, facing.Side);
             SetArtFlip(flip);
             playingClip = clip;
-            artAnimator.Play(UnitAnimatorNames.HashOf(state, clip), 0, 0f);
+            body.Play(UnitAnimatorNames.HashOf(state, clip), 0f);
         }
 
         // 걷는 중 방향만 바뀌었을 때 - 처음부터 다시 재생하면 걸음 박자가 끊긴다. 같은 칸이면 반전만, 다른 칸이면 지금 진행 위치에서 이어 재생.
         private void ApplyTurn(UnitAnimState state)
         {
+            state = UnitMovementClipRule.Resolve(state, hasWalkClip, hasRunClip);
             var (clip, flip) = Choose(state, facing.Side);
             SetArtFlip(flip);
             if (clip == playingClip) return;
-            var normalizedTime = artAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime % 1f;
+            var normalizedTime = body.NormalizedTime % 1f;
             playingClip = clip;
-            artAnimator.Play(UnitAnimatorNames.HashOf(state, clip), 0, normalizedTime);
+            body.Play(UnitAnimatorNames.HashOf(state, clip), normalizedTime);
         }
 
         private (UnitDirectionalClip clip, bool flip) Choose(UnitAnimState state, UnitFacingSide side) =>
             UnitDirectionalClipRule.Choose(side, artFacings.For(state), hasLeftClip[(int)state], hasRightClip[(int)state]);
 
-        private void SetArtFlip(bool flip)
-        {
-            if (artRenderer != null) artRenderer.flipX = flip;
-        }
+        private void SetArtFlip(bool flip) => body?.SetFlip(flip);
 
         // 사망·도주 이탈·반환 때 현재 프레임에서 멈춘다(설계 124 - 사망은 현재 프레임 정지). Update가 IsAlive로 멈춰도 Animator는
         // 따로 돌아가므로 속도를 0으로 둔다 - 안 그러면 사망 틴트·페이드 중에 대기 동작이 계속 움직인다.
-        private void FreezeArt()
+        private void FreezeArt() => body?.Freeze();
+
+        private void SetFlash(float amount) => body?.SetFlash(amount);
+
+        // 지금 본체 색 - 그림이 있으면 몸체(파츠면 모든 파츠), 없으면 루트 도형.
+        private Color BodyColor
         {
-            if (artAnimator != null) artAnimator.speed = 0f;
+            get => usesArt ? body.Color : bodyRenderer.color;
+            set
+            {
+                if (usesArt) body.Color = value;
+                else bodyRenderer.color = value;
+            }
         }
 
-        private void SetFlash(float amount)
+        private void UpdateSortingOrder()
         {
-            if (artRenderer == null) return;
-            flashBlock ??= new MaterialPropertyBlock();
-            artRenderer.GetPropertyBlock(flashBlock);
-            flashBlock.SetFloat(FlashPropertyId, amount);
-            artRenderer.SetPropertyBlock(flashBlock);
+            var order = -Mathf.RoundToInt(transform.position.y * SortingOrderYScale);
+            sortingOrder = order;
+            if (usesArt) body.SetSortingOrder(order);
+            else bodyRenderer.sortingOrder = order;
         }
-
-        private void UpdateSortingOrder() => activeRenderer.sortingOrder = -Mathf.RoundToInt(transform.position.y * SortingOrderYScale);
 
         internal static Vector3 ToWorld(Vector2 position) => new(position.x, position.y, 0f);
 
@@ -283,7 +328,18 @@ namespace Game.Core
         // 판별은 거리 대신 유닛의 원거리 여부(ProjectileTuning) - 근거리가 우연히 먼 대상을 쳐도 화살처럼 보이지 않게.
         private void HandleAttacked(IDamageable target)
         {
-            if (!unit.IsRanged) StartCoroutine(Lunge((target.Position - unit.Position).normalized));
+            if (unit.IsRanged) return;
+            RequestAttackEffect();
+            StartCoroutine(Lunge((target.Position - unit.Position).normalized));
+        }
+
+        // 궤적은 그림 노드 자리에 고정한다 - 찌르기 전에 읽어 찌르기 이동에 끌려가지 않게. 그림이 없는 유닛(도형)·힌트 없음(프레임 방식)은 띄우지 않는다.
+        private void RequestAttackEffect()
+        {
+            if (!usesArt || unit.Art.AttackEffect == null || OnAttackEffectRequested == null) return;
+            var node = artRenderer.transform;
+            OnAttackEffectRequested(new AttackEffectRequest(unit.Art.AttackEffect, node.position, Mathf.Abs(node.lossyScale.x), LastAttackFlipped,
+                artRenderer.sortingLayerID, sortingOrder + 1));
         }
 
         // 사망 처리 시점(HP 0 도달) 자체는 BattleCharacterUnit.TakeDamage에서 이 이벤트보다 먼저
@@ -293,7 +349,7 @@ namespace Game.Core
         {
             FreezeArt();
             SetFlash(0f);
-            activeRenderer.color = DeathTintColor;
+            BodyColor = DeathTintColor;
             transform.localScale *= DeathGrowScale;
             StartCoroutine(FadeOutAndDestroy());
         }
@@ -354,12 +410,12 @@ namespace Game.Core
         private IEnumerator FadeOutAndDestroy()
         {
             var elapsed = 0f;
-            var startColor = activeRenderer.color;
+            var startColor = BodyColor;
             while (elapsed < FadeOutSeconds)
             {
                 elapsed += Time.deltaTime;
                 var alpha = Mathf.Lerp(startColor.a, 0f, elapsed / FadeOutSeconds);
-                activeRenderer.color = new Color(startColor.r, startColor.g, startColor.b, alpha);
+                BodyColor = new Color(startColor.r, startColor.g, startColor.b, alpha);
                 gaugeView?.SetAlpha(alpha);
                 yield return null;
             }
@@ -372,14 +428,14 @@ namespace Game.Core
         private IEnumerator FleeFadeOutAndDestroy(Vector2 velocity)
         {
             var elapsed = 0f;
-            var startColor = activeRenderer.color;
+            var startColor = BodyColor;
             while (elapsed < FadeOutSeconds)
             {
                 elapsed += Time.deltaTime;
                 transform.position += (Vector3)(velocity * Time.deltaTime);
                 UpdateSortingOrder();
                 var alpha = Mathf.Lerp(startColor.a, 0f, elapsed / FadeOutSeconds);
-                activeRenderer.color = new Color(startColor.r, startColor.g, startColor.b, alpha);
+                BodyColor = new Color(startColor.r, startColor.g, startColor.b, alpha);
                 gaugeView?.SetAlpha(alpha);
                 yield return null;
             }

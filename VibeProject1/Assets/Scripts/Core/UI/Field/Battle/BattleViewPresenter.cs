@@ -37,6 +37,9 @@ namespace Game.Core
         private BattleProjectileView projectileTemplate;
         private ComponentPool<BattleProjectileView> projectilePool = new();
         private readonly Dictionary<BattleProjectile, BattleProjectileView> projectileViews = new();
+        // 근접 공격 궤적(설계 155 §5.4) - 화살과 같이 코드 템플릿 하나를 풀로 재사용한다.
+        private BattleAttackEffectView attackEffectTemplate;
+        private ComponentPool<BattleAttackEffectView> attackEffectPool = new();
         // 발사자 뷰 - 이번 공격 그림이 반전됐는지(설계 127)를 읽어 화살이 반대쪽 활에서 나가게 한다.
         private readonly Dictionary<IBattleCombatant, BattleCharacterUnitView> characterViews = new();
 
@@ -72,6 +75,8 @@ namespace Game.Core
             projectilePool = new ComponentPool<BattleProjectileView>();
             projectileTemplate = null;
             projectileViews.Clear();
+            attackEffectPool = new ComponentPool<BattleAttackEffectView>();
+            attackEffectTemplate = null;
             characterViews.Clear();
         }
 
@@ -96,6 +101,8 @@ namespace Game.Core
             if (characterViewPrefab == null || parent == null) return null;
             var view = characterPool.Rent(characterViewPrefab, parent);
             view.Bind(unit, Release);
+            // 구독 해제는 뷰의 Unbind가 한다(반환·전체 정리 공통).
+            view.OnAttackEffectRequested += HandleAttackEffectRequested;
             characterViews[unit] = view;
             return view;
         }
@@ -160,6 +167,7 @@ namespace Game.Core
             characterViews.Clear();
             projectileViews.Clear();
             projectilePool.ReturnAll(view => view.Unbind());
+            attackEffectPool.ReturnAll(view => view.Stop());
             characterPool.ReturnAll(view => view.Unbind());
             protectedPool.ReturnAll(view => view.Unbind());
             foreach (var view in activeReinforcementViews) { if (view != null) view.gameObject.SetActive(false); }
@@ -192,8 +200,22 @@ namespace Game.Core
             }
             var view = projectilePool.Rent(projectileTemplate, allyContainer);
             var flipped = characterViews.TryGetValue(projectile.Shooter, out var shooterView) && shooterView.LastAttackFlipped;
-            view.Bind(projectile, projectile.Shooter.ProjectileArt, flipped, projectile.Shooter.IsAlly);
+            view.Bind(projectile, projectile.Shooter.Art.Projectile, flipped, projectile.Shooter.IsAlly);
             projectileViews[projectile] = view;
+        }
+
+        private void HandleAttackEffectRequested(AttackEffectRequest request)
+        {
+            if (allyContainer == null) return;
+            if (attackEffectTemplate == null)
+            {
+                var templateGo = new GameObject("AttackEffectTemplate", typeof(SpriteRenderer), typeof(BattleAttackEffectView));
+                templateGo.layer = allyContainer.gameObject.layer;
+                templateGo.transform.SetParent(allyContainer, false);
+                templateGo.SetActive(false);
+                attackEffectTemplate = templateGo.GetComponent<BattleAttackEffectView>();
+            }
+            attackEffectPool.Rent(attackEffectTemplate, allyContainer).Play(request, attackEffectPool.Return);
         }
 
         private void HandleProjectileFinished(BattleProjectile projectile, bool hit)

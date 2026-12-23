@@ -502,7 +502,7 @@ namespace Game.Core
             }
             var side = FormationPathInterpolation.SideAt(waypointBuffers[index], move.Progress01, weights, travelerSides[index]);
             travelerSides[index] = side;
-            art.Play(visual.Controller, visual.Facings, UnitAnimState.Walk, side);
+            art.Play(visual.Controller, visual.Facings, UnitAnimState.Walk, side, visual.Rig);
             traveler.enabled = true;
             traveler.color = art.IsShowing ? HiddenColor : Color.white;
         }

@@ -37,22 +37,20 @@ namespace Game.Core
         public BattleCharacterUnit CreatePreviewUnit(BattleTestRoster.Entry entry)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
-            var (controller, facings, projectileArt) = FindArt(entry.Kind);
+            var unitArt = art.Find(UnitKindKey(entry.Kind));
             return new BattleCharacterUnit(entry.Position, isAlly: true, stats, damageFormula, new PartyMorale(), new MoraleWaveCoordinator(0f), spatialQuery, 0f,
-                icon: art.ArtPlaceholderOf(UnitKindKey(entry.Kind)), animatorController: controller, artFacings: facings, projectileArt: projectileArt);
+                icon: art.ArtPlaceholderOf(UnitKindKey(entry.Kind)), art: unitArt);
         }
 
         public BattleCharacterUnit CreateBattleUnit(BattleTestRoster.Entry entry, BattleTestBattleContext context)
         {
             var stats = entry.StatsOverride ?? GetDefaultStats(entry.Kind);
-            var (controller, facings, projectileArt) = FindArt(entry.Kind);
+            var unitArt = art.Find(UnitKindKey(entry.Kind));
             var tacticsBehaviors = BuildTacticsBehaviors(entry, context);
             return new BattleCharacterUnit(entry.Position, isAlly: true, stats, damageFormula, Morale, WaveCoordinator, spatialQuery, context.FleeTravelDistance, tacticsBehaviors,
-                icon: art.ArtPlaceholderOf(UnitKindKey(entry.Kind)), animatorController: controller, attackTiming: art.ReadTiming(UnitKindKey(entry.Kind), controller), artFacings: facings,
-                projectileLauncher: context.ProjectileLauncher, projectileArt: projectileArt);
+                icon: art.ArtPlaceholderOf(UnitKindKey(entry.Kind)), art: unitArt, attackTiming: art.ReadTiming(UnitKindKey(entry.Kind), unitArt.Controller),
+                projectileLauncher: context.ProjectileLauncher);
         }
-
-        private (AnimatorOverrideController controller, UnitArtFacings facings, UnitProjectileArt projectileArt) FindArt(BattleTestUnitKind kind) => art.Find(UnitKindKey(kind));
 
         private static string UnitKindKey(BattleTestUnitKind kind) => kind.ToMercenaryClass();
 

@@ -279,7 +279,7 @@ namespace Game.Core.Tests
             // 컨트롤러는 표시용 힌트일 뿐 - 타이밍 값을 넘기지 않으면 판정은 즉시 피해(시뮬레이션이 클립을 읽지 않는다, 설계 126 §5.4).
             var controller = new AnimatorOverrideController();
             var unit = new BattleCharacterUnit(Vector2.zero, isAlly: true, new BattleUnitStats(100f, 10f, 0f, 3f, 1f, 1.5f, 0f), new PlaceholderDamageFormula(),
-                new PartyMorale(), new MoraleWaveCoordinator(0f), new LinearScanUnitSpatialQuery(), 0f, animatorController: controller);
+                new PartyMorale(), new MoraleWaveCoordinator(0f), new LinearScanUnitSpatialQuery(), 0f, art: new UnitCombatArt(controller));
             var target = new FakeTarget { Position = new Vector2(1f, 0f) };
 
             Run(unit, target, 0f, Step);

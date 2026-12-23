@@ -58,15 +58,15 @@ namespace Game.Core.Tests
             Assert.AreSame(warriorShape, source.ArtPlaceholderOf("Warrior"));
             Assert.AreSame(wagonIcon, source.IconOf("Wagon"));
             Assert.AreSame(wagonShape, source.ArtPlaceholderOf("Wagon"));
-            Assert.AreSame(warriorArt, source.Find("Warrior").controller);
+            Assert.AreSame(warriorArt, source.Find("Warrior").Controller);
         }
 
         [Test]
         public void Source_EntryWithoutArt_FindsNoArt()
         {
-            var (controller, _, projectileArt) = new UnitArtSource(library).Find("Wagon");
-            Assert.IsNull(controller, "그림 없는 항목은 그림 자리에 대체 도형을 쓴다");
-            Assert.IsNull(projectileArt);
+            var art = new UnitArtSource(library).Find("Wagon");
+            Assert.IsNull(art.Controller, "그림 없는 항목은 그림 자리에 대체 도형을 쓴다");
+            Assert.IsNull(art.Projectile);
         }
 
         [Test]
@@ -128,6 +128,126 @@ namespace Game.Core.Tests
             CollectionAssert.AreEqual(new[] { "Archer", "Wagon", "Warrior" }, System.Linq.Enumerable.Select(library.Entries, e => e.UnitKind));
             Assert.AreSame(art, library.FindEntry("Archer").Front);
             Assert.IsNull(library.FindEntry("Archer").Icon, "아이콘·대체 도형은 기본값 채우기 메뉴가 채운다");
+        }
+
+        // 그림 방식 전환(설계 153 §6.1) - Parts면 파츠 Override와 파츠 프리팹, Frames면 기존 front와 프리팹 없음.
+        [Test]
+        public void Source_PartsMode_FindsPartsControllerAndRig()
+        {
+            var (parts, rig) = AddParts("Warrior");
+            library.SetArtMode(UnitArtMode.Parts);
+
+            var art = new UnitArtSource(library).Find("Warrior");
+
+            Assert.AreSame(parts, art.Controller);
+            Assert.AreSame(rig, art.Rig);
+        }
+
+        [Test]
+        public void Source_PartsMode_EntryWithoutParts_FindsNoArt()
+        {
+            library.SetArtMode(UnitArtMode.Parts);
+
+            var art = new UnitArtSource(library).Find("Warrior");
+
+            Assert.IsNull(art.Controller, "파츠가 없으면 프레임으로 대신하지 않고 그림 없음(대체 도형)");
+            Assert.IsNull(art.Rig);
+        }
+
+        [Test]
+        public void Source_FramesMode_RigIsNull()
+        {
+            AddParts("Warrior");
+
+            var art = new UnitArtSource(library).Find("Warrior");
+
+            Assert.AreEqual(UnitArtMode.Frames, library.ArtMode, "직렬화 기본값");
+            Assert.AreSame(warriorArt, art.Controller);
+            Assert.IsNull(art.Rig);
+        }
+
+        [Test]
+        public void ArtOf_PartsMode_CarriesRig()
+        {
+            var (parts, rig) = AddParts("Warrior");
+            library.SetArtMode(UnitArtMode.Parts);
+
+            var visual = new UnitArtSource(library).ArtOf("Warrior");
+
+            Assert.AreSame(parts, visual.Controller);
+            Assert.AreSame(rig, visual.Rig);
+            Assert.AreSame(warriorShape, visual.Placeholder);
+        }
+
+        [Test]
+        public void SetParts_ExistingEntry_KeepsFrontAndOtherValues()
+        {
+            var (parts, rig) = AddParts("Warrior");
+
+            var entry = library.FindEntry("Warrior");
+            Assert.AreSame(warriorArt, entry.Front);
+            Assert.AreSame(parts, entry.Parts);
+            Assert.AreSame(rig, entry.PartsRig);
+            Assert.AreSame(warriorIcon, entry.Icon);
+            Assert.AreEqual(2, library.Entries.Count);
+        }
+
+        // ===== 공격 이펙트 힌트(설계 155 §5.3) - 파츠 방식이고 그림이 있을 때만 =====
+
+        [Test]
+        public void AttackEffect_PartsMode_ReturnsSprites()
+        {
+            AddParts("Warrior");
+            var fx = new[] { MakeSprite("fx1"), MakeSprite("fx2") };
+            library.FindEntry("Warrior").SetAttackEffect(fx);
+            library.SetArtMode(UnitArtMode.Parts);
+
+            var art = new UnitArtSource(library).Find("Warrior").AttackEffect;
+            CollectionAssert.AreEqual(fx, art.Sprites);
+        }
+
+        [Test]
+        public void AttackEffect_FramesMode_ReturnsNull()
+        {
+            AddParts("Warrior");
+            library.FindEntry("Warrior").SetAttackEffect(new[] { MakeSprite("fx1") });
+            library.SetArtMode(UnitArtMode.Frames);
+
+            Assert.IsNull(new UnitArtSource(library).Find("Warrior").AttackEffect, "프레임 그림에는 궤적이 그려져 있다");
+        }
+
+        [Test]
+        public void AttackEffect_NoSpritesOrNoParts_ReturnsNull()
+        {
+            library.FindEntry("Warrior").SetAttackEffect(new[] { MakeSprite("fx1") });
+            library.SetArtMode(UnitArtMode.Parts);
+            var source = new UnitArtSource(library);
+            Assert.IsNull(source.Find("Warrior").AttackEffect, "파츠 그림 없음");
+
+            AddParts("Warrior");
+            library.FindEntry("Warrior").SetAttackEffect(new Sprite[0]);
+            Assert.IsNull(new UnitArtSource(library).Find("Warrior").AttackEffect, "이펙트 그림 없음");
+            Assert.IsNull(source.Find("Unknown").AttackEffect, "항목 없음");
+        }
+
+        [Test]
+        public void AttackEffect_SameKind_ReturnsCachedInstance()
+        {
+            AddParts("Warrior");
+            library.FindEntry("Warrior").SetAttackEffect(new[] { MakeSprite("fx1") });
+            library.SetArtMode(UnitArtMode.Parts);
+            var source = new UnitArtSource(library);
+            Assert.AreSame(source.Find("Warrior").AttackEffect, source.Find("Warrior").AttackEffect);
+        }
+
+        private (AnimatorOverrideController parts, GameObject rig) AddParts(string kind)
+        {
+            var parts = new AnimatorOverrideController();
+            created.Add(parts);
+            var rig = new GameObject(kind + "_Parts");
+            created.Add(rig);
+            library.SetParts(kind, rig, parts);
+            return (parts, rig);
         }
 
         private Sprite MakeSprite(string name)

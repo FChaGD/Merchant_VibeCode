@@ -29,9 +29,11 @@ namespace Game.Core.Tests
             public bool IsFleeing => false;
             public Vector2 FleeVelocity => Vector2.zero;
             public RuntimeAnimatorController AnimatorController { get; set; }
+            public GameObject ArtRig { get; set; }
             public UnitArtFacings ArtFacings { get; set; }
             public bool IsRanged { get; set; }
-            public UnitProjectileArt ProjectileArt => null;
+            public UnitCombatArt Art => new(AnimatorController, ArtFacings, ArtRig, attackEffect: AttackEffect);
+            public UnitAttackEffectArt AttackEffect { get; set; }
             public IDamageable CurrentTarget => null;
             public string RoleGroup => null;
             public string Positioning => null;
@@ -40,7 +42,8 @@ namespace Game.Core.Tests
             public event Action OnDied;
             public event Action<float> OnDamaged;
             public event Action OnFled;
-            public event Action<IDamageable> OnAttacked { add { } remove { } }
+            public event Action<IDamageable> OnAttacked;
+            public void RaiseAttacked(IDamageable target) => OnAttacked?.Invoke(target);
             public event Action<IDamageable> OnAttackStarted;
             public event Action OnAttackCanceled;
             public void TakeDamage(float amount, IBattleCombatant attacker) { }
@@ -130,6 +133,130 @@ namespace Game.Core.Tests
             return (art, animator);
         }
 
+        // ===== 근접 공격 궤적(설계 155 §5.4·§5.5) =====
+
+        private UnitAttackEffectArt EffectArt(int count)
+        {
+            var sprites = new List<Sprite>();
+            for (var i = 0; i < count; i++)
+            {
+                var texture = new Texture2D(2, 2);
+                created.Add(texture);
+                var sprite = Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.one * 0.5f);
+                created.Add(sprite);
+                sprites.Add(sprite);
+            }
+            return new UnitAttackEffectArt(sprites);
+        }
+
+        private (FakeUnit unit, List<AttackEffectRequest> requests) BindMelee(UnitAttackEffectArt effect, bool ranged = false)
+        {
+            AttachArt();
+            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f), AttackEffect = effect, IsRanged = ranged, Position = new Vector2(0f, 1f) };
+            view.Bind(unit, null);
+            var requests = new List<AttackEffectRequest>();
+            view.OnAttackEffectRequested += requests.Add;
+            return (unit, requests);
+        }
+
+        [Test]
+        public void MeleeAttack_RequestsEffect_AtArtNodeAboveAttacker()
+        {
+            var effect = EffectArt(2);
+            var (unit, requests) = BindMelee(effect);
+            unit.RaiseAttacked(new FakeUnit(false, 100f) { Position = new Vector2(1f, 1f) });
+
+            Assert.AreEqual(1, requests.Count);
+            var art = view.transform.Find("ArtBody");
+            Assert.AreSame(effect, requests[0].Art);
+            Assert.AreEqual(art.position, requests[0].Position, "찌르기 전 그림 노드 자리");
+            Assert.AreEqual(art.lossyScale.x, requests[0].Scale, 1e-4f);
+            Assert.AreEqual(-100 + 1, requests[0].SortingOrder, "공격자(y=1 → -100) 바로 위");
+        }
+
+        [Test]
+        public void RangedUnit_DoesNotRequestEffect()
+        {
+            var (unit, requests) = BindMelee(EffectArt(1), ranged: true);
+            unit.RaiseAttacked(new FakeUnit(false, 100f));
+            Assert.AreEqual(0, requests.Count);
+        }
+
+        [Test]
+        public void NoEffectHint_DoesNotRequestEffect()
+        {
+            var (unit, requests) = BindMelee(null);
+            unit.RaiseAttacked(new FakeUnit(false, 100f));
+            Assert.AreEqual(0, requests.Count, "프레임 방식·그림 없음");
+        }
+
+        [Test]
+        public void ReleasedView_NoLongerRaisesEffect()
+        {
+            var (unit, requests) = BindMelee(EffectArt(1));
+            view.Unbind();
+            view.Bind(unit, null);
+            unit.RaiseAttacked(new FakeUnit(false, 100f));
+            Assert.AreEqual(0, requests.Count, "Unbind가 이전 구독을 지운다 - 풀 재사용 뒤 옛 구독자가 받지 않는다");
+        }
+
+        [Test]
+        public void Effect_PlaysSpritesInOrderThenFadesAndFinishes()
+        {
+            var effect = EffectArt(2);
+            var effectGo = new GameObject("Effect", typeof(SpriteRenderer));
+            created.Add(effectGo);
+            var effectView = effectGo.AddComponent<BattleAttackEffectView>();
+            var renderer = effectGo.GetComponent<SpriteRenderer>();
+            BattleAttackEffectView finished = null;
+            effectView.Play(new AttackEffectRequest(effect, new Vector3(1f, 2f, 0f), 0.5f, false, 0, 7), v => finished = v);
+
+            Assert.AreSame(effect.Sprites[0], renderer.sprite);
+            Assert.AreEqual(7, renderer.sortingOrder);
+            Assert.AreEqual(new Vector3(1f, 2f, 0f), effectGo.transform.position);
+            effectView.Advance(UnitAttackEffectPlayback.FrameSeconds);
+            Assert.AreSame(effect.Sprites[1], renderer.sprite);
+            effectView.Advance(UnitAttackEffectPlayback.FrameSeconds + UnitAttackEffectPlayback.FadeSeconds * 0.5f);
+            Assert.AreEqual(0.5f, renderer.color.a, 0.01f, "마지막 장이 사라지는 중");
+            Assert.IsNull(finished);
+            effectView.Advance(UnitAttackEffectPlayback.FadeSeconds);
+            Assert.AreSame(effectView, finished);
+            Assert.IsFalse(effectView.IsPlaying);
+        }
+
+        [Test]
+        public void Playback_Sample_BeforeHitAndAfterEnd_IsHidden()
+        {
+            Assert.AreEqual(-1, UnitAttackEffectPlayback.Sample(2, -0.01f).index, "타격 전");
+            Assert.AreEqual(-1, UnitAttackEffectPlayback.Sample(2, UnitAttackEffectPlayback.Duration(2)).index, "재생 끝");
+            Assert.AreEqual(-1, UnitAttackEffectPlayback.Sample(0, 0f).index, "그림 없음");
+            Assert.AreEqual((1, 1f), UnitAttackEffectPlayback.Sample(2, UnitAttackEffectPlayback.FrameSeconds * 1.5f), "둘째 장, 아직 안 사라짐");
+            Assert.AreEqual(2 * 0.06f + 0.1f, UnitAttackEffectPlayback.Duration(2), 1e-5f);
+        }
+
+        [Test]
+        public void Effect_FlippedRequest_NegatesScaleX()
+        {
+            var effectGo = new GameObject("Effect", typeof(SpriteRenderer));
+            created.Add(effectGo);
+            var effectView = effectGo.AddComponent<BattleAttackEffectView>();
+            effectView.Play(new AttackEffectRequest(EffectArt(1), Vector3.zero, 0.5f, true, 0, 0), null);
+            Assert.AreEqual(new Vector3(-0.5f, 0.5f, 1f), effectGo.transform.localScale);
+        }
+
+        [Test]
+        public void Effect_Stop_DoesNotCallFinished()
+        {
+            var effectGo = new GameObject("Effect", typeof(SpriteRenderer));
+            created.Add(effectGo);
+            var effectView = effectGo.AddComponent<BattleAttackEffectView>();
+            var called = false;
+            effectView.Play(new AttackEffectRequest(EffectArt(1), Vector3.zero, 1f, false, 0, 0), _ => called = true);
+            effectView.Stop();
+            effectView.Advance(1f);
+            Assert.IsFalse(called, "전투 정리(ClearAll)가 반환을 직접 한다 - 두 번 반환하지 않게");
+        }
+
         private AnimationClip Clip(string name, float length)
         {
             var clip = new AnimationClip { name = name, frameRate = 60f };
@@ -161,11 +288,11 @@ namespace Game.Core.Tests
             return aoc;
         }
 
-        // 방향 전용 클립(Idle_Left 등)을 이름으로 더 끼운 컨트롤러(설계 129). Walk는 항상 끼운다.
+        // 방향 전용 클립(Idle_Left 등)을 이름으로 더 끼운 컨트롤러(설계 129). 전투 이동인 Run은 항상 끼운다(설계 154).
         private AnimatorOverrideController MakeControllerWith(params string[] extraStates)
         {
             var aoc = MakeController(1f, extraStates.Contains(UnitAnimatorNames.AttackLeft), extraStates.Contains(UnitAnimatorNames.AttackRight));
-            aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.Walk)] = Clip("Walk", 0.5f);
+            aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.Run)] = Clip("Run", 0.5f);
             foreach (var state in extraStates)
                 if (!UnitAnimatorNames.IsAttack(state)) aoc[UnitAnimatorNames.PlaceholderClipName(state)] = Clip(state, 0.5f);
             return aoc;
@@ -389,11 +516,11 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void Walk_TurnLeft_RightFacingBase_Flips()
+        public void Run_TurnLeft_RightFacingBase_Flips()
         {
-            var (unit, art) = BindWalker(new UnitArtFacings(UnitArtFacing.Front, UnitArtFacing.Right, UnitArtFacing.Front));
+            var (unit, art) = BindWalker(new UnitArtFacings(UnitArtFacing.Front, UnitArtFacing.Front, UnitArtFacing.Front, UnitArtFacing.Right));
             WalkLeft(unit, 1);
-            Assert.AreEqual(UnitAnimState.Walk, AnimState);
+            Assert.AreEqual(UnitAnimState.Run, AnimState);
             Assert.IsFalse(art.flipX, "0.05m - 아직 오른쪽");
             WalkLeft(unit, 1);
             Assert.IsTrue(art.flipX, "누적 0.1m - 왼쪽, 오른쪽 그림 기본 걷기 반전");
@@ -401,16 +528,16 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void Walk_TurnLeft_DedicatedClip_SwitchesState()
+        public void Run_TurnLeft_DedicatedClip_SwitchesState()
         {
-            var (unit, art) = BindWalker(default, UnitAnimatorNames.WalkLeft);
+            var (unit, art) = BindWalker(default, UnitAnimatorNames.RunLeft);
             WalkLeft(unit, 2);
-            Assert.AreEqual(UnitDirectionalClip.Left, PlayingClip, "Walk_Left 전용 클립");
+            Assert.AreEqual(UnitDirectionalClip.Left, PlayingClip, "Run_Left 전용 클립");
             Assert.IsFalse(art.flipX);
         }
 
         [Test]
-        public void Walk_AllFront_NeverFlips()
+        public void Run_AllFront_NeverFlips()
         {
             var (unit, art) = BindWalker(default);
             WalkLeft(unit, 5);
@@ -430,12 +557,178 @@ namespace Game.Core.Tests
         [Test]
         public void Turn_DuringAttack_DoesNotFlipUntilAttackEnds()
         {
-            var (unit, art) = BindWalker(new UnitArtFacings(UnitArtFacing.Right, UnitArtFacing.Right, UnitArtFacing.Front));
+            var (unit, art) = BindWalker(new UnitArtFacings(UnitArtFacing.Right, UnitArtFacing.Right, UnitArtFacing.Front, UnitArtFacing.Right));
             unit.RaiseAttackStarted(TargetAt(2f));
             WalkLeft(unit, 3);
             Assert.IsFalse(art.flipX, "공격 도중 뒤집지 않는다");
             Tick(2f);
             Assert.IsTrue(art.flipX, "공격 끝 - 왼쪽 + 오른쪽 그림 = 반전");
+        }
+
+        // ===== 설계 154 - 전투 이동은 달리기, 달리기 그림이 없는 종류는 걷기로 대체 =====
+
+        [Test]
+        public void Moving_PlaysRunState()
+        {
+            var (_, animator) = AttachArt();
+            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeControllerWith(), Position = Vector2.zero };
+            view.Bind(unit, null);
+            WalkLeft(unit, 2);
+            animator.Update(0f);
+            Assert.IsTrue(animator.GetCurrentAnimatorStateInfo(0).IsName(UnitAnimatorNames.Run));
+        }
+
+        [Test]
+        public void Moving_NoRunClip_FallsBackToWalk()
+        {
+            var (_, animator) = AttachArt();
+            var aoc = MakeController(1f);
+            aoc[UnitAnimatorNames.PlaceholderClipName(UnitAnimatorNames.Walk)] = Clip("Walk", 0.5f);
+            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = aoc, Position = Vector2.zero };
+            view.Bind(unit, null);
+            WalkLeft(unit, 2);
+            animator.Update(0f);
+            Assert.IsTrue(animator.GetCurrentAnimatorStateInfo(0).IsName(UnitAnimatorNames.Walk), "달리기 없는 종류는 걷기 그림");
+        }
+
+        // ===== 설계 153 §6.2 - 파츠 프리팹이 있으면 그림 자식 아래 파츠 인스턴스로 표시(프레임 렌더러는 끔) =====
+
+        private static readonly Color DeathTint = new(0.75f, 0.05f, 0.05f, 1f);
+
+        // 루트 Animator + 파츠 렌더러 2개(하나는 공격 때만 켜지는 파츠처럼 꺼 둠).
+        private GameObject MakeRig()
+        {
+            var rig = new GameObject("RigPrefab", typeof(Animator));
+            created.Add(rig);
+            foreach (var (name, on) in new[] { ("torso", true), ("side", false) })
+            {
+                var part = new GameObject(name, typeof(SpriteRenderer));
+                part.transform.SetParent(rig.transform, false);
+                part.GetComponent<SpriteRenderer>().enabled = on;
+            }
+            return rig;
+        }
+
+        private FakeUnit PartsUnit(GameObject rig, UnitArtFacings facings = default) =>
+            new(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f), ArtRig = rig, ArtFacings = facings };
+
+        private static GameObject PartsInstance(SpriteRenderer art) => art.transform.childCount > 0 ? art.transform.GetChild(0).gameObject : null;
+
+        private static float FlashOf(SpriteRenderer renderer)
+        {
+            var block = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(block);
+            return block.GetFloat("_Flash");
+        }
+
+        [Test]
+        public void Parts_Bind_ShowsInstanceUnderArtNode_HidesFrame()
+        {
+            var (art, animator) = AttachArt();
+            var rig = MakeRig();
+            var unit = PartsUnit(rig);
+
+            view.Bind(unit, null);
+
+            var instance = PartsInstance(art);
+            Assert.IsNotNull(instance, "그림 자식 아래에 붙여 1m 크기 맞춤을 물려받는다");
+            Assert.IsTrue(instance.activeSelf);
+            Assert.AreSame(unit.AnimatorController, instance.GetComponent<Animator>().runtimeAnimatorController);
+            Assert.IsFalse(art.enabled, "프레임 렌더러는 끈다");
+            Assert.IsFalse(animator.enabled);
+            Assert.IsFalse(body.enabled);
+        }
+
+        [Test]
+        public void Parts_Instance_UsesArtLayer()
+        {
+            var (art, _) = AttachArt();
+            art.gameObject.layer = 5;
+            view.Bind(PartsUnit(MakeRig()), null);
+
+            foreach (var node in PartsInstance(art).GetComponentsInChildren<Transform>(true))
+                Assert.AreEqual(5, node.gameObject.layer, node.name + ": 전투 카메라가 그리는 그림 레이어");
+        }
+
+        [Test]
+        public void Parts_Flip_MirrorsInstanceRoot()
+        {
+            var (art, _) = AttachArt();
+            view.Bind(PartsUnit(MakeRig(), new UnitArtFacings(UnitArtFacing.Left, UnitArtFacing.Left, UnitArtFacing.Left)), null);
+
+            var instance = PartsInstance(art);
+            Assert.Less(instance.transform.localScale.x, 0f, "오른쪽을 보는데 기본 그림이 왼쪽 - 반전");
+            Assert.IsFalse(art.flipX, "프레임 렌더러는 건드리지 않는다");
+            foreach (var part in instance.GetComponentsInChildren<SpriteRenderer>(true)) Assert.IsFalse(part.flipX);
+        }
+
+        [Test]
+        public void Parts_DamageFlash_AppliesToAllParts()
+        {
+            var (art, _) = AttachArt();
+            var unit = PartsUnit(MakeRig());
+            view.Bind(unit, null);
+
+            unit.RaiseDamaged();
+
+            foreach (var part in PartsInstance(art).GetComponentsInChildren<SpriteRenderer>(true))
+                Assert.AreEqual(1f, FlashOf(part), part.name + ": 꺼진 파츠도 같은 값(공격 중 켜질 수 있음)");
+        }
+
+        [Test]
+        public void Parts_Died_TintsAllPartsAndFreezes()
+        {
+            var (art, _) = AttachArt();
+            var unit = PartsUnit(MakeRig());
+            view.Bind(unit, null);
+
+            unit.RaiseDied();
+
+            var instance = PartsInstance(art);
+            foreach (var part in instance.GetComponentsInChildren<SpriteRenderer>(true)) Assert.AreEqual(DeathTint, part.color, part.name);
+            Assert.AreEqual(0f, instance.GetComponent<Animator>().speed);
+        }
+
+        [Test]
+        public void Parts_SortingOrder_OnSortingGroup()
+        {
+            var (art, _) = AttachArt();
+            var unit = PartsUnit(MakeRig());
+            unit.Position = new Vector2(0f, 2f);
+
+            view.Bind(unit, null);
+
+            Assert.AreEqual(-200, PartsInstance(art).GetComponent<UnityEngine.Rendering.SortingGroup>().sortingOrder);
+        }
+
+        [Test]
+        public void Rebind_PartsThenFrames_HidesPartsInstance()
+        {
+            var (art, animator) = AttachArt();
+            view.Bind(PartsUnit(MakeRig()), null);
+            view.Unbind();
+
+            view.Bind(new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeController(1f) }, null);
+
+            Assert.IsFalse(PartsInstance(art).activeSelf, "이전 유닛의 파츠가 남지 않는다");
+            Assert.IsTrue(art.enabled);
+            Assert.IsTrue(animator.enabled);
+        }
+
+        [Test]
+        public void Rebind_SameRig_ReusesInstance()
+        {
+            var (art, _) = AttachArt();
+            var rig = MakeRig();
+            view.Bind(PartsUnit(rig), null);
+            var first = PartsInstance(art);
+            view.Unbind();
+            Assert.IsFalse(first.activeSelf, "반환 시 파츠를 끈다");
+
+            view.Bind(PartsUnit(rig), null);
+
+            Assert.AreEqual(1, art.transform.childCount, "같은 프리팹이면 새로 만들지 않는다");
+            Assert.IsTrue(first.activeSelf);
         }
     }
 }

@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Marauder3_Parts
+  m_Controller: {fileID: 9100000, guid: 565c6aa3c9989194ca03064946b02b73, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: 39fede1eb90098a4d93a62e7df94ddbb, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 21eb1f8b985164c498b24bbc1b69b343, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 1f1e050ceba10a345b1cac0ae08d64a8, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: b58273504e462e946b5331942384b07c, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 762cdf55e35e572409880728049c8096, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 8357ecf587463a540801d2361711bcc5, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: c4d2592b8b0e2d44e841c54232913432, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 015c77891ad32d246a1c5a3d7981ea3f, type: 2}

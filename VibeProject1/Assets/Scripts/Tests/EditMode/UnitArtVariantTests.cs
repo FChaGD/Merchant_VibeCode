@@ -53,6 +53,23 @@ namespace Game.Core.Tests
             CollectionAssert.AreEqual(new[] { 3, 3, 3 }, counts, "그림 없는 항목·없는 이름은 후보에서 빠진다");
         }
 
+        // 그림 방식이 Parts면 "그림 있는 후보"도 파츠 기준이다(설계 153 §6.1) - 파츠가 없는 외형이 뽑혀 대체 도형으로 나오지 않게.
+        [Test]
+        public void Pick_PartsMode_SkipsCandidatesWithoutParts()
+        {
+            library.SetParts("Marauder", Rig(), Art());
+            library.SetParts("Marauder3", Rig(), Art());
+            library.SetArtMode(UnitArtMode.Parts);
+            var counts = new List<int>();
+            var next = 0;
+            var source = new UnitArtSource(library, count => { counts.Add(count); return next++; });
+
+            var picked = Enumerable.Range(0, 2).Select(_ => source.PickArtKind("Marauder")).ToArray();
+
+            CollectionAssert.AreEqual(new[] { "Marauder", "Marauder3" }, picked);
+            CollectionAssert.AreEqual(new[] { 2, 2 }, counts, "프레임만 있는 Marauder2는 후보에서 빠진다");
+        }
+
         [Test]
         public void Pick_WithoutCandidates_ReturnsSameKind()
         {
@@ -84,13 +101,13 @@ namespace Game.Core.Tests
             var first = AddMarauder(side);
             var second = AddMarauder(side);
 
-            var firstArt = side.CreatePreviewUnit(first).AnimatorController;
-            var secondArt = side.CreatePreviewUnit(second).AnimatorController;
+            var firstArt = side.CreatePreviewUnit(first).Art.Controller;
+            var secondArt = side.CreatePreviewUnit(second).Art.Controller;
 
             Assert.AreSame(library.Find("Marauder"), firstArt);
             Assert.AreSame(library.Find("Marauder2"), secondArt, "항목마다 따로 뽑는다");
-            Assert.AreSame(firstArt, side.CreatePreviewUnit(first).AnimatorController, "리셋 뒤 다시 만들어도 같은 외형");
-            Assert.AreSame(secondArt, side.CreatePreviewUnit(second).AnimatorController);
+            Assert.AreSame(firstArt, side.CreatePreviewUnit(first).Art.Controller, "리셋 뒤 다시 만들어도 같은 외형");
+            Assert.AreSame(secondArt, side.CreatePreviewUnit(second).Art.Controller);
         }
 
         [Test]
@@ -111,7 +128,7 @@ namespace Game.Core.Tests
                 {
                     var art = asset.Find(kind);
                     Assert.IsNotNull(art, $"{kind}: 그림 없음");
-                    foreach (var state in new[] { UnitAnimatorNames.Idle, UnitAnimatorNames.Walk, UnitAnimatorNames.Attack })
+                    foreach (var state in new[] { UnitAnimatorNames.Idle, UnitAnimatorNames.Walk, UnitAnimatorNames.Run, UnitAnimatorNames.Attack })
                         Assert.IsTrue(UnitAttackTimingReader.HasClip(art, state), $"{kind}: {state} 클립 없음");
                     var timing = UnitAttackTimingReader.Read(art);
                     Assert.Greater(timing.HitDelay, 0f, $"{kind}: 타격 Event 없음");
@@ -134,6 +151,13 @@ namespace Game.Core.Tests
             var art = new AnimatorOverrideController();
             created.Add(art);
             return art;
+        }
+
+        private GameObject Rig()
+        {
+            var rig = new GameObject("Rig");
+            created.Add(rig);
+            return rig;
         }
 
         private T Make<T>() where T : ScriptableObject

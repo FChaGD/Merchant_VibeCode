@@ -50,5 +50,32 @@ namespace Game.Core.Tests
         }
 
         private static string AtlasPath(string kind) => $"{Root}/{kind}/{kind}_Front.spriteatlasv2";
+
+        // ===== 파츠 아틀라스(설계 153 §6.5) - 파츠 프리팹 렌더러가 쓰는 그림 전부(공격 때만 켜지는 파츠 포함) =====
+        // 파츠가 없는 동안(가져오기 전·롤백 후)에도 통과해야 해서 종류별 케이스 대신 한 테스트에서 돈다(빈 케이스 목록은 실패로 보고된다).
+
+        private static string PartsAtlasPath(string kind) => $"{Root}/{kind}/Parts/{kind}_Parts.spriteatlasv2";
+
+        [Test]
+        public void PartsAtlas_PacksExactlyPrefabSpritesWithPcSettings()
+        {
+            var entries = AssetDatabase.LoadAssetAtPath<UnitAnimatorLibrary>(Root + "/UnitAnimatorLibrary.asset").Entries
+                .Where(e => e != null && e.PartsRig != null);
+            foreach (var entry in entries)
+            {
+                var kind = entry.UnitKind;
+                var atlas = AssetDatabase.LoadAssetAtPath<SpriteAtlas>(PartsAtlasPath(kind));
+                Assert.IsNotNull(atlas, kind + ": 파츠 아틀라스 없음" + Hint);
+                var used = entry.PartsRig.GetComponentsInChildren<SpriteRenderer>(true).Select(r => r.sprite).Where(s => s != null)
+                    .Select(AssetDatabase.GetAssetPath).Distinct();
+                CollectionAssert.AreEquivalent(used, atlas.GetPackables().Select(AssetDatabase.GetAssetPath), kind + Hint);
+
+                var importer = (SpriteAtlasImporter)AssetImporter.GetAtPath(PartsAtlasPath(kind));
+                Assert.AreEqual(TextureImporterFormat.BC7, importer.GetPlatformSettings("Standalone").format, kind);
+                Assert.IsTrue(importer.includeInBuild, kind);
+                Assert.IsFalse(importer.packingSettings.enableRotation, kind + ": 정비창 UI 이미지에서 돌아가 보인다");
+                Assert.IsFalse(importer.packingSettings.enableTightPacking, kind + ": 정비창 UI 이미지에 옆 파츠가 비친다");
+            }
+        }
     }
 }

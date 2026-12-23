@@ -33,10 +33,8 @@ namespace Game.Core.Tests
             public bool IsAlly => false;
             public bool IsFleeing => false;
             public Vector2 FleeVelocity => Vector2.zero;
-            public RuntimeAnimatorController AnimatorController => null;
-            public UnitArtFacings ArtFacings => default;
+            public UnitCombatArt Art => default;
             public bool IsRanged => false;
-            public UnitProjectileArt ProjectileArt => null;
             public IDamageable CurrentTarget => null;
             public string RoleGroup => null;
             public string Positioning => null;

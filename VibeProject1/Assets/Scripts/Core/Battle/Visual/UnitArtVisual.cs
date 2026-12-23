@@ -12,9 +12,12 @@ namespace Game.Core
         public RuntimeAnimatorController Controller { get; }
         public UnitArtFacings Facings { get; }
         public Sprite Placeholder { get; }
+        /// <summary>파츠 방식이면 파츠 프리팹(설계 153 §6.3), 프레임·그림 없음이면 null.</summary>
+        public GameObject Rig { get; }
 
-        public UnitArtVisual(RuntimeAnimatorController controller, UnitArtFacings facings, Sprite placeholder)
+        public UnitArtVisual(RuntimeAnimatorController controller, UnitArtFacings facings, Sprite placeholder, GameObject rig = null)
         {
+            Rig = rig;
             Controller = controller;
             Facings = facings;
             Placeholder = placeholder;

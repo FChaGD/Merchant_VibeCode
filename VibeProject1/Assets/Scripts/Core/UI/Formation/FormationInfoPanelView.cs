@@ -59,7 +59,7 @@ namespace Game.Core
             var art = visualReader.ArtOf(UnitVisualKey.Of(unit));
             if (art.HasArt && artView != null)
             {
-                artView.ShowFirstFrame(art.Controller, art.Facings);
+                artView.ShowFirstFrame(art.Controller, art.Facings, art.Rig);
                 if (artView.IsShowing)
                 {
                     if (iconImage != null) iconImage.enabled = false;

@@ -85,8 +85,8 @@ namespace Game.Core
             var showArt = !movingOrigin && art.HasArt && artView != null;
             if (showArt)
             {
-                if (artStill) artView.ShowFirstFrame(art.Controller, art.Facings);
-                else artView.Play(art.Controller, art.Facings, UnitAnimState.Idle, UnitFacingSide.Right);
+                if (artStill) artView.ShowFirstFrame(art.Controller, art.Facings, art.Rig);
+                else artView.Play(art.Controller, art.Facings, UnitAnimState.Idle, UnitFacingSide.Right, art.Rig);
             }
             else if (artView != null)
             {

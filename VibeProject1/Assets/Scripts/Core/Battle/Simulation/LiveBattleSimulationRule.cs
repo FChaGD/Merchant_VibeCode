@@ -370,11 +370,10 @@ namespace Game.Core
             }
 
             // 그림·타격 값은 배틀 테스트와 같은 인자로 넘긴다(설계 129 §3 "실제 전투 규칙") - 그림 있는 직업은 타격 프레임 피해·공격 중 이동 정지(설계 124·125).
-            var (controller, facings, projectileArt) = ArtSource.Find(mercenaryClass);
+            var art = ArtSource.Find(mercenaryClass);
             // 그림 없는 직업(방패병)은 유닛 시각 정의의 그림 대체 도형 × 진영 색(설계 130 §6.4) - 정비창과 같은 모양.
             var characterUnit = new BattleCharacterUnit(position, isAlly: true, stats, damageFormula, midBattleAllyMorale, midBattleAllyWaveCoordinator, spatialQuery, midBattleFleeTravelDistance, tacticsBehaviors, startingHp: startingHp, obstacleNavigator: midBattleObstacleNavigator,
-                icon: ArtSource.ArtPlaceholderOf(mercenaryClass), animatorController: controller, attackTiming: ArtSource.ReadTiming(mercenaryClass, controller), artFacings: facings,
-                projectileLauncher: midBattleProjectiles, projectileArt: projectileArt);
+                icon: ArtSource.ArtPlaceholderOf(mercenaryClass), art: art, attackTiming: ArtSource.ReadTiming(mercenaryClass, art.Controller), projectileLauncher: midBattleProjectiles);
             allyUnitIds.Add((unitId, characterUnit));
             return characterUnit;
         }
@@ -426,12 +425,11 @@ namespace Game.Core
         private BattleCharacterUnit CreateEnemy(BattleUnitStats enemyStats, Vector2 spawnCenter, PartyMorale enemyMorale, MoraleWaveCoordinator enemyWaveCoordinator, float fleeTravelDistance)
         {
             var artKind = ArtSource.PickArtKind(enemyStats.EnemyType);
-            var (controller, facings, projectileArt) = ArtSource.Find(artKind);
+            var art = ArtSource.Find(artKind);
             return new BattleCharacterUnit(
                 spawnCenter, isAlly: false, enemyStats, damageFormula, enemyMorale, enemyWaveCoordinator, spatialQuery, fleeTravelDistance,
                 icon: ArtSource.ArtPlaceholderOf(enemyStats.EnemyType), obstacleNavigator: midBattleObstacleNavigator,
-                animatorController: controller, attackTiming: ArtSource.ReadTiming(artKind, controller), artFacings: facings,
-                projectileLauncher: midBattleProjectiles, projectileArt: projectileArt);
+                art: art, attackTiming: ArtSource.ReadTiming(artKind, art.Controller), projectileLauncher: midBattleProjectiles);
         }
 
         // 칸(열·행)을 함께 돌려준다 - 장애물 묶음을 칸 8방향 이웃으로 판정한다(설계 72번 §3.2).

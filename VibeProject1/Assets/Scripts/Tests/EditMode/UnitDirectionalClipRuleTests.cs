@@ -43,6 +43,8 @@ namespace Game.Core.Tests
         [TestCase(UnitAnimState.Idle, UnitDirectionalClip.Left, "Idle_Left")]
         [TestCase(UnitAnimState.Walk, UnitDirectionalClip.Right, "Walk_Right")]
         [TestCase(UnitAnimState.Walk, UnitDirectionalClip.Left, "Walk_Left")]
+        [TestCase(UnitAnimState.Run, UnitDirectionalClip.Base, "Run")]
+        [TestCase(UnitAnimState.Run, UnitDirectionalClip.Left, "Run_Left")]
         [TestCase(UnitAnimState.Attack, UnitDirectionalClip.Base, "Attack")]
         [TestCase(UnitAnimState.Attack, UnitDirectionalClip.Right, "Attack_Right")]
         public void StateOf_And_HashOf_MatchNames(UnitAnimState state, UnitDirectionalClip clip, string expected)
@@ -60,7 +62,7 @@ namespace Game.Core.Tests
             Assert.AreEqual("Attack", UnitAnimatorNames.BaseOf("Attack"));
             Assert.IsTrue(UnitAnimatorNames.IsDirectional("Attack_Left"));
             Assert.IsFalse(UnitAnimatorNames.IsDirectional("Walk"));
-            Assert.AreEqual(9, UnitAnimatorNames.States.Length);
+            Assert.AreEqual(12, UnitAnimatorNames.States.Length, "대기·걷기·달리기·공격 × 기본·좌·우(설계 154)");
         }
     }
 }

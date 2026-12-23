@@ -18,36 +18,49 @@ MonoBehaviour:
     attackFacing: 0
     idleFacing: 0
     walkFacing: 0
+    runFacing: 0
     projectileSprite: {fileID: 0}
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: 0e23e17fb0fb5394aa5daa80c1d235d4, type: 3}
     artPlaceholder: {fileID: 21300000, guid: 67cdaf7f193f3594bbf330ecaf38c6e8, type: 3}
     variantKinds: []
+    partsRig: {fileID: 0}
+    parts: {fileID: 0}
+    attackEffectSprites: []
   - unitKind: Archer
     front: {fileID: 22100000, guid: 69b490dcc30a232459c39b5ea6bf3b39, type: 2}
     attackFacing: 1
     idleFacing: 0
     walkFacing: 0
+    runFacing: 0
     projectileSprite: {fileID: 21300000, guid: e6f2671cd975e2a4088eae99c612fd89, type: 3}
     projectileLaunchOffset: {x: -0.52, y: -0.16}
     icon: {fileID: 21300000, guid: 38df371349efef444a0e54641e33ccb5, type: 3}
     artPlaceholder: {fileID: 21300000, guid: 1e8cc3e9576425f4487e71b52998c190, type: 3}
     variantKinds: []
+    partsRig: {fileID: 8839661629141814813, guid: d750409814d50b74f9783ecb304a51b1, type: 3}
+    parts: {fileID: 22100000, guid: a7640394dc4ec6f4bb687cb0bc2907fb, type: 2}
+    attackEffectSprites: []
   - unitKind: Facility
     front: {fileID: 0}
     attackFacing: 0
     idleFacing: 0
     walkFacing: 0
+    runFacing: 0
     projectileSprite: {fileID: 0}
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: 0e23e17fb0fb5394aa5daa80c1d235d4, type: 3}
     artPlaceholder: {fileID: 21300000, guid: 67cdaf7f193f3594bbf330ecaf38c6e8, type: 3}
     variantKinds: []
+    partsRig: {fileID: 0}
+    parts: {fileID: 0}
+    attackEffectSprites: []
   - unitKind: Marauder
     front: {fileID: 22100000, guid: 610e1457171dfc34aa78c22a1d44590c, type: 2}
     attackFacing: 0
     idleFacing: 0
     walkFacing: 0
+    runFacing: 0
     projectileSprite: {fileID: 0}
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: d21691ae7cbe9f043a9d8625c83a6086, type: 3}
@@ -56,73 +69,118 @@ MonoBehaviour:
     - Marauder2
     - Marauder3
     - Marauder4
+    partsRig: {fileID: 6549542656020564720, guid: 634c7ef6fc5ac154bb863e4faa4a5fa5, type: 3}
+    parts: {fileID: 22100000, guid: 10c49103ca8a55f4eb64189332add149, type: 2}
+    attackEffectSprites:
+    - {fileID: 21300000, guid: 1000055a5e7a5e1449de19391688e9e3, type: 3}
+    - {fileID: 21300000, guid: c742520f3d877724298acdbce169246d, type: 3}
+    - {fileID: 21300000, guid: 4913d8fbdc725dc4b9f49036b9b054bb, type: 3}
+    - {fileID: 21300000, guid: f373d48a7c218474b9d5ea752e306bdc, type: 3}
   - unitKind: Marauder2
     front: {fileID: 22100000, guid: f0c6e35a095536243987ac24dd4ce32e, type: 2}
     attackFacing: 0
     idleFacing: 0
     walkFacing: 0
+    runFacing: 0
     projectileSprite: {fileID: 0}
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 0}
     artPlaceholder: {fileID: 0}
     variantKinds: []
+    partsRig: {fileID: 5567868305935683071, guid: 5bf00758350af1642a572f482e465712, type: 3}
+    parts: {fileID: 22100000, guid: bbb88b4abe5dda84f9169990c4ce4cf3, type: 2}
+    attackEffectSprites:
+    - {fileID: 21300000, guid: 4a998e393ce377f469b529f9ddf0ed89, type: 3}
+    - {fileID: 21300000, guid: e0bcc96510f67524b8f3312586f91e65, type: 3}
   - unitKind: Marauder3
     front: {fileID: 22100000, guid: 3ab8958cc78f98e43a37cc9854878ea4, type: 2}
     attackFacing: 0
     idleFacing: 0
     walkFacing: 0
+    runFacing: 0
     projectileSprite: {fileID: 0}
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 0}
     artPlaceholder: {fileID: 0}
     variantKinds: []
+    partsRig: {fileID: 8164267176447994256, guid: 92b22accc83e2124c91704ae71f65289, type: 3}
+    parts: {fileID: 22100000, guid: 2bed477677adc6b4aa4b8f28c40f1767, type: 2}
+    attackEffectSprites:
+    - {fileID: 21300000, guid: ab8998b6605e9d448829f6aafe121960, type: 3}
+    - {fileID: 21300000, guid: 3cea547d41ed9874e93f8da6f933f26c, type: 3}
+    - {fileID: 21300000, guid: 17d305719a1d2774ab0252fcbbefd1e8, type: 3}
   - unitKind: Marauder4
     front: {fileID: 22100000, guid: 7f024230580826b4596f450ece2dfc60, type: 2}
     attackFacing: 0
     idleFacing: 0
     walkFacing: 0
+    runFacing: 0
     projectileSprite: {fileID: 0}
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 0}
     artPlaceholder: {fileID: 0}
     variantKinds: []
+    partsRig: {fileID: 2202135586407684134, guid: 4ffe9e5a1f8e6c54590453a4d37da1c6, type: 3}
+    parts: {fileID: 22100000, guid: f971753fbf629d2428aff84ce4d0d8bf, type: 2}
+    attackEffectSprites:
+    - {fileID: 21300000, guid: f0a47807c6bab3b4ab9b6d73c1111346, type: 3}
   - unitKind: Monster
     front: {fileID: 0}
     attackFacing: 0
     idleFacing: 0
     walkFacing: 0
+    runFacing: 0
     projectileSprite: {fileID: 0}
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: 3bd0a158bf0275145aea93b03c36b37d, type: 3}
     artPlaceholder: {fileID: 21300000, guid: a86b24bd403e33945ae760c985bffb85, type: 3}
     variantKinds: []
+    partsRig: {fileID: 0}
+    parts: {fileID: 0}
+    attackEffectSprites: []
   - unitKind: ShieldBearer
     front: {fileID: 0}
     attackFacing: 0
     idleFacing: 0
     walkFacing: 0
+    runFacing: 0
     projectileSprite: {fileID: 0}
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: 01ad68622be09844a9b452687b729d5b, type: 3}
     artPlaceholder: {fileID: 21300000, guid: a2f57f86aea6ae249b3d63b8742adf95, type: 3}
     variantKinds: []
+    partsRig: {fileID: 0}
+    parts: {fileID: 0}
+    attackEffectSprites: []
   - unitKind: Wagon
     front: {fileID: 0}
     attackFacing: 0
     idleFacing: 0
     walkFacing: 0
+    runFacing: 0
     projectileSprite: {fileID: 0}
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: 3bd0a158bf0275145aea93b03c36b37d, type: 3}
     artPlaceholder: {fileID: 21300000, guid: a86b24bd403e33945ae760c985bffb85, type: 3}
     variantKinds: []
+    partsRig: {fileID: 0}
+    parts: {fileID: 0}
+    attackEffectSprites: []
   - unitKind: Warrior
     front: {fileID: 22100000, guid: ad94eae3c9e94a9449229bbbc25247ec, type: 2}
     attackFacing: 0
     idleFacing: 0
     walkFacing: 0
+    runFacing: 0
     projectileSprite: {fileID: 0}
     projectileLaunchOffset: {x: 0, y: 0}
     icon: {fileID: 21300000, guid: d21691ae7cbe9f043a9d8625c83a6086, type: 3}
     artPlaceholder: {fileID: 21300000, guid: 855993230f38ae3438c715153eb3c7ac, type: 3}
     variantKinds: []
+    partsRig: {fileID: 4281266589829716604, guid: 9e3b89ddae49b824086f8b6c18cf664b, type: 3}
+    parts: {fileID: 22100000, guid: 57e0a7a97e4444a4b927be411804528f, type: 2}
+    attackEffectSprites:
+    - {fileID: 21300000, guid: 628936d9f3e86a2468cf9b24a31c9f8d, type: 3}
+    - {fileID: 21300000, guid: bf4e5c852dea5354097d51f03c1c3c71, type: 3}
+    - {fileID: 21300000, guid: 96447554bd547994cbf958c41e96df47, type: 3}
+  artMode: 1

@@ -81,7 +81,7 @@ namespace Game.Core
         {
             if (art.HasArt && artView != null)
             {
-                artView.ShowFirstFrame(art.Controller, art.Facings);
+                artView.ShowFirstFrame(art.Controller, art.Facings, art.Rig);
                 artView.SetAlpha(ArtAlpha);
                 if (artView.IsShowing && iconImage != null)
                 {

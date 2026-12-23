@@ -1,6 +1,7 @@
 # 채택 내보내기 기록(설계 126 §5.2) - 재생 구성의 정본은 이 폴더의 .anim, 아래는 채택 당시 근거
-exported: 2026-11-29 17:32
-source: ArtSource/UnitAnim/2026-11-26/bandit1_run_hydra
+exported: 2026-12-17 19:58
+source: ArtSource/UnitAnim/2026-11-26/bandit1_walk_hydra
 timing: cartoon_timing_채택.txt
 hit: -
-length: 0.400
+facing: Front
+length: 0.666

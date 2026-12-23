@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 19d15ba480c06364d8eb0631df0c7599
+guid: 258ef708682311b43bda0ca1d6f7a6f0
 TextureImporter:
   internalIDToNameTable:
   - first:
@@ -129,10 +129,10 @@ TextureImporter:
       name: f15_0
       rect:
         serializedVersion: 2
-        x: 121
-        y: 14
+        x: 122
+        y: 34
         width: 340
-        height: 381
+        height: 361
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
