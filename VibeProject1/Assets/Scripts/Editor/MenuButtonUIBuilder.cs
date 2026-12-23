@@ -71,7 +71,7 @@ namespace Game.Core.Editor
         {
             var ghost = EditorUIBuilder.GetOrCreateUIObject(button.transform, "Highlight");
             EditorUIBuilder.SetStretch(ghost.GetComponent<RectTransform>());
-            var image = EditorUIBuilder.EnsureImage(ghost, BarColor);
+            var image = EditorUIBuilder.EnsureImage(ghost, PulseUIBuilder.GhostColor);
             image.sprite = circle;
             image.raycastTarget = false;
             BuildBars(ghost.transform, ButtonColor);

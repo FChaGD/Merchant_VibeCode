@@ -15783,7 +15783,7 @@ RectTransform:
   m_Father: {fileID: 1678256935}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.03, y: 0.04}
-  m_AnchorMax: {x: 0.97, y: 0.96}
+  m_AnchorMax: {x: 0.97, y: 0.88}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -24410,9 +24410,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Core::Game.Core.MenuButtonHighlightView
   ghost: {fileID: 2039289001}
   ghostGroup: {fileID: 2039289002}
-  introSeconds: 0.2
+  introSeconds: 0
   introScale: 1
-  pulseSeconds: 0.9
+  pulseSeconds: 1
   pulseScale: 1.15
   startAlpha: 0.7
 --- !u!1 &513585839
@@ -94418,7 +94418,7 @@ RectTransform:
   m_Father: {fileID: 393908598}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.03, y: 0.04}
-  m_AnchorMax: {x: 0.97, y: 0.96}
+  m_AnchorMax: {x: 0.97, y: 0.88}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -101537,7 +101537,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.55, g: 0.8, b: 1, a: 1}
+  m_Color: {r: 0.95, g: 0.87, b: 0.7, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1

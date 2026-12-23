@@ -86,6 +86,10 @@ namespace Game.Core.Editor
             }
         }
 
+        // 휴식 진행 상자 안 글자 영역 - 위쪽은 상자 테두리 그림에 첫 줄이 붙지 않게 더 띄운다.
+        private static readonly Vector2 AreaTextMin = new(0.03f, 0.04f);
+        private static readonly Vector2 AreaTextMax = new(0.97f, 0.88f);
+
         // 휴식 진행(기획 94 4-7·4-13): 재화·날짜 HUD만 남기도록 화면 전체를 덮고, 중앙 패널에 게이지·표시값·빈 영역 2개·결과·중단/확인.
         private static void BuildProgress(Transform screens)
         {
@@ -119,9 +123,9 @@ namespace Game.Core.Editor
 
             // 이벤트 기록 목록(설계 109 §6.3)·HP 회복 표시(기획 156 §6-12). 지략·행정력 회복도 구현되면 이 영역을 나눠 쓴다.
             var eventArea = BuildArea(panelRect, "EventArea", InnUIElementIds.ProgressEventArea, new Vector2(0.05f, 0.21f), new Vector2(0.48f, 0.43f));
-            BuildText(eventArea, "EventLog", InnUIElementIds.ProgressEventLog, new Vector2(0.03f, 0.04f), new Vector2(0.97f, 0.96f), TextAlignmentOptions.TopLeft, 18f);
+            BuildText(eventArea, "EventLog", InnUIElementIds.ProgressEventLog, AreaTextMin, AreaTextMax, TextAlignmentOptions.TopLeft, 18f);
             var recoveryArea = BuildArea(panelRect, "RecoveryArea", InnUIElementIds.ProgressRecoveryArea, new Vector2(0.52f, 0.21f), new Vector2(0.95f, 0.43f));
-            BuildText(recoveryArea, "Recovery", InnUIElementIds.ProgressRecovery, new Vector2(0.03f, 0.04f), new Vector2(0.97f, 0.96f), TextAlignmentOptions.TopLeft, 18f);
+            BuildText(recoveryArea, "Recovery", InnUIElementIds.ProgressRecovery, AreaTextMin, AreaTextMax, TextAlignmentOptions.TopLeft, 18f);
 
             BuildText(panelRect, "Result", InnUIElementIds.ProgressResult, new Vector2(0.05f, 0.13f), new Vector2(0.95f, 0.2f), TextAlignmentOptions.Center, 24f);
             // 중단과 확인은 같은 자리 - 진행 중엔 중단, 결과 상태엔 확인만 보인다(기획 94 4-13).

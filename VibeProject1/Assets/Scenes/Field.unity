@@ -6055,9 +6055,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Core::Game.Core.MenuButtonHighlightView
   ghost: {fileID: 697860095}
   ghostGroup: {fileID: 697860096}
-  introSeconds: 0.2
+  introSeconds: 0
   introScale: 1
-  pulseSeconds: 0.9
+  pulseSeconds: 1
   pulseScale: 1.15
   startAlpha: 0.7
 --- !u!1 &366939675
@@ -12356,7 +12356,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.55, g: 0.8, b: 1, a: 1}
+  m_Color: {r: 0.95, g: 0.87, b: 0.7, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
