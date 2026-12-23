@@ -37,6 +37,7 @@ namespace Game.Core
         public const string SortMode = "sort";
 
         private readonly Func<IPlayerTalkStateWriter> state;
+        private readonly Func<IPartyMembership> party;
         private readonly Func<string, KeywordScope?> scopeOf;
         private readonly Func<string, string> personNameOf;
         private readonly Func<string, bool> targetExists;
@@ -46,10 +47,11 @@ namespace Game.Core
 
         /// <param name="targetExists">대화 대상 Id(캐릭터 또는 외부 인물)가 있는지.</param>
         /// <param name="confirmedSpeakerOf">확정 대화 행의 대상, 없는 확정 대화면 null(PlayerTalkCommandRules와 같은 규칙).</param>
-        public PlayerTalkCommands(Func<IPlayerTalkStateWriter> state, Func<string, KeywordScope?> scopeOf, Func<string, string> personNameOf,
+        public PlayerTalkCommands(Func<IPlayerTalkStateWriter> state, Func<IPartyMembership> party, Func<string, KeywordScope?> scopeOf, Func<string, string> personNameOf,
             Func<string, bool> targetExists, Func<string, string> confirmedSpeakerOf, Func<IAcquisitionNoticeSink> notices, Action<string> warn)
         {
             this.state = state;
+            this.party = party;
             this.scopeOf = scopeOf;
             this.personNameOf = personNameOf;
             this.targetExists = targetExists;
@@ -62,10 +64,10 @@ namespace Game.Core
         /// 실제 데이터로 Id 조회를 채워 만든다 - 상주 등록(PlayerTalkManager)과 디버그 창이 같은 규칙을 쓰게. 조회 대상도 실행 때마다 읽는다(위 요약과 같은 이유).
         /// 조회 대상이 없으면(Bootstrap 미재빌드) 그 Id는 없는 것으로 본다.
         /// </summary>
-        public static PlayerTalkCommands Create(Func<IPlayerTalkStateWriter> state, Func<IKeywordCatalogReader> keywords, Func<IEncounterContentReader> content,
+        public static PlayerTalkCommands Create(Func<IPlayerTalkStateWriter> state, Func<IPartyMembership> party, Func<IKeywordCatalogReader> keywords, Func<IEncounterContentReader> content,
             Func<ICharacterCatalogReader> characters, Func<IAcquisitionNoticeSink> notices, Action<string> warn)
         {
-            return new PlayerTalkCommands(state,
+            return new PlayerTalkCommands(state, party,
                 id => keywords() is { } k && k.TryGetKeyword(id, out var entry) ? entry.Scope : null,
                 id => content() is { } c && c.TryGetPerson(id, out var person) ? person.Name : null,
                 id => new SpeakerDirectory(characters(), content()).NameOf(id) != null,
@@ -178,26 +180,32 @@ namespace Game.Core
 
         public void CompanionJoin(string personId)
         {
-            var writer = state();
+            var membership = party();
             var name = personNameOf(personId);
-            if (writer == null || name == null)
+            if (membership == null || name == null)
             {
                 warn($"<<{PlayerTalkCommandNames.CompanionJoin} {personId}>>: 없는 인물 또는 상태 미연결 - 건너뜀");
                 return;
             }
-            writer.SetCompanion(personId, true);
-            notices()?.Add(JoinNotice(name));
+            var before = membership.StatusOf(personId);
+            if (!membership.TryMakeCompanion(personId))
+            {
+                warn($"<<{PlayerTalkCommandNames.CompanionJoin} {personId}>>: 상단원을 상단에서 뺄 수 없어 동행자로 바꾸지 못함 - 건너뜀");
+                return;
+            }
+            // 이미 일행인 인물의 전환은 합류가 아니다.
+            if (before == PartyStatus.None) notices()?.Add(JoinNotice(name));
         }
 
         public void CompanionLeave(string personId)
         {
-            var writer = state();
-            if (writer == null || personNameOf(personId) == null)
+            var membership = party();
+            if (membership == null || personNameOf(personId) == null)
             {
                 warn($"<<{PlayerTalkCommandNames.CompanionLeave} {personId}>>: 없는 인물 또는 상태 미연결 - 건너뜀");
                 return;
             }
-            writer.SetCompanion(personId, false);
+            if (!membership.TryEndCompanion(personId)) warn($"<<{PlayerTalkCommandNames.CompanionLeave} {personId}>>: 동행자가 아님(상단원은 <<leave>>) - 건너뜀");
         }
 
         // 대상 생략(null)은 허용 - 공용 키워드 전체 부여·제거.

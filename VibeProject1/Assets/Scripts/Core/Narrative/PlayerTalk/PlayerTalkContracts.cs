@@ -35,7 +35,6 @@ namespace Game.Core
         void RemoveKeyword(string keywordId, string targetId);
         void AddConfirmed(string targetId, string dialogueId, int priority, TalkConfirmMode mode);
         void RemoveConfirmed(string targetId, string dialogueId);
-        void SetCompanion(string personId, bool on);
         void Clear();
     }
 

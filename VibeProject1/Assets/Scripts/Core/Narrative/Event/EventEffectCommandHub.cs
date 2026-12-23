@@ -57,14 +57,8 @@ namespace Game.Core
             registrar.TryResolve(out ITradeGoodsInventoryRepository inventory);
             registrar.TryResolve(out IPersonalItemInventoryRepository personal);
             registrar.TryResolve(out ITradeGoodsCargoSettlement settlement);
-            registrar.TryResolve(out ICharacterCatalogReader catalog);
-            registrar.TryResolve(out IHiredCharacterRoster roster);
             registrar.TryResolve(out IOwnedCaravanAssetRoster owned);
             registrar.TryResolve(out ICaravanAssetCatalogReader assetCatalog);
-            registrar.TryResolve(out IHiredCharacterRemover remover);
-            registrar.TryResolve(out IFormationRepository formation);
-            registrar.TryResolve(out IFieldFormationActivityRepository activities);
-            registrar.TryResolve(out IUnitConditionRepository conditions);   // 합류 HP(설계 147 §8)
             registrar.TryResolve(out ICharacterMortality mortality);          // 사망 가능 여부(기획 156 §3.4)
 
             return new EventEffectServices
@@ -78,13 +72,23 @@ namespace Game.Core
                 Goods = inventory != null && settlement != null
                     ? new EventCargoGoods(inventory, settlement, id => gold != null && gold.IsGoldItem(id), n => Random.Range(0, n))
                     : null,
-                // Hub에는 진행 중 배치 활동이 없어 "바쁨"은 상행에서만 참이 된다(설계 109 §5.6).
-                Roster = roster != null
-                    ? new EventRosterEffects(catalog, roster, remover, formation, id => activities != null && activities.IsUnitBusy(id), id => activities?.Cancel(id),
-                        conditions != null ? conditions.SetCurrentHp : null)
-                    : null,
+                Roster = CreateRosterEffects(registrar),
                 Warn = message => Debug.LogWarning(message),
             };
+        }
+
+        /// <summary>상단 합류·이탈 처리. 이벤트 효과와 상단원 → 동행자 전환(PlayerTalkManager)이 같은 이탈 절차를 쓴다. 고용 명단이 없으면 null.</summary>
+        public static EventRosterEffects CreateRosterEffects(IDependencyResolver registrar)
+        {
+            if (!registrar.TryResolve(out IHiredCharacterRoster roster)) return null;
+            registrar.TryResolve(out ICharacterCatalogReader catalog);
+            registrar.TryResolve(out IHiredCharacterRemover remover);
+            registrar.TryResolve(out IFormationRepository formation);
+            registrar.TryResolve(out IFieldFormationActivityRepository activities);
+            registrar.TryResolve(out IUnitConditionRepository conditions);   // 합류 HP(설계 147 §8)
+            // Hub에는 진행 중 배치 활동이 없어 "바쁨"은 상행에서만 참이 된다(설계 109 §5.6).
+            return new EventRosterEffects(catalog, roster, remover, formation, id => activities != null && activities.IsUnitBusy(id), id => activities?.Cancel(id),
+                conditions != null ? conditions.SetCurrentHp : null);
         }
     }
 }

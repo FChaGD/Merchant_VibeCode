@@ -44,6 +44,7 @@ namespace Game.Core.DebugTools
         private Vector2 scroll;
         private IPlayerTalkStateReader talkState;
         private IPlayerTalkStateWriter talkWriter;
+        private IPartyMembership party;
         private PlayerTalkCommands talkCommands;
         private bool talkExpanded;
         private string talkTarget = "ifine";
@@ -66,12 +67,13 @@ namespace Game.Core.DebugTools
                 dependencies.TryResolve(out restDebug);
                 dependencies.TryResolve(out talkState);
                 dependencies.TryResolve(out talkWriter);
+                dependencies.TryResolve(out party);
                 dependencies.TryResolve(out IKeywordCatalogReader keywords);
                 dependencies.TryResolve(out IEncounterContentReader content);
                 dependencies.TryResolve(out IAcquisitionNoticeSink notices);
                 dependencies.TryResolve(out ICharacterCatalogReader characters);
                 // 명령과 같은 처리(없는 Id 경고·합류 안내)를 거치게 명령 객체를 그대로 쓴다.
-                talkCommands = PlayerTalkCommands.Create(() => talkWriter, () => keywords, () => content, () => characters, () => notices, message => talkLog = message);
+                talkCommands = PlayerTalkCommands.Create(() => talkWriter, () => party, () => keywords, () => content, () => characters, () => notices, message => talkLog = message);
             }
         }
 

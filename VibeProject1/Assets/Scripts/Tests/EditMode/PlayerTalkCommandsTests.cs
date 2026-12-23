@@ -25,6 +25,7 @@ namespace Game.Core.Tests
             warnings = new List<string>();
             commands = new PlayerTalkCommands(
                 () => state,
+                () => new PartyMembership(state),
                 id => id == "c" ? KeywordScope.Common : id == "s" ? KeywordScope.Special : (KeywordScope?)null,
                 id => id == "ifine" ? "이피네" : null,
                 id => id == "x" || id == "y" || id == "ifine",

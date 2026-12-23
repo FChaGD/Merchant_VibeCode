@@ -8,7 +8,7 @@ namespace Game.Core
     /// 공용 키워드는 대상별로 복사하지 않고 전체 집합 + 대상별 제외로 둔다 - 나중에 합류한 대상에게도 보여야 해서다(기획 144 §8.1).
     /// 청취 기록은 여기 없다 - 이력 저장소(게임 전체·이번 회차)가 이미 같은 일을 한다(설계 145 §3.4).
     /// </summary>
-    public sealed class PlayerTalkState : IPlayerTalkStateReader, IPlayerTalkStateWriter, IPlayerTalkStateChangeSignal
+    public sealed class PlayerTalkState : IPlayerTalkStateReader, IPlayerTalkStateWriter, IPlayerTalkStateChangeSignal, ICompanionStore
     {
         private sealed class ConfirmedItem
         {
