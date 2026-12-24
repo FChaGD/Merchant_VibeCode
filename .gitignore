@@ -83,3 +83,6 @@ ArtSource/
 /에셋2_분할압축/
 # 캡처용 임시 폴더 메타(폴더 자체는 [Tt]emp/로 제외)
 VibeProject1/Assets/Temp.meta
+
+# ── 전투 반복 실행 결과(설계 160) ──
+VibeProject1/BattleBatch/result.md

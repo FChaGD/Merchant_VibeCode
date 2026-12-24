@@ -187,6 +187,71 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void Retreat_GoesToLargestAllyCluster_NotAwayFromEnemy()
+        {
+            Ally(new Vector2(-8f, 0f), "RangedDealer", 100f);
+            Ally(new Vector2(10f, 0f), "Frontline", 100f);
+            Ally(new Vector2(10f, 1f), "Frontline", 100f);
+            var healer = Healer(Vector2.zero);
+            Enemy(new Vector2(0f, -1f));
+            Run(healer, 1f);
+            Assert.Greater(healer.Position.x, 1f, "가까운 1명이 아니라 2명이 모인 쪽");
+        }
+
+        [Test]
+        public void Retreat_GoesAroundEnemyStandingInTheWay()
+        {
+            Ally(new Vector2(10f, 0f), "Frontline", 100f);
+            var healer = Healer(Vector2.zero);
+            var enemy = Enemy(new Vector2(1.5f, 0.1f));
+            var closest = float.MaxValue;
+            for (var i = 0; i < 80; i++)
+            {
+                Run(healer, Step);
+                closest = Mathf.Min(closest, (healer.Position - enemy.Position).magnitude);
+            }
+            Assert.Greater(closest, 1f, "적을 뚫고 가지 않는다");
+            Assert.Greater(healer.Position.x, 5f, "적을 돌아 아군 쪽에 닿는다");
+        }
+
+        [Test]
+        public void Retreat_BetweenTwoEnemies_DoesNotJitter()
+        {
+            Ally(new Vector2(8f, 0f), "Frontline", 100f);
+            var healer = Healer(Vector2.zero);
+            Enemy(new Vector2(0.8f, 0.3f));
+            Enemy(new Vector2(0.8f, -0.3f));
+            var flips = 0;
+            var last = Vector2.zero;
+            for (var i = 0; i < 60; i++)
+            {
+                var before = healer.Position;
+                Run(healer, Step);
+                var moved = healer.Position - before;
+                if (last != Vector2.zero && Vector2.Angle(moved, last) > 90f) flips++;
+                last = moved;
+            }
+            Assert.LessOrEqual(flips, 3, "가장 가까운 적이 번갈아 바뀌어도 방향을 매번 뒤집지 않는다");
+        }
+
+        [Test]
+        public void KeepDistance_ReleasesLaterThanItStarts_KitingDoesNot()
+        {
+            bool Retreats(ISelfPreservationModifier modifier, float distance)
+                => modifier.TryGetOverrideMovement(Step, Vector2.zero, Enemy(new Vector2(distance, 0f)), 5f, out _);
+
+            var healer = SelfPreservationModifierFactory.Create("KeepDistance");
+            Assert.IsFalse(Retreats(healer, 2.1f));
+            Assert.IsTrue(Retreats(healer, 1.9f));
+            Assert.IsTrue(Retreats(healer, 2.1f), "시작한 뒤에는 경계를 조금 넘어도 계속");
+            Assert.IsFalse(Retreats(healer, 2.6f));
+
+            var archer = SelfPreservationModifierFactory.Create("Kiting");
+            Assert.IsTrue(Retreats(archer, 1.9f));
+            Assert.IsFalse(Retreats(archer, 2.1f), "궁수는 기존과 같다");
+        }
+
+        [Test]
         public void FallBackOnHit_RetreatsAfterHit()
         {
             Ally(new Vector2(3f, 0f), "Frontline", 50f);

@@ -56,5 +56,9 @@ namespace Game.Core
         public const float HealerRearRangeRatio = 0.6f;
         // 치유사 후방 유지 - 목표 자리와 이 거리 안이면 움직이지 않는다.
         public const float HealerRearToleranceMeters = 0.5f;
+        // 치유사 후퇴 - 다른 적이 이 거리보다 더 가까워져야 피할 적을 바꾼다.
+        public const float HealerThreatSwitchMarginMeters = 0.5f;
+        // 치유사 거리 유지 - 물러나기 시작한 뒤에는 적이 이만큼 더 멀어져야 멈춘다.
+        public const float HealerRetreatReleaseMarginMeters = 0.5f;
     }
 }

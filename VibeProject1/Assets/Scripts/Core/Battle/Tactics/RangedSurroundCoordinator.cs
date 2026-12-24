@@ -171,7 +171,7 @@ namespace Game.Core
 
             if (!hasUnassignedCandidate) return; // 클러스터링을 계산할 이유 자체가 없다.
 
-            var globalClusters = frontlineCoordinator.ClusterEnemies(globalRecognizedBuffer);
+            var globalClusters = frontlineCoordinator.ClusterByDistance(globalRecognizedBuffer);
 
             foreach (var ally in surroundAlliesBuffer)
             {

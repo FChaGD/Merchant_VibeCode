@@ -91,7 +91,7 @@ namespace Game.Core.Tests
             foreach (var p in entry.PositioningOptions)
             {
                 Assert.IsTrue(HealerTacticsFactory.IsHealPriority(t.Value), t.Value);
-                Assert.IsNotNull(HealerTacticsFactory.Create(t.Value, p.Value, query));
+                Assert.IsNotNull(HealerTacticsFactory.Create(t.Value, p.Value, query, new FrontlineFormationCoordinator(10f, "HuntToKill")));
             }
             foreach (var s in entry.SelfPreservationOptions)
             {

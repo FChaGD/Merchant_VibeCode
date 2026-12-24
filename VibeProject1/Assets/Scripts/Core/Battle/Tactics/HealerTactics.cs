@@ -19,18 +19,22 @@ namespace Game.Core
         private readonly ITargetSelector selector;
         private readonly IHealerPositioning positioning;
         private readonly IUnitSpatialQuery spatialQuery;
+        private readonly FrontlineFormationCoordinator clusters;
         private readonly List<IDamageable> buffer = new();
         private float reselectRemaining;
         // 활동 반경 이탈 판정 뒤 - 반경 안에서 닿는 아군만 회복한다. 회복 주기마다 다시 고르므로, 이 제한이 없으면 방금 포기한 먼 아군을 곧바로 다시 쫓는다.
         private bool confinedToZone;
+        // 물러날 때 피하고 있는 적 - 적 사이에 끼면 가장 가까운 적이 매 틱 바뀌므로 기억해 둔다.
+        private IDamageable retreatThreat;
 
         public IBattleCombatant Target { get; private set; }
 
-        public HealerTactics(ITargetSelector selector, IHealerPositioning positioning, IUnitSpatialQuery spatialQuery)
+        public HealerTactics(ITargetSelector selector, IHealerPositioning positioning, IUnitSpatialQuery spatialQuery, FrontlineFormationCoordinator clusters)
         {
             this.selector = selector;
             this.positioning = positioning;
             this.spatialQuery = spatialQuery;
+            this.clusters = clusters;
         }
 
         /// <summary>치유사가 아닌 아군이 전장에 남아 있는지 - 없으면 치유사는 도주한다(기획 156 §3.5). 도주 중인 아군은 남은 것으로 보지 않는다.</summary>
@@ -101,11 +105,70 @@ namespace Game.Core
             return (Target.Position - pursuit.ClampDestination(destination, zone)).magnitude > range ? Target.Position : destination;
         }
 
+        /// <summary>
+        /// 자기 보호로 물러날 자리 - 적의 정반대가 아니라 아군 군집의 뒤편이다(기획 156 §5). 정반대로만 물러나면 이동 속도가 같은 적과 전장
+        /// 가장자리를 끝없이 돌아 전투가 끝나지 않는다. 군집은 방진 관리자의 계산을 같이 쓰고, 인원이 가장 많은 곳(같으면 가까운 곳)을 고른다.
+        /// </summary>
+        /// <returns>합류할 아군(치유사 제외)이 없으면 false.</returns>
+        public bool TryGetRetreatDestination(IBattleCombatant self, IReadOnlyList<IBattleCombatant> allies, IDamageable nearestEnemy, float range, out Vector2 destination)
+        {
+            destination = default;
+            CollectFighters(allies);
+            if (buffer.Count == 0) return false;
+
+            var threat = SelectRetreatThreat(self.Position, nearestEnemy);
+
+            var center = Vector2.zero;
+            var bestCount = 0;
+            foreach (var cluster in clusters.ClusterByDistance(buffer))
+            {
+                var candidate = DamageableCollectionUtils.ComputeAveragePosition(cluster);
+                if (cluster.Count < bestCount) continue;
+                if (cluster.Count == bestCount && (candidate - self.Position).sqrMagnitude >= (center - self.Position).sqrMagnitude) continue;
+                center = candidate;
+                bestCount = cluster.Count;
+            }
+
+            var behind = center - threat.Position;
+            destination = behind.sqrMagnitude > 0.0001f ? center + behind.normalized * (range * TacticsTuning.HealerRearRangeRatio) : center;
+            destination = DetourAround(self.Position, destination, threat.Position, range * TacticsTuning.KitingProximityRangeRatio);
+            return true;
+        }
+
+        // 다른 적이 확실히 더 가까워졌을 때만 피할 적을 바꾼다 - 매번 가장 가까운 적을 쓰면 비켜 가는 방향이 틱마다 뒤집혀 제자리에서 떤다.
+        private IDamageable SelectRetreatThreat(Vector2 selfPosition, IDamageable nearestEnemy)
+        {
+            var keep = retreatThreat is { IsAlive: true }
+                && (retreatThreat.Position - selfPosition).magnitude <= (nearestEnemy.Position - selfPosition).magnitude + TacticsTuning.HealerThreatSwitchMarginMeters;
+            if (!keep) retreatThreat = nearestEnemy;
+            return retreatThreat;
+        }
+
+        // 군집이 적 너머에 있으면 곧장 갈 때 적과 부딪힌다 - 가는 길이 적에게 clearance보다 가까워지면 군집 쪽으로 도는 옆 방향으로 비켜 간다.
+        private static Vector2 DetourAround(Vector2 from, Vector2 to, Vector2 threat, float clearance)
+        {
+            var path = to - from;
+            var toThreat = threat - from;
+            var along = Vector2.Dot(path, toThreat);
+            if (along <= 0f || along >= path.sqrMagnitude) return to; // 적이 뒤에 있거나 도착지보다 멀다
+
+            var side = path.x * toThreat.y - path.y * toThreat.x;
+            if (Mathf.Abs(side) >= clearance * path.magnitude) return to;
+
+            var sideways = side > 0f ? new Vector2(toThreat.y, -toThreat.x) : new Vector2(-toThreat.y, toThreat.x);
+            return sideways.sqrMagnitude > 0.0001f ? from + sideways.normalized * clearance : to;
+        }
+
         private IDamageable FindNearestFighter(IBattleCombatant self, IReadOnlyList<IBattleCombatant> allies)
+        {
+            CollectFighters(allies);
+            return spatialQuery.FindNearest(self.Position, buffer);
+        }
+
+        private void CollectFighters(IReadOnlyList<IBattleCombatant> allies)
         {
             buffer.Clear();
             foreach (var ally in allies) if (IsPresent(ally) && !ally.IsHealer) buffer.Add(ally);
-            return spatialQuery.FindNearest(self.Position, buffer);
         }
 
         private static bool IsPresent(IBattleCombatant unit) => unit.IsAlive && !unit.IsFleeing;
@@ -120,8 +183,8 @@ namespace Game.Core
     {
         public static bool IsHealPriority(string targetPriority) => targetPriority is "LowestHpRatioAlly" or "NearestAlly" or "FrontlineAllyFirst" or "RangedAllyFirst";
 
-        public static HealerTactics Create(string targetPriority, string positioning, IUnitSpatialQuery spatialQuery)
-            => new(CreateSelector(targetPriority, spatialQuery), CreatePositioning(positioning), spatialQuery);
+        public static HealerTactics Create(string targetPriority, string positioning, IUnitSpatialQuery spatialQuery, FrontlineFormationCoordinator clusters)
+            => new(CreateSelector(targetPriority, spatialQuery), CreatePositioning(positioning), spatialQuery, clusters);
 
         private static ITargetSelector CreateSelector(string targetPriority, IUnitSpatialQuery spatialQuery) => targetPriority switch
         {

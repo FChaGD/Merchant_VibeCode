@@ -285,10 +285,11 @@ namespace Game.Core
             var justHealed = target != null && TryAttack(deltaTime, target);
 
             // 자기 보호는 회복 대상이 아니라 자신에게 가장 가까운 적을 피한다. 공격 유닛처럼 인식한 적에만 반응한다.
+            // 언제 물러날지는 자기 보호 지시가, 어디로 물러날지는 아군 군집이 정한다.
             var nearestEnemy = spatialQuery.FindNearest(Position, recognized);
             var destination = nearestEnemy != null && tacticsBehaviors.SelfPreservationModifier.TryGetOverrideMovement(
                 deltaTime, Position, nearestEnemy, stats.Range, out var overrideDestination)
-                ? overrideDestination
+                ? healer.TryGetRetreatDestination(this, sameSideUnits, nearestEnemy, stats.Range, out var retreat) ? retreat : overrideDestination
                 : healer.ComputeMoveTarget(this, sameSideUnits, recognized, home, stats.Range, pursuit, zone);
             MoveWithinLimits(destination, deltaTime);
 

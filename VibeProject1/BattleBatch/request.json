@@ -1,0 +1,39 @@
+{
+  "seed": 1000,
+  "battles": 200,
+  "scenarios": [
+    {
+      "name": "기본 편성",
+      "units": [
+        { "id": "Wagon01", "column": 0, "row": 0 },
+        { "id": "Warrior01", "column": 0, "row": -1 },
+        { "id": "Warrior02", "column": 0, "row": 1 },
+        { "id": "ShieldBearer01", "column": 1, "row": 0 },
+        { "id": "Archer01", "column": -1, "row": 0 },
+        { "id": "Healer01", "column": 1, "row": 1 }
+      ]
+    },
+    {
+      "name": "치유사 없음",
+      "units": [
+        { "id": "Wagon01", "column": 0, "row": 0 },
+        { "id": "Warrior01", "column": 0, "row": -1 },
+        { "id": "Warrior02", "column": 0, "row": 1 },
+        { "id": "ShieldBearer01", "column": 1, "row": 0 },
+        { "id": "Archer01", "column": -1, "row": 0 }
+      ]
+    },
+    {
+      "name": "전사 1명, 방진, 괴수 4",
+      "units": [
+        { "id": "Wagon01", "column": 0, "row": 0 },
+        { "id": "Warrior01", "column": 0, "row": -1 },
+        { "id": "ifine", "column": 1, "row": 1 }
+      ],
+      "enemyType": "Monster",
+      "enemyCount": 4,
+      "party": { "pursuit": "NoPursuit" },
+      "roles": [{ "roleGroup": "Frontline", "positioning": "Blocking" }]
+    }
+  ]
+}

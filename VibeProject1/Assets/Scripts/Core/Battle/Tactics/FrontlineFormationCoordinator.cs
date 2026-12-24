@@ -55,21 +55,22 @@ namespace Game.Core
         private readonly List<IBattleCombatant> joinedBuffer = new();
 
         /// <summary>
-        /// 적들을 거리 임계값(TacticsTuning.ClusterMergeDistanceMeters) 기준으로 군집화한다 - A-B가
+        /// 유닛들을 거리 임계값(TacticsTuning.ClusterMergeDistanceMeters) 기준으로 군집화한다 - A-B가
         /// 가깝고 B-C가 가까우면 A/B/C가 전이적으로 한 군집이 된다(Union-Find, Docs/설계/12번 §12.7).
-        /// 적 수가 적어(현재 규모 최대 5) O(n^2) 쌍 비교로 충분해 별도 공간 분할 자료구조는 쓰지 않는다.
+        /// 유닛 수가 적어(적 최대 5, 아군은 역할군마다 배치 상한 5) O(n^2) 쌍 비교로 충분해 별도 공간 분할 자료구조는 쓰지 않는다.
+        /// 치유사가 물러날 아군 무리를 찾을 때도 같은 계산을 쓴다(HealerTactics, 기획 156 §5).
         /// 반환값은 재사용 버퍼라 다음 호출 전까지만 유효하다.
         /// </summary>
-        public IReadOnlyList<IReadOnlyList<IDamageable>> ClusterEnemies(IReadOnlyList<IDamageable> enemies)
+        public IReadOnlyList<IReadOnlyList<IDamageable>> ClusterByDistance(IReadOnlyList<IDamageable> units)
         {
             unionFindParent.Clear();
-            for (var i = 0; i < enemies.Count; i++) unionFindParent.Add(i);
+            for (var i = 0; i < units.Count; i++) unionFindParent.Add(i);
 
-            for (var i = 0; i < enemies.Count; i++)
+            for (var i = 0; i < units.Count; i++)
             {
-                for (var j = i + 1; j < enemies.Count; j++)
+                for (var j = i + 1; j < units.Count; j++)
                 {
-                    var distance = (enemies[i].Position - enemies[j].Position).magnitude;
+                    var distance = (units[i].Position - units[j].Position).magnitude;
                     if (distance <= TacticsTuning.ClusterMergeDistanceMeters)
                     {
                         Union(i, j);
@@ -79,7 +80,7 @@ namespace Game.Core
 
             clusterIndexByRoot.Clear();
             var clusterCount = 0;
-            for (var i = 0; i < enemies.Count; i++)
+            for (var i = 0; i < units.Count; i++)
             {
                 var root = Find(i);
                 if (!clusterIndexByRoot.TryGetValue(root, out var clusterIndex))
@@ -89,7 +90,7 @@ namespace Game.Core
                     if (clusterIndex == clusterPool.Count) clusterPool.Add(new List<IDamageable>());
                     clusterPool[clusterIndex].Clear();
                 }
-                clusterPool[clusterIndex].Add(enemies[i]);
+                clusterPool[clusterIndex].Add(units[i]);
             }
 
             clusterResultBuffer.Clear();
@@ -247,7 +248,7 @@ namespace Game.Core
                     }
                 }
 
-                var clusters = ClusterEnemies(poolRecognizedEnemiesBuffer);
+                var clusters = ClusterByDistance(poolRecognizedEnemiesBuffer);
                 if (clusters.Count == 0) break;
 
                 var geometry = ComputeLineGeometry(clusters[0], protectionCandidates);

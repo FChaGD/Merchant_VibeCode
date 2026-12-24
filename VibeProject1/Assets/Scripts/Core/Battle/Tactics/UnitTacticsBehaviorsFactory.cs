@@ -15,7 +15,7 @@ namespace Game.Core
             var recognitionTracker = EnemyRecognitionTrackerFactory.Create(profile.RecognitionType);
             // 회복 우선순위를 고른 유닛은 적 대신 아군을 대상으로 삼는다(기획 156) - 적 기준 선택자·위치잡이를 만들지 않는다.
             var healer = HealerTacticsFactory.IsHealPriority(profile.TargetPriority)
-                ? HealerTacticsFactory.Create(profile.TargetPriority, profile.Positioning, spatialQuery)
+                ? HealerTacticsFactory.Create(profile.TargetPriority, profile.Positioning, spatialQuery, frontlineCoordinator)
                 : null;
             var targetSelector = healer == null ? TargetSelectorFactory.Create(profile.TargetPriority, spatialQuery) : null;
             var positioningStrategy = healer == null
