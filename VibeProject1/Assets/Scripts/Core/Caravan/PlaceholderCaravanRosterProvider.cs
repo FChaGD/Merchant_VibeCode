@@ -20,6 +20,8 @@ namespace Game.Core
     {
         // 기획 53번 §3.2 확정값 - 직업당 시작 보유 인원(테이블 순서 앞에서부터).
         private const int StartingCharactersPerClass = 2;
+        // 오프닝 없이 Hub·Field·Bootstrap에서 바로 시작할 때 함께 있는 네임드(기획 156 §3.7). 새 게임은 명단을 비우므로 합류 이벤트와 겹치지 않는다.
+        private static readonly string[] StartingNamedCharacterIds = { "ifine" };
         // 기획 55번 §3 확정값 - 마차·시설 종류별 시작 보유 수(테이블 순서 앞에서부터).
         private const int StartingAssetsPerKind = 1;
         // 로스터 목록의 마차·시설 순서(카탈로그 목록 순서와 같다).
@@ -182,10 +184,11 @@ namespace Game.Core
 
             foreach (var profile in characterCatalog.All)
             {
-                // 이벤트 전용 캐릭터는 이벤트로만 합류한다 - 이피네(기획 156)가 시작 인원에 들지 않게.
+                // 이벤트 전용 캐릭터는 직업별 시작 인원으로 세지 않는다 - 바로 시작할 때 함께 있을 네임드는 아래에서 따로 넣는다.
                 if (profile.ExcludedFromHiring || CountHiredOfClass(profile.MercenaryClass) >= StartingCharactersPerClass) continue;
                 TryOwnCharacter(profile.CharacterId);
             }
+            foreach (var id in StartingNamedCharacterIds) TryOwnCharacter(id);
         }
 
         private void AddStartingAssets()

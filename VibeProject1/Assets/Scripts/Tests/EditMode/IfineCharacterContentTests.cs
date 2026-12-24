@@ -69,8 +69,7 @@ namespace Game.Core.Tests
             host = new GameObject("Roster");
             var roster = host.AddComponent<PlaceholderCaravanRosterProvider>();
             roster.ResolveDependencies(new Resolver(catalog));
-            Assert.AreEqual(2, roster.CountHiredOfClass("Healer"));
-            Assert.IsTrue(roster.TryAddHired("ifine"));
+            Assert.AreEqual(3, roster.CountHiredOfClass("Healer"), "범용 2명 + 바로 시작할 때 함께 있는 이피네(§3.7)");
             var units = roster.GetRoster().OfType<IMercenaryUnit>().Where(u => u.Class == "Healer").ToList();
             Assert.AreEqual(1, units.Count(u => u.IsNamed));
             Assert.AreEqual("이피네", units.Single(u => u.IsNamed).DisplayName);
@@ -161,13 +160,16 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void StartingRoster_SkipsEventOnly_JoinSetsHp_RestSummaryShowsRecovery()
+        public void StartingRoster_IncludesIfine_NewGameClears_JoinSetsHp_RestSummaryShowsRecovery()
         {
             host = new GameObject("Roster");
             var roster = host.AddComponent<PlaceholderCaravanRosterProvider>();
             roster.ResolveDependencies(new Resolver(Catalog()));
-            Assert.IsFalse(roster.IsHired("ifine"), "시작 인원에 들지 않는다");
+            Assert.IsTrue(roster.IsHired("ifine"), "오프닝 없이 바로 시작하면 함께 있다");
+            Assert.IsFalse(roster.IsHired("Escort01"), "다른 이벤트 캐릭터는 들지 않는다");
+            Assert.IsTrue(roster.IsHired("Healer02"), "이피네가 치유사 시작 인원을 차지하지 않는다");
             roster.ResetForNewGame();
+            Assert.IsFalse(roster.IsHired("ifine"), "새 게임은 합류 이벤트까지 없다");
 
             var conditions = host.AddComponent<InMemoryUnitConditionRepository>();
             conditions.Initialize(Load<CharacterStatsTableAsset>(TableAssetPaths.CharacterStatsTable), roster, roster);
