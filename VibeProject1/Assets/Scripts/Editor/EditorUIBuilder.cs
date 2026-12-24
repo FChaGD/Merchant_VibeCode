@@ -20,6 +20,9 @@ namespace Game.Core.Editor
     /// </summary>
     internal static class EditorUIBuilder
     {
+        // 색을 입혀 쓰는 원은 흰 그림이어야 한다 - Sprites/Formation/Circle.png는 파란 그림이라 색을 곱하면 파랗게 보인다.
+        public const string WhiteCirclePath = "Assets/Art/Units/Placeholder/Circle.png";
+
         public static GameObject GetOrCreateUIObject(Transform parent, string name)
         {
             var existing = parent.Find(name);

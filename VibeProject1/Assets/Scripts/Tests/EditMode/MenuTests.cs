@@ -62,9 +62,11 @@ namespace Game.Core.Tests
             var tabs = new MenuTabState(_ => true);
             Assert.AreEqual(MenuTab.System, tabs.ResolveOpenTab());
 
+            Assert.IsTrue(tabs.TryHighlight(UnlockKeys.MenuKnowledgeTab));
+            Assert.AreEqual(MenuTab.Knowledge, tabs.ResolveOpenTab());
             Assert.IsTrue(tabs.TryHighlight(UnlockKeys.MenuInfoTab));
             Assert.AreEqual(MenuTab.Info, tabs.ResolveOpenTab());
-            Assert.IsNull(tabs.Highlighted);
+            Assert.IsFalse(tabs.IsHighlighted(MenuTab.Info));
 
             tabs.Select(MenuTab.System);
             Assert.AreEqual(MenuTab.System, tabs.ResolveOpenTab());
@@ -92,8 +94,37 @@ namespace Game.Core.Tests
 
             tabs.TryHighlight(UnlockKeys.MenuInfoTab);
             tabs.Reset();
-            Assert.IsNull(tabs.Highlighted);
+            Assert.IsFalse(tabs.IsHighlighted(MenuTab.Info));
             Assert.AreEqual(MenuTab.System, tabs.ResolveOpenTab());
+        }
+
+        [Test]
+        public void Tab_TwoUpdated_OpensLatest_AndKeepsOtherHighlightedUntilSeen()
+        {
+            var tabs = new MenuTabState(_ => true);
+            Assert.IsTrue(tabs.Highlight(MenuTab.Info));
+            Assert.IsTrue(tabs.Highlight(MenuTab.Knowledge));
+
+            Assert.AreEqual(MenuTab.Knowledge, tabs.ResolveOpenTab());
+            Assert.IsTrue(tabs.IsHighlighted(MenuTab.Info));
+            tabs.Select(MenuTab.Info);
+            Assert.IsFalse(tabs.IsHighlighted(MenuTab.Info));
+
+            tabs.Highlight(MenuTab.Knowledge);
+            tabs.ClearHighlights();
+            Assert.AreEqual(MenuTab.Info, tabs.ResolveOpenTab(), "메뉴를 닫으면 강조가 지워져 마지막 탭으로 연다");
+        }
+
+        [Test]
+        public void Tab_UpdatedWhileLocked_IsNotShown()
+        {
+            var unlocked = false;
+            var tabs = new MenuTabState(_ => unlocked);
+            Assert.IsFalse(tabs.Highlight(MenuTab.Info));
+            Assert.IsFalse(tabs.IsHighlighted(MenuTab.Info));
+            Assert.AreEqual(MenuTab.System, tabs.ResolveOpenTab());
+            unlocked = true;
+            Assert.IsTrue(tabs.IsHighlighted(MenuTab.Info));
         }
 
         [Test]

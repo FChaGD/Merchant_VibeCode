@@ -16,6 +16,8 @@ namespace Game.Core
         [SerializeField] private float pulseSeconds = 1.2f;
         [SerializeField] private float pulseScale = 2.2f;
         [SerializeField] private float startAlpha = 0.7f;
+        /// <summary>메뉴 화면 안의 강조용 - 메뉴가 열리면 게임 시간이 멈추므로 실제 시간으로 움직인다.</summary>
+        [SerializeField] private bool runsWhilePaused;
 
         private const float FadeInRatio = 0.25f;
 
@@ -64,9 +66,9 @@ namespace Game.Core
             Stop();
         }
 
-        private static IEnumerator Tween(float seconds, System.Action<float> apply)
+        private IEnumerator Tween(float seconds, System.Action<float> apply)
         {
-            for (var t = 0f; t < seconds; t += GameTime.UnscaledDelta)
+            for (var t = 0f; t < seconds; t += runsWhilePaused ? Time.unscaledDeltaTime : GameTime.UnscaledDelta)
             {
                 apply(t / seconds);
                 yield return null;

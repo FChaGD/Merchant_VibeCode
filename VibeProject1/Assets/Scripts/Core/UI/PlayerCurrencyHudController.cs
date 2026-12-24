@@ -192,7 +192,7 @@ namespace Game.Core
             FitFontSize();
         }
 
-        // 글자 크기를 바꾸면 패널 높이가 따라 바뀌어 크기 변경 알림이 다시 온다 - 폭이 그대로면 다시 계산하지 않는다.
+        // 글자 크기는 패널 폭으로만 정해진다 - 높이만 바뀐 알림이면 다시 계산하지 않는다.
         private void HandlePanelResized()
         {
             if (panelRoot == null || Mathf.Approximately(panelRoot.rect.width, fittedPanelWidth)) return;

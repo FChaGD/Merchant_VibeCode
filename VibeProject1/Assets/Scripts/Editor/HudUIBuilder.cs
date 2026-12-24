@@ -21,7 +21,7 @@ namespace Game.Core.Editor
             // 앵커(anchorMin.x=0.7~anchorMax.x=1)로 바꿨다 - width가 화면 비율로 결정되므로
             // 2026-09-21에 겪은 "고정 픽셀 박스가 콘텐츠보다 작아서 아이콘이 밖으로 튀어나오는"
             // 문제는 재발하지 않는다(30%가 아이콘+텍스트+패딩보다 항상 크다). 세로축은 기존과
-            // 동일하게 한 점 고정 + ContentSizeFitter로 콘텐츠 높이에 맞춘다.
+            // 동일하게 한 점 고정이고, 높이는 EditorHubLayout.HudBarHeightPx다.
             var root = EditorUIBuilder.GetOrCreateUIObject(popupExemptLayer, "PlayerCurrencyHud");
             var rootRect = root.GetComponent<RectTransform>();
             // 우상단 기준(사용자 확정, 2026-09-21). pivot.x=1/anchorMax.x=1이 겹쳐 anchoredPosition.x는
@@ -31,7 +31,7 @@ namespace Game.Core.Editor
             rootRect.pivot = new Vector2(1f, 1f);
             // 화면 우상단 모서리로부터의 마진 2배 확대(사용자 확정, 2026-09-23: -16 -> -32).
             // 오른쪽 여백은 메뉴 버튼(설계 142) 자리만큼 더 비켜 둔다(사용자 결정, 2026-12-04: -32 -> -56).
-            rootRect.anchoredPosition = new Vector2(-56f, -32f);
+            rootRect.anchoredPosition = new Vector2(-56f, -EditorHubLayout.HudTopMarginPx);
             rootRect.sizeDelta = new Vector2(0f, rootRect.sizeDelta.y);
             EditorUIBuilder.EnsureMarker(root, HubUIElementIds.CurrencyPanelRoot);
             // 패널 배경 - 이게 없으면 아이콘/텍스트만 화면에 떠 있는 것처럼 보여 "패널 형태"로 보이지
@@ -46,8 +46,8 @@ namespace Game.Core.Editor
             var layout = EditorUIBuilder.GetOrAddComponent<HorizontalLayoutGroup>(root);
             layout.childAlignment = TextAnchor.MiddleLeft;
             layout.spacing = 8f;
-            // 패널 프레임(기획 117번)의 가죽 테두리 안쪽에 내용이 오도록 여백을 테두리 두께보다 크게 둔다.
-            layout.padding = new RectOffset(18, 18, 12, 12);
+            // 좌우는 패널 프레임(기획 117번)의 가죽 테두리 안쪽에 내용이 오도록 테두리 두께보다 크게 둔다.
+            layout.padding = new RectOffset(18, 18, 8, 8);
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = false;
@@ -55,9 +55,11 @@ namespace Game.Core.Editor
 
             var sizeFitter = EditorUIBuilder.GetOrAddComponent<ContentSizeFitter>(root);
             // 가로는 위에서 anchorMin/Max.x(0.7~1)로 화면의 30%를 직접 지정했으므로 ContentSizeFitter가
-            // 다시 콘텐츠 크기로 덮어쓰면 안 된다(Unconstrained) - 세로만 콘텐츠 높이에 맞춘다.
+            // 다시 콘텐츠 크기로 덮어쓰면 안 된다(Unconstrained) - 세로는 아래 LayoutElement의 고정 높이를 따른다.
             sizeFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
             sizeFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            // 높이를 직접 정하지 않으면 배경 Image가 9-slice 테두리 합(72px)을 선호 높이로 내서 표시줄이 두꺼워진다(2026-12-24).
+            EditorUIBuilder.GetOrAddComponent<LayoutElement>(root).preferredHeight = EditorHubLayout.HudBarHeightPx;
 
             // 골드 구역 = [Icon][금액] - 짧은 클릭=변환 모달, 호버·길게 누름=툴팁(설계 101번 §5.1). 투명 Image라도 UGUI 레이캐스트 대상이 된다.
             var goldSection = EditorUIBuilder.GetOrCreateUIObject(root.transform, "GoldSection");
@@ -139,8 +141,8 @@ namespace Game.Core.Editor
             EditorUIBuilder.EnsureImage(iconGo, Color.white).raycastTarget = false;
             EditorUIBuilder.EnsureMarker(iconGo, id);
             var iconLayoutElement = EditorUIBuilder.GetOrAddComponent<LayoutElement>(iconGo);
-            iconLayoutElement.preferredWidth = 32f;
-            iconLayoutElement.preferredHeight = 32f;
+            iconLayoutElement.preferredWidth = 24f;
+            iconLayoutElement.preferredHeight = 24f;
         }
 
         // 세 레이블 공통 크기는 런타임 컨트롤러가 정한다(설계 101번 §4.4) - 자동 크기·줄바꿈을 끄고 한 줄로 둔다.
@@ -166,8 +168,8 @@ namespace Game.Core.Editor
             rootRect.anchorMin = new Vector2(0.5f, 1f);
             rootRect.anchorMax = new Vector2(0.5f, 1f);
             rootRect.pivot = new Vector2(0.5f, 1f);
-            rootRect.anchoredPosition = new Vector2(0f, -32f); // 재화 HUD와 같은 위 여백
-            rootRect.sizeDelta = new Vector2(200f, 40f);
+            rootRect.anchoredPosition = new Vector2(0f, -EditorHubLayout.HudTopMarginPx); // 재화 HUD와 같은 위 여백·높이
+            rootRect.sizeDelta = new Vector2(200f, EditorHubLayout.HudBarHeightPx);
             EditorUIBuilder.EnsureImage(root, new Color(0f, 0f, 0f, 0.6f)).raycastTarget = false;
             EditorUIBuilder.EnsureMarker(root, HubUIElementIds.DatePanelRoot);
 

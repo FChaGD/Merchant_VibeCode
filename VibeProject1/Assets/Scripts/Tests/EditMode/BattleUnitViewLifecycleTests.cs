@@ -166,12 +166,13 @@ namespace Game.Core.Tests
         {
             var effect = EffectArt(2);
             var (unit, requests) = BindMelee(effect);
+            var art = view.transform.Find("ArtBody");
+            var before = art.position; // 찌르기는 공격 즉시 Time.deltaTime만큼 움직인다 - 에디터에 남은 프레임 시간에 따라 결과가 달라지지 않게 먼저 읽는다
             unit.RaiseAttacked(new FakeUnit(false, 100f) { Position = new Vector2(1f, 1f) });
 
             Assert.AreEqual(1, requests.Count);
-            var art = view.transform.Find("ArtBody");
             Assert.AreSame(effect, requests[0].Art);
-            Assert.AreEqual(art.position, requests[0].Position, "찌르기 전 그림 노드 자리");
+            Assert.AreEqual(before, requests[0].Position, "찌르기 전 그림 노드 자리");
             Assert.AreEqual(art.lossyScale.x, requests[0].Scale, 1e-4f);
             Assert.AreEqual(-100 + 1, requests[0].SortingOrder, "공격자(y=1 → -100) 바로 위");
         }

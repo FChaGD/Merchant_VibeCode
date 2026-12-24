@@ -89,7 +89,7 @@ namespace Game.Core.Tests
             var rows = FullTable();
             rows[0].Condition = condition;
             var e = Assert.Throws<FormatException>(() => UnlockTableValidator.Validate(rows));
-            StringAssert.Contains("해금 조건", e.Message);
+            StringAssert.Contains("장소가 없어", e.Message);
         }
 
         [TestCase("flag:met_ifine")]
@@ -106,7 +106,7 @@ namespace Game.Core.Tests
         public void FacilityKeys_AreIncludedInAll()
         {
             Assert.That(UnlockKeys.All, Does.Contain(UnlockKeys.Facility(TownFacilityIds.Inn)));
-            Assert.That(UnlockKeys.All.Count, Is.EqualTo(18 + TownFacilityCatalog.AllFacilityIds.Count));
+            Assert.That(UnlockKeys.All.Count, Is.EqualTo(19 + TownFacilityCatalog.AllFacilityIds.Count));
         }
     }
 }

@@ -182,7 +182,7 @@ namespace Game.Core
 
             foreach (var profile in characterCatalog.All)
             {
-                // 이벤트 전용 캐릭터는 이벤트로만 합류한다 - 직업에 한 명뿐인 이피네(기획 156)가 시작 인원에 들지 않게.
+                // 이벤트 전용 캐릭터는 이벤트로만 합류한다 - 이피네(기획 156)가 시작 인원에 들지 않게.
                 if (profile.ExcludedFromHiring || CountHiredOfClass(profile.MercenaryClass) >= StartingCharactersPerClass) continue;
                 TryOwnCharacter(profile.CharacterId);
             }
@@ -204,7 +204,9 @@ namespace Game.Core
             if (characterCatalog == null || ownedById.ContainsKey(characterId)) return false;
             if (!characterCatalog.TryGet(characterId, out var profile)) return false;
 
-            ownedById[characterId] = new PlaceholderMercenaryUnit(profile.CharacterId, profile.ClassLabel, GetClassIcon(profile.MercenaryClass), profile.MercenaryClass);
+            // 고용 후보에 나오지 않는 이벤트 전용 캐릭터 = 네임드(기획 156 §3.6) - 범용 용병과 달리 직업명 대신 이름으로 보인다.
+            var isNamed = profile.ExcludedFromHiring;
+            ownedById[characterId] = new PlaceholderMercenaryUnit(profile.CharacterId, isNamed ? profile.Name : profile.ClassLabel, GetClassIcon(profile.MercenaryClass), profile.MercenaryClass, isNamed);
             hiredCountByClass[profile.MercenaryClass] = CountHiredOfClass(profile.MercenaryClass) + 1;
             return true;
         }

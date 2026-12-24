@@ -9,5 +9,8 @@ namespace Game.Core
     {
         string Class { get; }
         string CharacterId { get; }
+
+        /// <summary>이름으로 구분하는 캐릭터(이피네 등) - 정비창 팔레트에서 같은 직업의 범용 용병과 합치지 않는다(기획 156 §3.6).</summary>
+        bool IsNamed => false;
     }
 }

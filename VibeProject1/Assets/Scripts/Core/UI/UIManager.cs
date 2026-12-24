@@ -76,7 +76,12 @@ namespace Game.Core
             }
             registrar.TryResolve(out IUnlockReader unlocks);
             registrar.TryResolve(out IInputSuspender input);
-            menu.RegisterMenuUI(this, unlocks);
+            if (!registrar.TryResolve(out IJournalReader journal))
+            {
+                Debug.LogWarning($"{nameof(IJournalReader)}가 없어 메뉴의 정보·지식 탭이 비어 있다(Tools > Game > Build Bootstrap Scene).");
+            }
+            registrar.TryResolve(out IJournalSeenState journalSeen);
+            menu.RegisterMenuUI(this, unlocks, journal, journalSeen);
             router.RegisterMenuPanel(menu);
             menuPause = new MenuPauseController(this, input, () => Time.timeScale, scale => Time.timeScale = scale);
         }

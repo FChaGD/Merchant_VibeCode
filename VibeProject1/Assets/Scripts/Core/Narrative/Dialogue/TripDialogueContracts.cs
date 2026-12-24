@@ -9,6 +9,18 @@ namespace Game.Core
         public string CharacterId { get; }
         public string Name { get; }
         public CrewMember(string characterId, string name) { CharacterId = characterId; Name = name ?? characterId; }
+
+        // 유닛의 DisplayName은 정비창용 직업명이라 대화·키워드에는 쓰지 않는다 - 말풍선 화자 이름과 같은 원천에서 캐릭터 이름을 찾는다.
+        public static IReadOnlyList<CrewMember> ListOf(ICaravanRosterProvider roster, Func<string, string> nameOf)
+        {
+            var list = new List<CrewMember>();
+            if (roster == null) return list;
+            foreach (var unit in roster.GetRoster())
+            {
+                if (unit.Kind == FormationUnitKind.Character) list.Add(new CrewMember(unit.Id, nameOf(unit.Id) ?? unit.DisplayName));
+            }
+            return list;
+        }
     }
 
     /// <summary>Field 말풍선 화면(설계 88 §5) - 화면 아무 데나 클릭(빈 곳)을 진행자에게 알린다.</summary>

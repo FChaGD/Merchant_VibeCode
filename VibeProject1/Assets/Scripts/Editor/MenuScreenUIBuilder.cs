@@ -13,6 +13,7 @@ namespace Game.Core.Editor
         private static readonly Vector2 ItemSize = new(280f, 56f);
         private const float Margin = 40f;
         private const float TabGap = 12f;
+        private const float PageGap = 20f;
         private const float ItemStep = 76f;
         private const float DisabledAlpha = 0.45f;
 
@@ -30,10 +31,19 @@ namespace Game.Core.Editor
             var quit = Item(systemPage, "Quit", "게임 종료", 3, enabled: true);
 
             var infoPage = Page(root.transform, "InfoPage");
-            EditorUIBuilder.EnsureTextBlock(infoPage, "Placeholder", new Vector2(0.2f, 0.4f), new Vector2(0.8f, 0.6f), 26f, TextAlignmentOptions.Center, Color.white).text = "값 없음";
+            EditorUIBuilder.DestroyChildIfExists(infoPage, "Placeholder");
+            var knowledgePage = Page(root.transform, "KnowledgePage");
+            var pageTop = Margin + TabSize.y + PageGap;
+            var infoView = JournalPageUIBuilder.Build(infoPage, Margin, pageTop);
+            var knowledgeView = JournalPageUIBuilder.Build(knowledgePage, Margin, pageTop);
 
-            var systemTab = Tab(root.transform, "SystemTab", "시스템", 0);
-            var infoTab = Tab(root.transform, "InfoTab", "정보", 1);
+            // 탭은 해금 순서가 배치 순서와 달라 가운데가 빌 수 있다 - 보이는 탭만 왼쪽부터 붙인다. 고정 위치로 두던 옛 버튼은 지운다.
+            EditorUIBuilder.DestroyChildIfExists(root.transform, "SystemTab");
+            EditorUIBuilder.DestroyChildIfExists(root.transform, "InfoTab");
+            var tabBar = TabBar(root.transform);
+            var systemTab = Tab(tabBar, "SystemTab", "시스템");
+            var infoTab = Tab(tabBar, "InfoTab", "정보");
+            var knowledgeTab = Tab(tabBar, "KnowledgeTab", "지식");
             var close = PixelButton(root.transform, "Close", "X", Vector2.one, new Vector2(-Margin, -Margin), new Vector2(TabSize.y, TabSize.y));
             var confirm = EditorUIBuilder.BuildConfirmDialog(root.transform, "QuitConfirm", MenuUIElementIds.QuitConfirm);
             UIArtSkin.ApplyButtonFramesUnder(confirm.transform);
@@ -42,9 +52,10 @@ namespace Game.Core.Editor
             var so = new SerializedObject(panel);
             so.FindProperty("root").objectReferenceValue = root;
             var tabs = so.FindProperty("tabs");
-            tabs.arraySize = 2;
-            SetTab(tabs.GetArrayElementAtIndex(0), MenuTab.System, systemTab, systemPage);
-            SetTab(tabs.GetArrayElementAtIndex(1), MenuTab.Info, infoTab, infoPage);
+            tabs.arraySize = 3;
+            SetTab(tabs.GetArrayElementAtIndex(0), MenuTab.System, systemTab, systemPage, null);
+            SetTab(tabs.GetArrayElementAtIndex(1), MenuTab.Info, infoTab, infoPage, infoView);
+            SetTab(tabs.GetArrayElementAtIndex(2), MenuTab.Knowledge, knowledgeTab, knowledgePage, knowledgeView);
             so.FindProperty("closeButton").objectReferenceValue = close;
             so.FindProperty("quitButton").objectReferenceValue = quit;
             so.FindProperty("quitConfirm").objectReferenceValue = confirm;
@@ -71,9 +82,24 @@ namespace Game.Core.Editor
             return button;
         }
 
-        private static Button Tab(Transform parent, string name, string text, int index)
+        private static Transform TabBar(Transform root)
         {
-            var button = PixelButton(parent, name, text, new Vector2(0f, 1f), new Vector2(Margin + index * (TabSize.x + TabGap), -Margin), TabSize);
+            var bar = EditorUIBuilder.GetOrCreateUIObject(root, "Tabs");
+            var rect = bar.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(Margin, -Margin);
+            rect.sizeDelta = new Vector2(3 * TabSize.x + 2 * TabGap, TabSize.y);
+            var layout = EditorUIBuilder.GetOrAddComponent<HorizontalLayoutGroup>(bar);
+            layout.spacing = TabGap;
+            layout.childAlignment = TextAnchor.MiddleLeft;
+            layout.childControlWidth = layout.childControlHeight = false;
+            layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+            return bar.transform;
+        }
+
+        private static Button Tab(Transform parent, string name, string text)
+        {
+            var button = PixelButton(parent, name, text, new Vector2(0f, 1f), Vector2.zero, TabSize);
             EditorUIBuilder.GetOrAddComponent<CanvasGroup>(button.gameObject);
             return button;
         }
@@ -92,12 +118,15 @@ namespace Game.Core.Editor
             return button;
         }
 
-        private static void SetTab(SerializedProperty element, MenuTab tab, Button button, Transform page)
+        private static void SetTab(SerializedProperty element, MenuTab tab, Button button, Transform page, JournalPageView journal)
         {
             element.FindPropertyRelative("Tab").enumValueIndex = (int)tab;
             element.FindPropertyRelative("Button").objectReferenceValue = button;
             element.FindPropertyRelative("ButtonGroup").objectReferenceValue = button.GetComponent<CanvasGroup>();
             element.FindPropertyRelative("Page").objectReferenceValue = page.gameObject;
+            element.FindPropertyRelative("Journal").objectReferenceValue = journal;
+            element.FindPropertyRelative("Highlight").objectReferenceValue = journal != null ? PulseUIBuilder.BuildHighlight(button.gameObject, runsWhilePaused: true) : null;
+            element.FindPropertyRelative("NewIcon").objectReferenceValue = journal != null ? NewIconUIBuilder.Build(button.transform, Vector2.one, new Vector2(-6f, -6f)) : null;
         }
     }
 }

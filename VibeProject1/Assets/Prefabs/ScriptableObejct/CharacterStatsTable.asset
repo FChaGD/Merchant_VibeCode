@@ -208,6 +208,71 @@ MonoBehaviour:
     ExcludeFromHiring: 0
     SelfRecoveryRate: 37
     CannotDie: 0
+  - Id: Healer01
+    MercenaryClass: Healer
+    MaxHp: 60
+    Attack: 6
+    Defense: 5
+    MoveSpeed: 3
+    AttackInterval: 1.5
+    Range: 5
+    MoraleSyncRate: 5
+    HireCost: 1000
+    ExcludeFromHiring: 0
+    SelfRecoveryRate: 25
+    CannotDie: 0
+  - Id: Healer02
+    MercenaryClass: Healer
+    MaxHp: 60
+    Attack: 6
+    Defense: 5
+    MoveSpeed: 3
+    AttackInterval: 1.5
+    Range: 5
+    MoraleSyncRate: 5
+    HireCost: 1000
+    ExcludeFromHiring: 0
+    SelfRecoveryRate: 25
+    CannotDie: 0
+  - Id: Healer03
+    MercenaryClass: Healer
+    MaxHp: 60
+    Attack: 6
+    Defense: 5
+    MoveSpeed: 3
+    AttackInterval: 1.5
+    Range: 5
+    MoraleSyncRate: 5
+    HireCost: 1000
+    ExcludeFromHiring: 0
+    SelfRecoveryRate: 25
+    CannotDie: 0
+  - Id: Healer04
+    MercenaryClass: Healer
+    MaxHp: 60
+    Attack: 6
+    Defense: 5
+    MoveSpeed: 3
+    AttackInterval: 1.5
+    Range: 5
+    MoraleSyncRate: 5
+    HireCost: 1000
+    ExcludeFromHiring: 0
+    SelfRecoveryRate: 25
+    CannotDie: 0
+  - Id: Healer05
+    MercenaryClass: Healer
+    MaxHp: 60
+    Attack: 6
+    Defense: 5
+    MoveSpeed: 3
+    AttackInterval: 1.5
+    Range: 5
+    MoraleSyncRate: 5
+    HireCost: 1000
+    ExcludeFromHiring: 0
+    SelfRecoveryRate: 25
+    CannotDie: 0
   - Id: Escort01
     MercenaryClass: Warrior
     MaxHp: 100

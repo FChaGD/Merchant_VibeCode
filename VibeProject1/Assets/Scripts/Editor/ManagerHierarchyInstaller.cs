@@ -397,6 +397,9 @@ namespace Game.Core.Editor
             WireScenarioMoveTable(scenarioMoveManager);
             // 플레이어 대화 상태(설계 145 §3) - 키워드·확정 대화·동행, 대본 명령 등록.
             var playerTalkManager = EditorUIBuilder.GetOrCreateManager<PlayerTalkManager>(uiManager.transform, nameof(PlayerTalkManager));
+            // 메뉴 정보·지식 탭 내용(설계 159 §3).
+            var journalProvider = EditorUIBuilder.GetOrCreateManager<JournalProvider>(uiManager.transform, nameof(JournalProvider));
+            WireJournalTable(journalProvider);
             // 새 게임 시작·오프닝 대기(설계 141 §4.2).
             var newGameManager = EditorUIBuilder.GetOrCreateManager<NewGameManager>(uiManager.transform, nameof(NewGameManager));
             // Hub 오프닝 진행(설계 141 §5.2).
@@ -448,6 +451,7 @@ namespace Game.Core.Editor
                 unlockManager,
                 scenarioMoveManager,
                 playerTalkManager,
+                journalProvider,
                 newGameManager,
                 openingCoordinator,
                 townEventCoordinator,
@@ -478,6 +482,13 @@ namespace Game.Core.Editor
             so.FindProperty("roadLinePrefab").objectReferenceValue = TripMapPrefabs.GetOrCreateRoadLine();
             so.FindProperty("currentLocationIcon").objectReferenceValue = UIArtAssets.LoadIcon(UIArtAssets.CurrentLocationIcon);
             so.FindProperty("unknownIcon").objectReferenceValue = UIArtAssets.LoadIcon(UIArtAssets.UnknownPlaceIcon);
+            so.ApplyModifiedProperties();
+        }
+
+        private static void WireJournalTable(JournalProvider provider)
+        {
+            var so = new SerializedObject(provider);
+            so.FindProperty("table").objectReferenceValue = AssetDatabase.LoadAssetAtPath<JournalTableAsset>(TableAssetPaths.JournalTable);
             so.ApplyModifiedProperties();
         }
 

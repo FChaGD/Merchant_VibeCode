@@ -57,6 +57,25 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void NamedCharacter_SeparateFromSameClass()
+        {
+            var roster = new List<IFormationUnit>
+            {
+                new PlaceholderMercenaryUnit("Healer01", "치유사", null, "Healer"),
+                new PlaceholderMercenaryUnit("Healer02", "치유사", null, "Healer"),
+                new PlaceholderMercenaryUnit("ifine", "이피네", null, "Healer", isNamed: true),
+            };
+
+            var summaries = FormationPaletteSummaryBuilder.Build(roster, Always, Never);
+
+            Assert.AreEqual(2, summaries.Count);
+            Assert.AreEqual("치유사", summaries[0].DisplayName);
+            Assert.AreEqual(2, summaries[0].TotalCount);
+            Assert.AreEqual("이피네", summaries[1].DisplayName);
+            Assert.AreEqual(1, summaries[1].TotalCount);
+        }
+
+        [Test]
         public void EmptyRoster_Empty()
         {
             Assert.AreEqual(0, FormationPaletteSummaryBuilder.Build(new List<IFormationUnit>(), Always, Never).Count);

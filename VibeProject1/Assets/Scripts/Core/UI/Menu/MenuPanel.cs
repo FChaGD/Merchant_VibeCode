@@ -18,6 +18,12 @@ namespace Game.Core
             public Button Button;
             public CanvasGroup ButtonGroup;
             public GameObject Page;
+            /// <summary>정보·지식 탭 화면. 다른 탭은 null.</summary>
+            public JournalPageView Journal;
+            /// <summary>탭 버튼 강조 - 두 탭이 함께 갱신됐을 때 아직 보지 않은 쪽을 알린다. 다른 탭은 null.</summary>
+            public MenuButtonHighlightView Highlight;
+            /// <summary>안 본 항목이 남은 탭 표시. 다른 탭은 null.</summary>
+            public GameObject NewIcon;
         }
 
         private const float UnselectedTabAlpha = 0.6f;
@@ -33,16 +39,21 @@ namespace Game.Core
         private MenuTabState state;
         private IPanelNavigator navigator;
         private IUnlockReader unlocks;
+        private IJournalReader journal;
+        private IJournalSeenState seenState;
 
         public string PanelId => UIPanelIds.Menu;
         public int NewGameResetOrder => NewGameResetOrders.Default;
 
-        public void RegisterMenuUI(IPanelNavigator navigator, IUnlockReader unlocks)
+        public void RegisterMenuUI(IPanelNavigator navigator, IUnlockReader unlocks, IJournalReader journal, IJournalSeenState seenState)
         {
             this.navigator = navigator;
             this.unlocks = unlocks;
+            this.journal = journal;
+            this.seenState = seenState;
             state = new MenuTabState(key => unlocks == null || unlocks.IsUnlocked(key));
             if (unlocks != null) unlocks.Unlocked += HandleUnlocked;
+            if (journal != null) journal.Updated += HandleJournalUpdated;
             menuButton.Clicked += HandleMenuClicked;
             closeButton.onClick.AddListener(HandleCloseClicked);
             quitButton.onClick.AddListener(HandleQuitClicked);
@@ -59,34 +70,70 @@ namespace Game.Core
             root.SetActive(true);
             foreach (var tab in tabs) tab.Button.gameObject.SetActive(state.IsVisible(tab.Tab));
             Show(state.ResolveOpenTab());
+            foreach (var tab in tabs) if (tab.Highlight != null && state.IsHighlighted(tab.Tab)) tab.Highlight.Play();
         }
 
         // Close()는 표시/숨김만 한다. 닫기 버튼은 이 메서드를 직접 부르지 않고 UIManager.Close(PanelId)에 위임한다.
         public void Close()
         {
             quitConfirm.Hide();
+            StopTabHighlights();
+            state?.ClearHighlights();
             root.SetActive(false);
         }
 
         public void ResetForNewGame()
         {
             state?.Reset();
+            StopTabHighlights();
+            foreach (var tab in tabs) if (tab.Journal != null) tab.Journal.ResetSelection();
             highlight.Stop();
         }
 
         private void Show(MenuTab selected)
         {
             state.Select(selected);
+            foreach (var tab in tabs) if (tab.Tab == selected && tab.Highlight != null) tab.Highlight.Stop();
             foreach (var tab in tabs)
             {
                 tab.Page.SetActive(tab.Tab == selected);
                 tab.ButtonGroup.alpha = tab.Tab == selected ? 1f : UnselectedTabAlpha;
+                if (tab.Tab == selected && tab.Journal != null) tab.Journal.Show(ReadJournal(selected), IsUnseen, HandleEntrySeen);
             }
+            RefreshNewIcons();
         }
+
+        private bool IsUnseen(string entryId) => seenState != null && seenState.IsUnseen(entryId);
+
+        private void HandleEntrySeen(string entryId)
+        {
+            seenState?.MarkSeen(entryId);
+            RefreshNewIcons();
+        }
+
+        private void RefreshNewIcons()
+        {
+            foreach (var tab in tabs) if (tab.NewIcon != null) tab.NewIcon.SetActive(seenState != null && seenState.HasUnseen(JournalTabOf(tab.Tab)));
+        }
+
+        private static JournalTab JournalTabOf(MenuTab tab) => tab == MenuTab.Knowledge ? JournalTab.Knowledge : JournalTab.Info;
+
+        private IReadOnlyList<JournalSection> ReadJournal(MenuTab tab) =>
+            journal != null ? journal.Read(JournalTabOf(tab)) : Array.Empty<JournalSection>();
 
         private void HandleUnlocked(string key)
         {
             if (state.TryHighlight(key)) highlight.Play();
+        }
+
+        private void HandleJournalUpdated(JournalTab tab)
+        {
+            if (state.Highlight(tab == JournalTab.Knowledge ? MenuTab.Knowledge : MenuTab.Info)) highlight.Play();
+        }
+
+        private void StopTabHighlights()
+        {
+            foreach (var tab in tabs) if (tab.Highlight != null) tab.Highlight.Stop();
         }
 
         private void HandleMenuClicked() => navigator.Open(PanelId);
@@ -96,6 +143,7 @@ namespace Game.Core
         private void OnDestroy()
         {
             if (unlocks != null) unlocks.Unlocked -= HandleUnlocked;
+            if (journal != null) journal.Updated -= HandleJournalUpdated;
             if (menuButton != null) menuButton.Clicked -= HandleMenuClicked;
         }
     }

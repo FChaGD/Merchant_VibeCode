@@ -45,7 +45,7 @@ namespace Game.Core.Editor
 
             // 메뉴 기호 아이콘이 생기기 전까지 쓰는 막대 3개(Placeholder).
             BuildBars(go.transform, BarColor);
-            BuildHighlight(go, image.sprite);
+            BuildHighlight(go, AssetDatabase.LoadAssetAtPath<Sprite>(EditorUIBuilder.WhiteCirclePath));
 
             var view = EditorUIBuilder.GetOrAddComponent<MenuButtonView>(go);
             var so = new SerializedObject(view);

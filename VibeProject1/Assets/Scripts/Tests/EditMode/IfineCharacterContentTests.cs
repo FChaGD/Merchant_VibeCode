@@ -51,6 +51,32 @@ namespace Game.Core.Tests
             Assert.AreEqual(1, Catalog().All.Count(c => c.CannotDie), "다른 캐릭터는 기존처럼 사망 가능");
         }
 
+        // 범용 치유사(기획 156 §3.6) - 전사·궁수와 같은 규칙: 고용 후보에 나오고, 사망할 수 있고, 직업당 2명으로 시작한다.
+        [Test]
+        public void GenericHealers_HireableMortal_AndIfineStaysNamed()
+        {
+            var catalog = Catalog();
+            for (var i = 1; i <= 5; i++)
+            {
+                Assert.IsTrue(catalog.TryGet($"Healer0{i}", out var p));
+                Assert.AreEqual($"치유사{i}", p.Name);
+                Assert.AreEqual("Healer", p.MercenaryClass);
+                Assert.IsFalse(p.ExcludedFromHiring);
+                Assert.IsFalse(p.CannotDie);
+            }
+            Assert.AreEqual("Healer01", catalog.All.First(c => c.MercenaryClass == "Healer").CharacterId, "배틀 테스트 대표 능력치는 범용 치유사 것");
+
+            host = new GameObject("Roster");
+            var roster = host.AddComponent<PlaceholderCaravanRosterProvider>();
+            roster.ResolveDependencies(new Resolver(catalog));
+            Assert.AreEqual(2, roster.CountHiredOfClass("Healer"));
+            Assert.IsTrue(roster.TryAddHired("ifine"));
+            var units = roster.GetRoster().OfType<IMercenaryUnit>().Where(u => u.Class == "Healer").ToList();
+            Assert.AreEqual(1, units.Count(u => u.IsNamed));
+            Assert.AreEqual("이피네", units.Single(u => u.IsNamed).DisplayName);
+            Assert.IsTrue(units.Where(u => !u.IsNamed).All(u => u.DisplayName == "치유사"));
+        }
+
         [Test]
         public void SupporterCatalog_DefaultsFirst_AllOptionsBuildable_Labeled()
         {

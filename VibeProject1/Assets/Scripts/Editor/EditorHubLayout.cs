@@ -24,9 +24,14 @@ namespace Game.Core.Editor
         public const float HubActionButtonBaseHeight = 0.1154f;
         public const float HubActionButtonGap = 0.02f;
 
-        // 인벤토리 단축 버튼 묶음(사용자 지시 2026-11-23). 위 여백은 재화 HUD 아래끝(화면 위 32px 여백 + HUD 높이 약 72px, 2026-11-23 실측) + 간격 16px.
-        // 재화 HUD 여백·글자 크기를 바꾸면 이 값도 다시 잰다. 크기 배율 √0.7 = 차지 면적 30% 감소(상단 물류품 버튼에만 적용).
-        public const float InventoryShortcutTopInsetPx = 120f;
+        // 상단 HUD(재화·날짜) 공통 위 여백·높이. 재화 HUD는 프레임 그림의 9-slice 테두리(위아래 36px)가 최소 높이 72px로 잡혀 두꺼워졌던 것을
+        // 날짜 HUD와 같은 높이로 고정했다(사용자 지시, 2026-12-24).
+        public const float HudTopMarginPx = 32f;
+        public const float HudBarHeightPx = 40f;
+
+        // 인벤토리 단축 버튼 묶음(사용자 지시 2026-11-23). 위 여백은 재화 HUD 아래끝(화면 위 여백 + HUD 높이) + 간격 16px.
+        // 크기 배율 √0.7 = 차지 면적 30% 감소(상단 물류품 버튼에만 적용).
+        public const float InventoryShortcutTopInsetPx = HudTopMarginPx + HudBarHeightPx + 16f;
         public static readonly float InventoryShortcutScale = Mathf.Sqrt(0.7f);
     }
 }

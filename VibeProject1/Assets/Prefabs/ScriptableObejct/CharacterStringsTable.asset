@@ -43,6 +43,16 @@ MonoBehaviour:
     Ko: "\uBC29\uD328\uBCD1\uC774\uB9844"
   - Id: ShieldBearer05
     Ko: "\uBC29\uD328\uBCD1\uC774\uB9845"
+  - Id: Healer01
+    Ko: "\uCE58\uC720\uC0AC1"
+  - Id: Healer02
+    Ko: "\uCE58\uC720\uC0AC2"
+  - Id: Healer03
+    Ko: "\uCE58\uC720\uC0AC3"
+  - Id: Healer04
+    Ko: "\uCE58\uC720\uC0AC4"
+  - Id: Healer05
+    Ko: "\uCE58\uC720\uC0AC5"
   - Id: Escort01
     Ko: "\uC218\uB808\uC9D1 \uC544\uB4E4"
   - Id: ifine

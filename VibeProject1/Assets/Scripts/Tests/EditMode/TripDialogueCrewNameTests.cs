@@ -22,7 +22,7 @@ namespace Game.Core.Tests
         [Test]
         public void CrewAndCompanion_IsListedOnce_WithCharacterName()
         {
-            var targets = PlayerTalkSelector.Targets(TripDialogueCoordinator.CrewOf(new Roster(), NameOf), new[] { "ifine" }, NameOf);
+            var targets = PlayerTalkSelector.Targets(CrewMember.ListOf(new Roster(), NameOf), new[] { "ifine" }, NameOf);
 
             Assert.AreEqual(2, targets.Count);
             Assert.AreEqual("ifine", targets[0].Id);
@@ -32,7 +32,7 @@ namespace Game.Core.Tests
         [Test]
         public void CrewWithoutCharacterName_FallsBackToClassLabel()
         {
-            Assert.AreEqual("전사", TripDialogueCoordinator.CrewOf(new Roster(), NameOf)[1].Name);
+            Assert.AreEqual("전사", CrewMember.ListOf(new Roster(), NameOf)[1].Name);
         }
     }
 }

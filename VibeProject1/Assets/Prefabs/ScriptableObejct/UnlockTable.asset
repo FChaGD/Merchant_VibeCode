@@ -216,3 +216,10 @@ MonoBehaviour:
     Note: '#5'
     Name: "\uB514\uB0D8 \uBCC0\uD658 \uCC3D"
     Description: 
+  - Id: 30
+    Key: Menu.KnowledgeTab
+    Panel: 
+    Condition: seen:S1_Move05
+    Note: "#2(\uC774\uB3D9 3%)"
+    Name: "\uBA54\uB274 \uC9C0\uC2DD \uD0ED"
+    Description: 

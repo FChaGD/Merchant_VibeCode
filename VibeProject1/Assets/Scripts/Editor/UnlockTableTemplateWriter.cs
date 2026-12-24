@@ -30,6 +30,7 @@ namespace Game.Core.Editor
             [UnlockKeys.InventoryConsumable] = ("소모품 바로가기", "아룻바사 이후"),
             [UnlockKeys.InventoryPersonalItem] = ("개인 물품 바로가기", "아룻바사 이후"),
             [UnlockKeys.MenuInfoTab] = ("메뉴 정보 탭", "#2(135 44행)"),
+            [UnlockKeys.MenuKnowledgeTab] = ("메뉴 지식 탭", "#2(이동 3%)"),
         };
 
         private static readonly Dictionary<string, string> FacilityNotes = new()
