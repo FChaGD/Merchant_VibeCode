@@ -208,6 +208,66 @@ namespace Game.Core.Tests
             Assert.IsFalse((bool)returning.GetValue(unit));
         }
 
+        // 전장 밖(격자 가장자리 칸)과 칸 이동·제거까지, 전원을 훑은 것과 같은 유닛을 같은 순서로 찾는다.
+        [TestCase(8f)]
+        [TestCase(120f)]
+        public void Grid_FindsSameUnitsInSameOrder_AsFullScan(float extent)
+        {
+            var random = new System.Random(7);
+            Vector2 Point() => new((float)(random.NextDouble() * 2 - 1) * extent, (float)(random.NextDouble() * 2 - 1) * extent);
+            var grid = new UnitCrowdGrid();
+            var positions = new Vector2?[150]; // 처음 잡아 둔 크기보다 많게
+            for (var i = 0; i < positions.Length; i++)
+            {
+                positions[i] = Point();
+                Assert.AreEqual(i, grid.Add(positions[i].Value));
+            }
+            for (var step = 0; step < 600; step++)
+            {
+                var id = random.Next(positions.Length);
+                if (step % 10 == 0)
+                {
+                    positions[id] = null;
+                    grid.Remove(id);
+                }
+                else if (positions[id].HasValue)
+                {
+                    positions[id] = step % 3 == 0 ? Point() : positions[id].Value + Point() * 0.05f;
+                    grid.Move(id, positions[id].Value);
+                }
+                var center = step % 2 == 0 ? Point() : positions[id] ?? Point();
+                var radius = step % 4 == 0 ? 0.5f : 2.6f;
+                var expected = Enumerable.Range(0, positions.Length).Where(i => positions[i].HasValue && (positions[i].Value - center).sqrMagnitude <= radius * radius);
+                CollectionAssert.AreEqual(expected.ToArray(), grid.FindWithin(center, radius).ToArray());
+            }
+        }
+
+        [Test]
+        public void UnitMovedThisTick_IsSeenAtNewPosition()
+        {
+            var self = Registered(0f, 0f, true);
+            var mover = Unit(10f, 0f, false, speed: 950f);
+            crowd.Register(mover);
+            crowd.BeginTick(0.01f);
+            mover.Tick(0.01f, new List<IDamageable> { self }, new List<IBattleCombatant>());
+            crowd.UpdatePosition(mover);
+            Assert.Less(mover.Position.x, 1f);
+            Assert.Less(crowd.ComputePushVelocity(self, self.Position).x, 0f, "같은 틱에 먼저 움직인 유닛에게 바로 밀린다");
+        }
+
+        // 루프가 유닛마다 위치 갱신을 빠뜨려도 다음 틱 시작에 맞춰져 다른 테스트로는 드러나지 않는다.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Loop_LaterUnit_SeesUnitMovedEarlierInSameTick(bool moverIsAlly)
+        {
+            var mover = Unit(10f, 0f, moverIsAlly, speed: 950f);
+            var later = Unit(0f, 0f, false);
+            var loop = moverIsAlly ? Loop(new[] { mover }, new[] { later }) : Loop(new[] { Unit(-1f, 0f, true) }, new[] { mover, later });
+            loop.Tick(0.01f);
+            Assert.Less(mover.Position.x, 1f);
+            Assert.Less(later.Position.x, 0f, "같은 틱에 바로 밀린다");
+        }
+
         [Test]
         public void PushRadius_IsShorterThanEveryAttackRange()
         {

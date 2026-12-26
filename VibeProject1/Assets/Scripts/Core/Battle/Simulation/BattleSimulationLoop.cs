@@ -192,11 +192,15 @@ namespace Game.Core
 
             foreach (var unit in allies)
             {
-                if (unit.IsAlive) unit.Tick(deltaTime, enemies, allies);
+                if (!unit.IsAlive) continue;
+                unit.Tick(deltaTime, enemies, allies);
+                crowd?.UpdatePosition(unit);
             }
             foreach (var unit in enemies)
             {
-                if (unit.IsAlive) unit.Tick(deltaTime, enemyTargets, enemies);
+                if (!unit.IsAlive) continue;
+                unit.Tick(deltaTime, enemyTargets, enemies);
+                crowd?.UpdatePosition(unit);
             }
             // protectedUnits 자신은 Tick하지 않는다 - 이동/공격하지 않으므로(IDamageable, IBattleCombatant 아님).
 

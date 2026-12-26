@@ -17,17 +17,37 @@ namespace Game.Core
             public float Speed;
         }
 
+        // 격자의 반경 검사는 제곱거리라 아래 계산의 거리 비교와 반올림이 다를 수 있다 - 조금 넓게 찾고 정확한 판정은 각 계산이 한다.
+        private const float SearchMargin = 0.01f;
+
+        // 순서 = 격자의 유닛 번호.
         private readonly List<Member> members = new();
+        private readonly Dictionary<IBattleCombatant, int> idsByUnit = new();
+        private readonly UnitCrowdGrid grid = new();
         private float lastDeltaTime;
 
-        public void Register(IBattleCombatant unit) => members.Add(new Member { Unit = unit, LastPosition = unit.Position });
+        public void Register(IBattleCombatant unit)
+        {
+            members.Add(new Member { Unit = unit, LastPosition = unit.Position });
+            idsByUnit[unit] = grid.Add(unit.Position);
+        }
+
+        /// <summary>유닛 하나의 틱이 끝날 때마다 부른다 - 뒤 유닛이 옮겨 간 위치를 봐야 한다.</summary>
+        public void UpdatePosition(IBattleCombatant unit) => grid.Move(idsByUnit[unit], unit.Position);
 
         /// <summary>유닛들이 움직이기 전에 부른다 - 직전 틱의 실제 이동(밀려난 것 포함)으로 속도를 잰다.</summary>
         public void BeginTick(float deltaTime)
         {
-            foreach (var member in members)
+            for (var id = 0; id < members.Count; id++)
             {
+                var member = members[id];
+                if (!member.Unit.IsAlive)
+                {
+                    grid.Remove(id); // 죽거나 전장을 떠난 유닛은 돌아오지 않는다.
+                    continue;
+                }
                 var position = member.Unit.Position;
+                grid.Move(id, position);
                 member.Speed = lastDeltaTime > 0f ? (position - member.LastPosition).magnitude / lastDeltaTime : 0f;
                 member.LastPosition = position;
             }
@@ -37,9 +57,9 @@ namespace Game.Core
         public Vector2 ComputePushVelocity(IBattleCombatant self, Vector2 position)
         {
             var velocity = Vector2.zero;
-            foreach (var member in members)
+            foreach (var id in grid.FindWithin(position, UnitCrowdTuning.PushRadius + SearchMargin))
             {
-                var other = member.Unit;
+                var other = members[id].Unit;
                 if (other == self || !other.IsAlive) continue;
                 // 달아나는 상대가 교전 중인 유닛을 밀쳐 내지 않게 한다. 달아나는 쪽은 밀린다.
                 if (other.IsFleeing && other.IsAlly != self.IsAlly) continue;
@@ -86,8 +106,9 @@ namespace Game.Core
 
         public bool IsOccupied(IBattleCombatant self, Vector2 point)
         {
-            foreach (var member in members)
+            foreach (var id in grid.FindWithin(point, UnitCrowdTuning.PushRadius + SearchMargin))
             {
+                var member = members[id];
                 if (member.Unit != self && member.Unit.IsAlive && (member.Unit.Position - point).sqrMagnitude < UnitCrowdTuning.PushRadius * UnitCrowdTuning.PushRadius) return true;
             }
             return false;
@@ -96,8 +117,9 @@ namespace Game.Core
         // 다른 유닛이 목적지에 서 있는지 - 밀어내기 때문에 들어설 수 없으므로 앞에서 멈춘다. 지나가는 중인 같은 편은 곧 비킨다.
         private bool IsTaken(IBattleCombatant self, Vector2 destination)
         {
-            foreach (var member in members)
+            foreach (var id in grid.FindWithin(destination, UnitCrowdTuning.OccupiedRadius + SearchMargin))
             {
+                var member = members[id];
                 if (!IsObstacle(self, member)) continue;
                 if ((member.Unit.Position - destination).sqrMagnitude < UnitCrowdTuning.OccupiedRadius * UnitCrowdTuning.OccupiedRadius) return true;
             }
@@ -121,8 +143,9 @@ namespace Game.Core
             blockerRadius = UnitCrowdTuning.AvoidRadius;
             leftCrowd = rightCrowd = 0f;
             var nearest = float.MaxValue;
-            foreach (var member in members)
+            foreach (var id in grid.FindWithin(position, UnitCrowdTuning.AvoidRadius + UnitCrowdTuning.LookAheadDistance + SearchMargin))
             {
+                var member = members[id];
                 var other = member.Unit;
                 if (ReferenceEquals(other, target) || !IsObstacle(self, member)) continue;
 
