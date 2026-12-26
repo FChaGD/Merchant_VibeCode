@@ -16,13 +16,16 @@ namespace Game.Core
         public IUnitTacticsProfileResolver TacticsProfileResolver { get; }
         // 이번 전투 투사체 발사 창구(설계 128 §5.4).
         public IProjectileLauncher ProjectileLauncher { get; }
+        // 이번 전투의 유닛끼리 밀어내기·옆 돌기(설계 161).
+        public IUnitCrowd Crowd { get; }
 
         public BattleTestBattleContext(
             float fleeTravelDistance, float standardActivityRadius, float fieldRadius,
             FrontlineFormationCoordinator frontlineCoordinator, RangedSurroundCoordinator rangedSurroundCoordinator,
-            IUnitTacticsProfileResolver tacticsProfileResolver, IProjectileLauncher projectileLauncher = null)
+            IUnitTacticsProfileResolver tacticsProfileResolver, IProjectileLauncher projectileLauncher = null, IUnitCrowd crowd = null)
         {
             ProjectileLauncher = projectileLauncher;
+            Crowd = crowd;
             FleeTravelDistance = fleeTravelDistance;
             StandardActivityRadius = standardActivityRadius;
             FieldRadius = fieldRadius;

@@ -6,9 +6,8 @@ namespace Game.Core
     /// <summary>
     /// LocalPositioning.Disperse(원거리딜러) - 사거리를 확보하되(Charge와 동일한 접근/정지 판단),
     /// 동료 원거리딜러가 가까이 있으면 그만큼 밀려난 지점을 목적지로 삼는다(Docs/설계/12번 §13.2).
-    /// 새 반발 공식을 만들지 않고 BattleCharacterUnit.ApplySeparation이 이미 쓰는
-    /// IUnitSpatialQuery.ComputeSeparationPush를 그대로 재사용한다 - 검증된 로직 재사용 우선
-    /// (§10-1 점검 이력과 같은 판단).
+    /// 새 반발 공식을 만들지 않고 IUnitSpatialQuery.ComputeSeparationPush를 재사용한다. 실제로 겹치지 않게
+    /// 밀어내는 것은 UnitCrowd(설계 161)이고, 여기서는 서 있을 자리만 정한다.
     /// </summary>
     public class DispersePositioningStrategy : IPositioningStrategy
     {

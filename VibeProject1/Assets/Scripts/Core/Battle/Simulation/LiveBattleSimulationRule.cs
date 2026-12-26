@@ -81,6 +81,8 @@ namespace Game.Core
         private IObstacleNavigator midBattleObstacleNavigator = NullObstacleNavigator.Instance;
         // 이번 전투 투사체(설계 128 §5.4) - 장애물과 같은 이유로 필드에 둔다(전투 중 증원 유닛이 같은 인스턴스를 받아야 함).
         private BattleProjectileSystem midBattleProjectiles;
+        // 이번 전투의 유닛끼리 밀어내기·옆 돌기(설계 161) - 같은 이유로 필드.
+        private UnitCrowd midBattleCrowd;
 
         // 디버깅 전용(BattleObstacleGizmoView) - 장애물이 없는 전투면 null.
         public BattleObstacleField DebugObstacleField => midBattleObstacleNavigator as BattleObstacleField;
@@ -297,6 +299,7 @@ namespace Game.Core
             midBattleObstacleNavigator = BattleObstacleField.Create(protectedPlacements);
             // 투사체도 유닛 생성자에 넘겨야 해서 아군·적보다 먼저 만든다(설계 128 §5.4). 전투 중 증원도 같은 인스턴스를 쓴다.
             midBattleProjectiles = new BattleProjectileSystem(damageFormula);
+            midBattleCrowd = new UnitCrowd();
 
             var allies = hasLayout ? BuildAllies(layout) : new List<IBattleCombatant>();
             var enemies = BuildEnemies(spawnCenter, enemyMorale, enemyWaveCoordinator, midBattleFleeTravelDistance);
@@ -309,7 +312,7 @@ namespace Game.Core
             cargoLedger = new BattleCargoLedger(tradeGoodsReader?.Items ?? (IEnumerable<InventoryItemInstance>)Array.Empty<InventoryItemInstance>(), () => UnityEngine.Random.value);
             foreach (var unit in protectedUnits) cargoLedger.RegisterWagon(unit);
 
-            return new BattleSimulationLoop(allies, enemies, protectedUnits, midBattleFieldRadius, spawnRadius, midBattleFrontlineCoordinator, midBattleRangedSurroundCoordinator, midBattleAllyWaveCoordinator, enemyWaveCoordinator, cargoLedger.WreckTargets, midBattleProjectiles);
+            return new BattleSimulationLoop(allies, enemies, protectedUnits, midBattleFieldRadius, spawnRadius, midBattleFrontlineCoordinator, midBattleRangedSurroundCoordinator, midBattleAllyWaveCoordinator, enemyWaveCoordinator, cargoLedger.WreckTargets, midBattleProjectiles, midBattleCrowd);
         }
 
         private List<IBattleCombatant> BuildAllies(FormationLayout layout)
@@ -377,7 +380,7 @@ namespace Game.Core
             // 그림 없는 직업(방패병)은 유닛 시각 정의의 그림 대체 도형 × 진영 색(설계 130 §6.4) - 정비창과 같은 모양.
             var characterUnit = new BattleCharacterUnit(position, isAlly: true, stats, damageFormula, midBattleAllyMorale, midBattleAllyWaveCoordinator, spatialQuery, midBattleFleeTravelDistance, tacticsBehaviors, startingHp: startingHp, obstacleNavigator: midBattleObstacleNavigator,
                 icon: ArtSource.ArtPlaceholderOf(mercenaryClass), art: art, attackTiming: ArtSource.ReadTiming(mercenaryClass, art.Controller), projectileLauncher: midBattleProjectiles,
-                canDie: mortalityReader == null || mortalityReader.CanDie(mercenaryUnit.CharacterId));
+                canDie: mortalityReader == null || mortalityReader.CanDie(mercenaryUnit.CharacterId), crowd: midBattleCrowd);
             allyUnitIds.Add((unitId, characterUnit));
             return characterUnit;
         }
@@ -433,7 +436,7 @@ namespace Game.Core
             return new BattleCharacterUnit(
                 spawnCenter, isAlly: false, enemyStats, damageFormula, enemyMorale, enemyWaveCoordinator, spatialQuery, fleeTravelDistance,
                 icon: ArtSource.ArtPlaceholderOf(enemyStats.EnemyType), obstacleNavigator: midBattleObstacleNavigator,
-                art: art, attackTiming: ArtSource.ReadTiming(artKind, art.Controller), projectileLauncher: midBattleProjectiles);
+                art: art, attackTiming: ArtSource.ReadTiming(artKind, art.Controller), projectileLauncher: midBattleProjectiles, crowd: midBattleCrowd);
         }
 
         // 칸(열·행)을 함께 돌려준다 - 장애물 묶음을 칸 8방향 이웃으로 판정한다(설계 72번 §3.2).

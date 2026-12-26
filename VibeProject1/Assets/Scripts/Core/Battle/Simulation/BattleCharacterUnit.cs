@@ -20,13 +20,10 @@ namespace Game.Core
     /// </summary>
     public class BattleCharacterUnit : IBattleCombatant
     {
-        // 같은 진영 유닛끼리 이 거리 안으로 들어오면 서로 밀어낸다(ApplySeparation) - 기획 문서에
-        // 없어 새로 제안하는 연출용 테스트 값. §2의 대형 간격(RowSpacing 1.5/ColumnSpacing 1)과
-        // 비슷한 크기로 잡았다.
-        private const float SeparationRadius = 1f;
-        private const float SeparationSpeed = 3f;
         // Returning 상태 종료(배치 위치 도착) 판정 허용 오차.
         private const float ReturnArrivalDistance = 0.5f;
+        // 다른 유닛이 배치 위치를 차지하고 있으면 밀어내기 때문에 위 거리까지 들어갈 수 없다 - 이 안에서 도착으로 본다(설계 161 §5.3). 둘러싸여 들어갈 틈이 없을 때도 복귀를 끝낸다. 복귀가 끝나야 다시 교전한다.
+        private const float OccupiedReturnArrivalDistance = 1.5f;
 
         public Vector2 Position { get; private set; }
         public bool IsAlly { get; }
@@ -94,6 +91,9 @@ namespace Game.Core
         private const float UndyingMinHp = 1f;
         // 장애물을 지날 때까지 같은 쪽으로 돌기 위한 좌우 결정(기획 71번 §4-5).
         private ObstacleAvoidanceState avoidanceState;
+        // 전투 유닛끼리의 밀어내기·옆 돌기(설계 161). 미리보기 유닛·단독 테스트는 NullUnitCrowd.
+        private readonly IUnitCrowd crowd;
+        private UnitCrowdAvoidanceState crowdState;
 
         private float currentHp;
         private float unitMorale = MoraleTuning.Initial;
@@ -141,7 +141,7 @@ namespace Game.Core
             PartyMorale partyMorale, MoraleWaveCoordinator waveCoordinator, IUnitSpatialQuery spatialQuery, float fleeTravelDistance,
             UnitTacticsBehaviors tacticsBehaviors = null, Sprite icon = null, float? startingHp = null,
             IObstacleNavigator obstacleNavigator = null, UnitCombatArt art = default,
-            UnitAttackTiming attackTiming = default, IProjectileLauncher projectileLauncher = null, bool canDie = true)
+            UnitAttackTiming attackTiming = default, IProjectileLauncher projectileLauncher = null, bool canDie = true, IUnitCrowd crowd = null)
         {
             this.canDie = canDie;
             Position = startPosition;
@@ -162,6 +162,7 @@ namespace Game.Core
             attackHitDelay = attackTiming.HitDelay;
             attackDuration = attackTiming.Duration;
             this.obstacleNavigator = obstacleNavigator ?? NullObstacleNavigator.Instance;
+            this.crowd = crowd ?? NullUnitCrowd.Instance;
             // startingHp가 만피를 넘지 않게 방어적으로 clamp - 저장된 체력과 직업 기준 만피가
             // 항상 일치한다는 보장이 없다(설계 23번 §1, 기획 18번).
             currentHp = Mathf.Clamp(startingHp ?? stats.MaxHp, 0f, stats.MaxHp);
@@ -185,14 +186,14 @@ namespace Game.Core
             {
                 if (fleeHeld) TickFleeHold(deltaTime);
                 if (!fleeHeld) TickFlee(deltaTime);
-                ResolveOverlaps(sameSideUnits, deltaTime);
+                ResolveOverlaps(deltaTime);
                 return;
             }
 
             if (isReturning)
             {
                 TickReturning(deltaTime);
-                ResolveOverlaps(sameSideUnits, deltaTime);
+                ResolveOverlaps(deltaTime);
                 return;
             }
 
@@ -209,7 +210,7 @@ namespace Game.Core
                 TickEngageWithoutTactics(deltaTime, targets);
             }
 
-            ResolveOverlaps(sameSideUnits, deltaTime);
+            ResolveOverlaps(deltaTime);
         }
 
         // 최근접 스티키 타겟팅, 사거리 밖이면 직진 접근, 안이면 공격 - 단 사거리 밖에서 피격당하면
@@ -347,9 +348,11 @@ namespace Game.Core
         {
             debugMoveTarget = tacticsBehaviors.HomePosition;
             MoveToward(tacticsBehaviors.HomePosition, deltaTime);
-            if ((Position - tacticsBehaviors.HomePosition).sqrMagnitude <= ReturnArrivalDistance * ReturnArrivalDistance)
+            var distance = (Position - tacticsBehaviors.HomePosition).magnitude;
+            if (distance <= ReturnArrivalDistance || crowdState.IsSpotUnreachable || (distance <= OccupiedReturnArrivalDistance && crowd.IsOccupied(this, tacticsBehaviors.HomePosition)))
             {
                 isReturning = false;
+                crowdState = default;
             }
         }
 
@@ -414,7 +417,7 @@ namespace Game.Core
             if (debugMoveTarget.HasValue) debugMoveTarget = corrected;
             if ((corrected - Position).sqrMagnitude <= 0.0001f) return;
 
-            var direction = obstacleNavigator.Steer(Position, corrected, target, ref avoidanceState);
+            var direction = Steer(corrected, target, deltaTime);
             Position += direction * EffectiveMoveSpeed * obstacleNavigator.GetSpeedMultiplier(Position) * deltaTime;
         }
 
@@ -427,26 +430,19 @@ namespace Game.Core
         private float EffectiveSyncRate => stats.MoraleSyncRate * (UnitTier == MoraleTier.Low ? MoraleTuning.LowTierSyncMultiplier : 1f);
         private float EffectiveMoveSpeed => stats.MoveSpeed * MoveSpeedMoraleMultiplier;
 
-        // 같은 진영 유닛끼리 SeparationRadius 안으로 겹치면 서로 밀어낸다 - 모든 적이 같은 스폰
-        // 지점에서 동일한 스탯/타겟팅으로 출발해 좌표가 완전히 겹친 채로 움직이는 문제(육안상 "적이
-        // 하나로 뭉쳐 보임")를 해결한다. 실제 공간 탐색(반경 안 이웃 찾기)은 spatialQuery에 위임한다 -
-        // BattleCharacterUnit은 "얼마나 빨리 밀려날지"(SeparationSpeed)만 알고, "누가 이웃인지 어떻게
-        // 찾을지"는 몰라도 된다(OCP - 전투 규모가 커져 공간 분할 구현체로 교체해도 이 클래스는 무변경).
-        // 이동 뒤 겹침 정리 - 캐릭터끼리 밀어내기 다음에 장애물 빼내기(안전망, 기획 71번 §4-13)를 둬야 밀려서 마차
-        // 안에 머무는 일이 없다.
-        private void ResolveOverlaps(IReadOnlyList<IBattleCombatant> sameSideUnits, float deltaTime)
+        // 이동 뒤 겹침 정리 - 유닛끼리 밀어내기(양 진영, 설계 161 §5.1) 다음에 장애물 빼내기(안전망, 기획 71번 §4-13)를 둬야 밀려서 마차 안에 머무는
+        // 일이 없다. 공격 중에도 밀린다.
+        private void ResolveOverlaps(float deltaTime)
         {
-            ApplySeparation(sameSideUnits, deltaTime);
+            Position += crowd.ComputePushVelocity(this, Position) * deltaTime;
             Position = obstacleNavigator.ResolvePenetration(Position);
         }
 
-        private void ApplySeparation(IReadOnlyList<IBattleCombatant> sameSideUnits, float deltaTime)
+        // 앞을 막는 유닛을 먼저 비켜 갈 자리를 정하고, 그 자리로 가는 길을 마차·시설 조향이 다시 고친다 - 움직이지 않는 장애물이 마지막에 우선한다.
+        private Vector2 Steer(Vector2 destination, IDamageable ignored, float deltaTime)
         {
-            var pushOut = spatialQuery.ComputeSeparationPush(this, Position, SeparationRadius, sameSideUnits);
-            if (pushOut != Vector2.zero)
-            {
-                Position += pushOut * SeparationSpeed * deltaTime;
-            }
+            var waypoint = crowd.FindWaypoint(this, Position, destination, ignored, deltaTime, ref crowdState);
+            return obstacleNavigator.Steer(Position, waypoint, ignored, ref avoidanceState);
         }
 
         // 괴수 타입 전용 지속 재생(기획 08번 §13.1) - 교전/도주/복귀 상태와 무관하게 항상 적용한다.
@@ -536,7 +532,7 @@ namespace Game.Core
         // 원점 기준 방향만 쓰면, 정작 자신을 위협하는 적이 옆이나 앞쪽에 있어도 그걸 등지지 않고
         // 엉뚱한 방향으로 도망칠 수 있다 - 두 방향을 합치면 "전장 밖으로" + "위협을 등지고"가 함께
         // 반영된다. 두 방향이 서로 상쇄되거나(반대로 정확히 겹침) 애초에 계산할 수 없는(원점 위치+
-        // 주변에 적 없음) 예외적 경우만 무작위 방향으로 대체한다(ApplySeparation의 겹침 처리와 동일한 패턴).
+        // 주변에 적 없음) 예외적 경우만 무작위 방향으로 대체한다(UnitCrowd의 겹침 처리와 동일한 패턴).
         private Vector2 ComputeFleeDirection(IReadOnlyList<IDamageable> targets)
         {
             var awayFromCenter = Position.sqrMagnitude > 0.0001f ? Position.normalized : Vector2.zero;
@@ -561,7 +557,7 @@ namespace Game.Core
             // 도주도 마차·시설을 피한다(기획 71번 §4-11). 목적지가 없어 도주 방향 앞의 가상 목적지로 조향만 받는다 -
             // 이동 거리 누적(도주 완료 판정)은 실제 이동량 그대로다. 뷰 연출용 FleeVelocity는 원래 방향 유지.
             var probe = Position + fleeDirection * ObstacleAvoidanceTuning.FleeProbeDistance;
-            var direction = obstacleNavigator.Steer(Position, probe, null, ref avoidanceState);
+            var direction = Steer(probe, null, deltaTime);
             Position += direction * step;
             fledDistance += step;
 

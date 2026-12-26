@@ -16,12 +16,13 @@ namespace Game.Core.Editor
     /// </summary>
     public sealed class BattleBatchArena : IDisposable
     {
-        private const float TickSeconds = 1f / 60f;
+        public const float TickSeconds = 1f / 60f;
         // 이 시간을 넘으면 끝나지 않는 전투로 본다.
         private const float MaxSeconds = 300f;
 
         private readonly GameObject host;
         private readonly LiveBattleSimulationRule rule;
+        private readonly BattleBatchMotionProbe probe = new();
         private BattleSimulationLoop simulation;
 
         public BattleBatchScenarioResult Result { get; }
@@ -127,6 +128,15 @@ namespace Game.Core.Editor
             }
             foreach (var enemy in enemies) enemy.OnFled += () => record.EnemiesFled++;
 
+            var units = allies.Concat(enemies).ToList();
+            var positions = new Vector2?[units.Count];
+            var engaged = false;
+            foreach (var unit in units) unit.OnAttackStarted += _ => engaged = true;
+            record.Overlap = new BattleBatchOverlapMeter(units.Count, TickSeconds);
+            probe.BeginBattle(units);
+            record.OverlapCauses = new BattleBatchOverlapCauses(units, probe, TickSeconds);
+            record.Motion = new BattleBatchMotionMeter(units, TickSeconds);
+
             var ticks = 0;
             var maxTicks = Mathf.CeilToInt(MaxSeconds / TickSeconds);
             // 판정 순서는 실제 규칙의 Update와 같다 - 같은 틱에 양쪽 조건이 겹치면 승리.
@@ -134,6 +144,10 @@ namespace Game.Core.Editor
             {
                 simulation.Tick(TickSeconds);
                 ticks++;
+                for (var i = 0; i < units.Count; i++) positions[i] = units[i].IsAlive && !units[i].IsFleeing ? units[i].Position : null;
+                record.Overlap.Sample(positions, allies.Count, engaged, ticks * TickSeconds);
+                record.OverlapCauses.Sample();
+                record.Motion.Sample(engaged);
             }
 
             record.Seconds = ticks * TickSeconds;

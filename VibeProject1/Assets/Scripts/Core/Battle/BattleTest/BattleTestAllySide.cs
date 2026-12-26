@@ -49,7 +49,7 @@ namespace Game.Core
             var tacticsBehaviors = BuildTacticsBehaviors(entry, context);
             return new BattleCharacterUnit(entry.Position, isAlly: true, stats, damageFormula, Morale, WaveCoordinator, spatialQuery, context.FleeTravelDistance, tacticsBehaviors,
                 icon: art.ArtPlaceholderOf(UnitKindKey(entry.Kind)), art: unitArt, attackTiming: art.ReadTiming(UnitKindKey(entry.Kind), unitArt.Controller),
-                projectileLauncher: context.ProjectileLauncher);
+                projectileLauncher: context.ProjectileLauncher, crowd: context.Crowd);
         }
 
         private static string UnitKindKey(BattleTestUnitKind kind) => kind.ToMercenaryClass();

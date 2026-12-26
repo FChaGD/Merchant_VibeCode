@@ -50,7 +50,7 @@ namespace Game.Core
             var unitArt = art.Find(ArtKindOf(entry));
             return new BattleCharacterUnit(entry.Position, isAlly: false, stats, damageFormula, Morale, WaveCoordinator, spatialQuery, context.FleeTravelDistance, icon: art.ArtPlaceholderOf(UnitKindKey(entry.Kind)),
                 art: unitArt, attackTiming: art.ReadTiming(ArtKindOf(entry), unitArt.Controller),
-                projectileLauncher: context.ProjectileLauncher);
+                projectileLauncher: context.ProjectileLauncher, crowd: context.Crowd);
         }
 
         // 그림·타격 시점은 항목마다 한 번 뽑은 외형으로 찾는다. 대체 도형은 적 타입(UnitKindKey) 그대로.

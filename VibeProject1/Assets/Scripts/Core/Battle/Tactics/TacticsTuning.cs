@@ -36,7 +36,7 @@ namespace Game.Core
         // 유닛보다 먼저 앞서나가지 않도록 함.
         public const float LineAdvanceSpeedMetersPerSecond = 1.5f;
         // DispersePositioningStrategy(산개) - 동료 원거리딜러와 이 거리 이상 벌어지도록 반발한다.
-        // ApplySeparation.SeparationRadius(1m, 단순 겹침 방지)보다 커야 실제로 "퍼지는" 효과가 보인다
+        // UnitCrowdTuning.PushRadius(1m, 단순 겹침 방지)보다 커야 실제로 "퍼지는" 효과가 보인다
         // (Docs/설계/12번 §13.2).
         public const float DisperseRadiusMeters = 2.5f;
         // SurroundRing(포위, §13.3′ 재설계) - 유닛 콜리전이 없어(물리 시스템 부재) "링까지 남은

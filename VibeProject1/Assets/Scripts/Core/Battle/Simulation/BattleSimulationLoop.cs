@@ -27,6 +27,8 @@ namespace Game.Core
         // 적 표적 후보에 더할 추가 대상(마차 잔해, 설계 79번 §3.3) - 화물 원장이 들고 있는 살아 있는 목록 참조라 전투 중
         // 잔해가 생기면 다음 틱부터 자연히 후보가 된다. 배틀 테스트·화물 없는 전투는 빈 목록.
         private readonly IReadOnlyList<IDamageable> extraEnemyTargets;
+        // 전투 유닛끼리의 밀어내기·옆 돌기(설계 161) - 유닛 생성자에 넘긴 것과 같은 인스턴스. 없으면 null(유닛도 NullUnitCrowd).
+        private readonly UnitCrowd crowd;
         private int aliveAllyCount;
         private int aliveEnemyCount;
         private readonly int totalWagonCount;
@@ -61,9 +63,10 @@ namespace Game.Core
             List<IBattleCombatant> allies, List<IBattleCombatant> enemies, List<BattleProtectedUnit> protectedUnits,
             float fieldRadius, float spawnRadius, FrontlineFormationCoordinator frontlineCoordinator, RangedSurroundCoordinator rangedSurroundCoordinator,
             MoraleWaveCoordinator allyWaveCoordinator, MoraleWaveCoordinator enemyWaveCoordinator,
-            IReadOnlyList<IDamageable> extraEnemyTargets = null, BattleProjectileSystem projectiles = null)
+            IReadOnlyList<IDamageable> extraEnemyTargets = null, BattleProjectileSystem projectiles = null, UnitCrowd crowd = null)
         {
             Projectiles = projectiles;
+            this.crowd = crowd;
             this.extraEnemyTargets = extraEnemyTargets ?? System.Array.Empty<IDamageable>();
             this.allies = allies;
             this.enemies = enemies;
@@ -80,6 +83,11 @@ namespace Game.Core
             // 사망(OnDied)과 도주(OnFled) 둘 다 "전장에서 사라짐"이므로 둘 다 카운트를 줄인다(기획 §7.4).
             foreach (var ally in allies) SubscribeDeathAndFlee(ally, isAlly: true);
             foreach (var enemy in enemies) SubscribeDeathAndFlee(enemy, isAlly: false);
+            if (crowd != null)
+            {
+                foreach (var ally in allies) crowd.Register(ally);
+                foreach (var enemy in enemies) crowd.Register(enemy);
+            }
             foreach (var unit in protectedUnits)
             {
                 if (unit.Kind == ProtectedUnitKind.Wagon)
@@ -127,6 +135,7 @@ namespace Game.Core
                 aliveEnemyCount++;
             }
             SubscribeDeathAndFlee(unit, isAlly);
+            crowd?.Register(unit);
         }
 
         public IReadOnlyList<IBattleCombatant> Allies => allies;
@@ -159,6 +168,7 @@ namespace Game.Core
                 return;
             }
 
+            crowd?.BeginTick(deltaTime);
             // 방진선 재편성은 각 유닛 Tick 전에 실행돼야 한다(Docs/설계/12번 §12.2/§12.4) - 이번 틱
             // BlockingPositioningStrategy가 참조할 슬롯 위치를 유닛이 움직이기 전에 먼저 확정해둔다.
             frontlineCoordinator.Update(deltaTime, allies, protectedUnits);

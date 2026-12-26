@@ -19,6 +19,9 @@ namespace Game.Core.Editor
         public float[] HpRatio;
         public int WagonsDestroyed;
         public int FacilitiesDestroyed;
+        public BattleBatchOverlapMeter Overlap;
+        public BattleBatchOverlapCauses OverlapCauses;
+        public BattleBatchMotionMeter Motion;
     }
 
     public sealed class BattleBatchScenarioResult

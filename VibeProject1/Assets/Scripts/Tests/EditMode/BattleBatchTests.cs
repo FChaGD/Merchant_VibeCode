@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Game.Core.Editor;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Game.Core.Tests
 {
@@ -69,6 +70,41 @@ namespace Game.Core.Tests
             StringAssert.Contains("/ Blocking /", arena.Result.Settings);
             arena.Result.Records.Add(arena.RunBattle(1));
             StringAssert.Contains("| 시험 | 1 |", BattleBatchReport.Build(new[] { arena.Result }, 0));
+            StringAssert.Contains("| 적끼리 | 교전 중 |", BattleBatchReport.Build(new[] { arena.Result }, 0));
+        }
+
+        [Test]
+        public void Overlap_IsSplitByPairKindAndPhase_AndSkipsAbsentUnits()
+        {
+            var meter = new BattleBatchOverlapMeter(4, 0.5f);
+            // 아군 2, 적 2. 첫 공격 전에는 적 둘이 같은 자리에서 출발한다.
+            meter.Sample(new Vector2?[] { new(0f, 0f), new(2f, 0f), new(9f, 0f), new(9f, 0f) }, 2, false, 0.5f);
+            // 교전: 적끼리 0.4m, 아군 1과 적 1이 0.2m. 다음 틱에는 적 1이 죽어 빠진다.
+            for (var i = 0; i < 2; i++) meter.Sample(new Vector2?[] { new(0f, 0f), new(2f, 0f), new(2f, 0.2f), new(2f, 0.6f) }, 2, true, 1f + i);
+            meter.Sample(new Vector2?[] { new(0f, 0f), new(2f, 0f), null, new(2f, 0.6f) }, 2, true, 3f);
+
+            var spawn = meter.Get(BattleBatchPairKind.Enemies, false);
+            Assert.AreEqual((2, 2, 2, 1), (spawn.UnitTicks, spawn.OverlappedUnitTicks, spawn.DeepUnitTicks, spawn.PeakPairs));
+            var enemies = meter.Get(BattleBatchPairKind.Enemies, true);
+            Assert.AreEqual((4, 4, 0, 1), (enemies.UnitTicks, enemies.OverlappedUnitTicks, enemies.DeepUnitTicks, enemies.PeakPairs));
+            Assert.AreEqual(1f, enemies.LongestSeconds, 0.001f, "등장 때의 겹침은 교전 지속 시간에 넣지 않는다");
+            Assert.AreEqual(1f, enemies.PeakSeconds, 0.001f);
+            var opponents = meter.Get(BattleBatchPairKind.Opponents, true);
+            Assert.AreEqual((11, 4, 4), (opponents.UnitTicks, opponents.OverlappedUnitTicks, opponents.DeepUnitTicks));
+            Assert.AreEqual(0.2f, opponents.MinDistance, 0.001f);
+            Assert.AreEqual(0, meter.Get(BattleBatchPairKind.Allies, true).PeakPairs);
+        }
+
+        [Test]
+        public void Motion_IsMeasured_AndCrowdRuleKeepsUnitsApart()
+        {
+            var records = Run(Scenario("Wagon01 Warrior01 Warrior02 ShieldBearer01", "Marauder", 12), 4);
+            Assert.Greater(records[0].Overlap.Get(BattleBatchPairKind.Enemies, false).PeakPairs, 50, "적은 한 점에서 등장한다");
+            Assert.Greater(records.Sum(r => r.Motion.ApproachTicks), 0);
+            Assert.Greater(records.Sum(r => r.Motion.MovingTicks), 0);
+            Assert.Less((float)records.Sum(r => r.Motion.OverlappedTicks) / records.Sum(r => r.Motion.UnitTicks), 0.01f, "교전 중 겹침 1% 미만(설계 161 §7)");
+            // 원인 분해가 실제 밀어내기를 읽는지 - 한 점에서 등장한 적은 밀려서만 벌어지므로 반드시 상한에 닿는다.
+            Assert.IsTrue(records.All(r => r.Motion.MaxSpeed > UnitCrowdTuning.MaxPushSpeed));
         }
 
         [Test]
