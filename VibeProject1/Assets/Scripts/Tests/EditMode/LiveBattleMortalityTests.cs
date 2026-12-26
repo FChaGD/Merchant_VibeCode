@@ -102,7 +102,7 @@ namespace Game.Core.Tests
             foreach (var ally in new List<IBattleCombatant>(simulation.Allies)) ally.TakeDamage(9999f, enemy);
             for (var i = 0; i < 2000 && !simulation.IsAllyWiped; i++) simulation.Tick(0.05f);
             rule.ResumeSimulation();
-            Call(rule, "Update");
+            rule.AdvanceFrame(BattleTickClock.TickSeconds * 1.5f);
 
             Assert.IsNotNull(result, "전투가 끝나 결과를 냈다");
             Assert.AreEqual(BattleOutcome.Defeat, result.Value.Outcome);

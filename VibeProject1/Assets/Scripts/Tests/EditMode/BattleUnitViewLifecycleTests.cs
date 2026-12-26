@@ -18,6 +18,8 @@ namespace Game.Core.Tests
         {
             public FakeUnit(bool isAlly, float maxHp) { IsAlly = isAlly; MaxHp = maxHp; CurrentHp = maxHp; }
             public Vector2 Position { get; set; }
+            public Vector2 PreviousPosition { get; set; }
+            public void CapturePreviousPosition() => PreviousPosition = Position;
             public bool IsAlive { get; set; } = true;
             public float Defense => 0f;
             public float MaxHp { get; }
@@ -579,6 +581,45 @@ namespace Game.Core.Tests
             WalkLeft(unit, 2);
             animator.Update(0f);
             Assert.IsTrue(animator.GetCurrentAnimatorStateInfo(0).IsName(UnitAnimatorNames.Run));
+        }
+
+        // 설계 162 - 화면이 틱보다 잦으면 틱이 없는 프레임이 생긴다. 그 프레임에도 두 틱 사이를 그리고 이동으로 판정해야 한다.
+        private void RunInterpolated(Action<float> eachFrame)
+        {
+            var unit = new FakeUnit(isAlly: true, maxHp: 100f) { AnimatorController = MakeControllerWith(), Position = Vector2.zero };
+            var clock = new BattleTickClock();
+            view.Bind(unit, null, clock);
+            for (var i = 0; i < 40; i++)
+            {
+                clock.Run(BattleTickClock.TickSeconds / 4f, () => { unit.CapturePreviousPosition(); unit.Position += Vector2.right * 0.05f; return true; });
+                eachFrame(Mathf.Lerp(unit.PreviousPosition.x, unit.Position.x, clock.Alpha));
+            }
+        }
+
+        [Test]
+        public void Interpolated_DrawsBetweenTicks()
+        {
+            AttachArt();
+            var update = typeof(BattleCharacterUnitView).GetMethod("Update", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            RunInterpolated(expectedX =>
+            {
+                update.Invoke(view, null);
+                Assert.AreEqual(expectedX, go.transform.position.x, 1e-4f);
+            });
+        }
+
+        [Test]
+        public void Interpolated_MovementIsJudgedFromDrawnPosition()
+        {
+            AttachArt();
+            var movement = (MovementStateTracker)typeof(BattleCharacterUnitView).GetField("movement", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(view);
+            var last = typeof(MovementStateTracker).GetField("lastPosition", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            RunInterpolated(expectedX =>
+            {
+                Tick(BattleTickClock.TickSeconds / 4f);
+                Assert.AreEqual(expectedX, ((Vector2)last.GetValue(movement)).x, 1e-4f);
+            });
+            Assert.IsTrue(movement.IsMoving);
         }
 
         [Test]

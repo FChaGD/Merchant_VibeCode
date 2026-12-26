@@ -33,7 +33,7 @@ namespace Game.Core.Tests
             public void RedirectMove(string unitId, int newTargetSlotIndex, IReadOnlyList<int> pathSlotIndices, float requiredSeconds, float elapsedSeconds, int partialSegmentIndex, float partialSegmentWeight) { }
             public void Cancel(string unitId) { }
             public void PauseAll() => Calls.Add("PauseAll");
-            public void ResumeAdding() => Calls.Add("ResumeAdding");
+            public void AdvanceAdding(float seconds) { }
             public void ResumeAll() => Calls.Add("ResumeAll");
             public void ForceCompleteAll() { }
             public event Action<FormationActivity> OnActivityCompleted { add { } remove { } }
@@ -69,7 +69,7 @@ namespace Game.Core.Tests
             a.Calls.Clear();
             s.Calls.Clear();
 
-            c.Release(TripHaltReason.Battle);   // 전투 중 배치 재개(ResumeAdding)를 되돌려야 한다
+            c.Release(TripHaltReason.Battle);   // 이벤트가 남아 있으면 배치가 흐르지 않아야 한다
 
             Assert.IsTrue(c.IsHalted);
             CollectionAssert.AreEqual(new[] { "PauseAll" }, a.Calls);

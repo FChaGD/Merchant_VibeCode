@@ -41,6 +41,8 @@ namespace Game.Core
         public float FieldRadius { get; }
         // 이번 전투의 투사체(설계 128 §5.4) - 유닛과 같은 전투 규칙이 만든 인스턴스. 화면이 발사·소멸 이벤트를 구독한다. 없으면 null(원거리도 즉시 피해).
         public BattleProjectileSystem Projectiles { get; }
+        // 이 전투의 틱 진행(설계 162) - 규칙이 프레임마다 돌리고 화면이 보간 비율을 읽는다. 실행기처럼 Tick을 직접 부르면 쓰지 않는다.
+        public BattleTickClock Clock { get; } = new();
         // 전투 결과가 확정됐는지(EndCombat) - 이후 Tick은 캐릭터 행동(이동·공격·사기·재생)을 멈추고 투사체만 피해 없이 날린다.
         public bool CombatEnded { get; private set; }
 
@@ -162,6 +164,10 @@ namespace Game.Core
 
         public void Tick(float deltaTime)
         {
+            // 결과 확정 뒤에도 맞춘다 - 멈춘 유닛에 직전 위치가 남으면 화면이 두 위치 사이를 떤다(설계 162 §5.3).
+            foreach (var unit in allies) unit.CapturePreviousPosition();
+            foreach (var unit in enemies) unit.CapturePreviousPosition();
+
             if (CombatEnded)
             {
                 Projectiles?.Tick(deltaTime);

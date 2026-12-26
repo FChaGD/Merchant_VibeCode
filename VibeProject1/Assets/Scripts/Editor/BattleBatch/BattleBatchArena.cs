@@ -16,7 +16,8 @@ namespace Game.Core.Editor
     /// </summary>
     public sealed class BattleBatchArena : IDisposable
     {
-        public const float TickSeconds = 1f / 60f;
+        // 게임과 같은 틱 간격 - 다르면 전투 결과가 달라진다(설계 162 §3).
+        public const float TickSeconds = BattleTickClock.TickSeconds;
         // 이 시간을 넘으면 끝나지 않는 전투로 본다.
         private const float MaxSeconds = 300f;
 
@@ -139,7 +140,7 @@ namespace Game.Core.Editor
 
             var ticks = 0;
             var maxTicks = Mathf.CeilToInt(MaxSeconds / TickSeconds);
-            // 판정 순서는 실제 규칙의 Update와 같다 - 같은 틱에 양쪽 조건이 겹치면 승리.
+            // 판정 순서는 실제 규칙의 틱 처리와 같다 - 같은 틱에 양쪽 조건이 겹치면 승리.
             while (!simulation.IsEnemyWiped && !simulation.IsDefeated && ticks < maxTicks)
             {
                 simulation.Tick(TickSeconds);

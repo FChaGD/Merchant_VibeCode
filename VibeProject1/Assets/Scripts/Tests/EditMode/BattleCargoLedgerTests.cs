@@ -23,6 +23,8 @@ namespace Game.Core.Tests
         private sealed class FakeEnemy : IBattleCombatant
         {
             public Vector2 Position => Vector2.zero;
+            public Vector2 PreviousPosition => Vector2.zero;
+            public void CapturePreviousPosition() { }
             public bool IsAlive => true;
             public float Defense => 0f;
             public float MaxHp => 1f;

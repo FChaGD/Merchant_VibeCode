@@ -24,6 +24,9 @@ namespace Game.Core
         public Vector2 Direction { get; private set; }
         // 0(발사) → 1(도착). 대상이 멀어지면 줄 수 있다 - 화면의 활 위치 보정 감쇠용.
         public float Progress { get; private set; }
+        // 직전 틱의 위치·진행률 - 화면이 틱 사이를 보간할 때 쓴다(설계 162).
+        public Vector2 PreviousPosition { get; private set; }
+        public float PreviousProgress { get; private set; }
 
         private Vector2 aimPoint;
         private float speed;
@@ -42,11 +45,15 @@ namespace Game.Core
             launchDistance = toTarget.magnitude;
             Direction = launchDistance > 0f ? toTarget / launchDistance : Vector2.right;
             Progress = 0f;
+            PreviousPosition = Position;
+            PreviousProgress = 0f;
         }
 
         /// <summary>한 틱 이동. 도착하면 true - 남은 거리가 이번 이동 거리 이하일 때(충돌 반경 없음).</summary>
         internal bool Advance(float deltaTime)
         {
+            PreviousPosition = Position;
+            PreviousProgress = Progress;
             // 대상이 살아 있는 동안만 따라간다(유도). 사망·디스폰 뒤에는 마지막 위치로 날아가 사라진다(기획 122 §9.3).
             if (Target.IsAlive) aimPoint = Target.Position;
             var toAim = aimPoint - Position;

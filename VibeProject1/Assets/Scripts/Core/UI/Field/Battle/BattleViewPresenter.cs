@@ -27,13 +27,15 @@ namespace Game.Core
 
         private ComponentPool<BattleCharacterUnitView> characterPool = new();
         private ComponentPool<BattleProtectedUnitView> protectedPool = new();
-        // Field 배치 시간(설계 25번 §6.3) 전투 중 신규 소환 유령 - get-or-create 재사용(매 틱 갱신되므로
+        // Field 배치 시간(설계 25번 §6.3) 전투 중 신규 소환 유령 - get-or-create 재사용(매 프레임 갱신되므로
         // 파괴 후 재생성하면 낭비가 크다).
         private readonly List<BattlePendingReinforcementView> activeReinforcementViews = new();
 
         // 투사체 표시(설계 128 §5.5) - 시뮬레이션 투사체의 발사·소멸 이벤트로 화살 뷰를 풀에서 꺼내고 돌려놓는다.
         // 프리팹 없이 이번 씬 컨테이너에 비활성 원본을 하나 만들어 복제한다(인스톨러·씬 편집 불필요).
         private BattleProjectileSystem projectiles;
+        // 이번 전투의 틱 진행 - 유닛·투사체 뷰가 틱 사이를 보간한다(설계 162).
+        private IBattleTickReader clock;
         private BattleProjectileView projectileTemplate;
         private ComponentPool<BattleProjectileView> projectilePool = new();
         private readonly Dictionary<BattleProjectile, BattleProjectileView> projectileViews = new();
@@ -83,6 +85,7 @@ namespace Game.Core
         private void Present(BattleSimulationLoop simulation)
         {
             ClearAll();
+            clock = simulation.Clock;
             BindProjectiles(simulation.Projectiles);
             // 유닛을 스폰하기 전에 이번 전투의 전장 크기로 카메라/배경을 먼저 리셋한다(기획 §5) -
             // 리셋 시점을 스폰 직전으로 맞춰야 이전 전투의 확대 상태/타일 배치가 새 유닛에 잠깐이라도
@@ -100,7 +103,7 @@ namespace Game.Core
             var parent = isAlly ? allyContainer : enemyContainer;
             if (characterViewPrefab == null || parent == null) return null;
             var view = characterPool.Rent(characterViewPrefab, parent);
-            view.Bind(unit, Release);
+            view.Bind(unit, Release, clock);
             // 구독 해제는 뷰의 Unbind가 한다(반환·전체 정리 공통).
             view.OnAttackEffectRequested += HandleAttackEffectRequested;
             characterViews[unit] = view;
@@ -133,7 +136,7 @@ namespace Game.Core
             }
         }
 
-        // Field 배치 시간(설계 25번 §6.3) - 전투 중 진행 상태가 바뀔 때마다(매 틱) 전체 목록을 받아
+        // Field 배치 시간(설계 25번 §6.3) - 전투 중 매 프레임 전체 목록을 받아
         // get-or-create로 재사용한다. 개수가 줄면 남는 인스턴스는 숨기기만 하고 파괴하지 않는다.
         private void HandlePendingReinforcementsChanged(IReadOnlyList<PendingReinforcementInfo> pending)
         {
@@ -200,7 +203,7 @@ namespace Game.Core
             }
             var view = projectilePool.Rent(projectileTemplate, allyContainer);
             var flipped = characterViews.TryGetValue(projectile.Shooter, out var shooterView) && shooterView.LastAttackFlipped;
-            view.Bind(projectile, projectile.Shooter.Art.Projectile, flipped, projectile.Shooter.IsAlly);
+            view.Bind(projectile, projectile.Shooter.Art.Projectile, flipped, projectile.Shooter.IsAlly, clock);
             projectileViews[projectile] = view;
         }
 
@@ -220,7 +223,11 @@ namespace Game.Core
 
         private void HandleProjectileFinished(BattleProjectile projectile, bool hit)
         {
-            if (!projectileViews.Remove(projectile, out var view)) return;
+            if (projectileViews.Remove(projectile, out var view)) view.FinishOnNextTick(ReleaseProjectile);
+        }
+
+        private void ReleaseProjectile(BattleProjectileView view)
+        {
             view.Unbind();
             projectilePool.Return(view);
         }

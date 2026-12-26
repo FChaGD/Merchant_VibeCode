@@ -9,11 +9,13 @@ namespace Game.Core
     /// 기획 08번 문서 §11 Placeholder 사양 - 단색 사각형으로 BattleCharacterUnit 1기를 표현한다.
     /// 월드 오브젝트(SpriteRenderer) 기반이다(Docs/설계/13-2026-08-29-전투뷰_월드오브젝트_전환_아키텍처.md -
     /// UGUI Screen Space Overlay와 시뮬레이션 좌표계의 스케일 차이가 커서 Scene 뷰 디버그 도구 등이
-    /// 화면 구석에 조그맣게 그려지는 문제로 전환됨). 이동은 매 프레임 Position을 그대로 따라가고,
-    /// 공격/피격/사망/도주는 유닛이 발행하는 이벤트에 반응해서만 처리한다(폴링 없음).
+    /// 화면 구석에 조그맣게 그려지는 문제로 전환됨). 이동은 매 프레임 직전 틱과 현재 틱 위치 사이를
+    /// 그리고(설계 162), 공격/피격/사망/도주는 유닛이 발행하는 이벤트에 반응해서만 처리한다(폴링 없음).
     /// 풀에서 재사용된다(Docs/Refactor/2026-10-26_씬전용.md A-1·A-2) - 사망·도주 페이드가 끝나면 파괴하지 않고 onFinished로 반환을 알리고,
     /// 반환 전 Unbind가 구독·코루틴·연출 상태를 되돌린다. 다음 Bind가 색·크기를 새 유닛 기준으로 다시 쓴다.
+    /// 전투 규칙의 Update가 이번 프레임의 틱을 돌린 뒤에 그려야 해서 실행 순서를 뒤로 둔다.
     /// </summary>
+    [DefaultExecutionOrder(100)]
     public class BattleCharacterUnitView : MonoBehaviour
     {
         [SerializeField] private SpriteRenderer bodyRenderer;
@@ -47,6 +49,9 @@ namespace Game.Core
         private static readonly Color DeathTintColor = new(0.75f, 0.05f, 0.05f, 1f);
 
         private IBattleCombatant unit;
+        private IBattleTickReader clock;
+        // 화면에 그리는 위치 - 걷기·방향 판정도 이 값을 쓴다. 틱 위치를 쓰면 틱이 없는 프레임을 멈춘 것으로 본다(설계 162 §6.2).
+        private Vector2 DrawnPosition => clock == null ? unit.Position : Vector2.Lerp(unit.PreviousPosition, unit.Position, clock.Alpha);
         private Color baseColor;
         // 투사체 색은 그림 유닛(baseColor 흰색)이어도 진영 색을 유지한다.
         private Color factionColor;
@@ -91,10 +96,12 @@ namespace Game.Core
         }
 
         /// <param name="onFinished">사망·도주 페이드가 끝났을 때 - 풀 반환. null이면 예전처럼 스스로 파괴한다.</param>
-        public void Bind(IBattleCombatant unit, Action<BattleCharacterUnitView> onFinished)
+        /// <param name="clock">이번 전투의 틱 진행. null이면 보간 없이 현재 위치를 그린다.</param>
+        public void Bind(IBattleCombatant unit, Action<BattleCharacterUnitView> onFinished, IBattleTickReader clock = null)
         {
             if (bodyRenderer == null) bodyRenderer = GetComponent<SpriteRenderer>();
             this.unit = unit;
+            this.clock = clock;
             this.onFinished = onFinished;
             // unit.Icon = 유닛 시각 정의의 그림 대체 도형(설계 130 - 직업·적 타입별 흰 도형). 없으면(라이브러리 미배선) 단색 사각형.
             // 흰색 스프라이트라 아래 진영 틴트가 그대로 곱해져 도형과 무관하게 색 구분은 유지된다. 그림이 있으면 BindBodyVisual이 몸을 숨긴다.
@@ -128,6 +135,7 @@ namespace Game.Core
                 unit.OnFled -= HandleFled;
             }
             unit = null;
+            clock = null;
             onFinished = null;
             OnAttackEffectRequested = null;
             StopAllCoroutines();
@@ -148,7 +156,7 @@ namespace Game.Core
         private void Update()
         {
             if (unit == null || !unit.IsAlive) return;
-            transform.position = ToWorld(unit.Position);
+            transform.position = ToWorld(DrawnPosition);
             UpdateSortingOrder();
             gaugeView?.Tick();
             if (usesArt) TickAnimation();
@@ -231,10 +239,11 @@ namespace Game.Core
         private void TickAnimation(float deltaTime)
         {
             var changed = false;
-            if (movement.Update(unit.Position, deltaTime)) changed |= animState.SetMoving(movement.IsMoving);
+            var position = DrawnPosition;
+            if (movement.Update(position, deltaTime)) changed |= animState.SetMoving(movement.IsMoving);
             changed |= animState.Tick(deltaTime);
-            var turned = facing.Move(unit.Position.x - lastFacingPosition.x);
-            lastFacingPosition = unit.Position;
+            var turned = facing.Move(position.x - lastFacingPosition.x);
+            lastFacingPosition = position;
             if (changed) PlayState(animState.Current);
             else if (turned && animState.Current != UnitAnimState.Attack) ApplyTurn(animState.Current);
         }

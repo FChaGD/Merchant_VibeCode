@@ -7,6 +7,10 @@ namespace Game.Core
     public interface IBattleCombatant : IDamageable
     {
         bool IsAlly { get; }
+        // 직전 틱이 시작될 때의 위치 - 화면이 틱 사이를 보간할 때만 쓴다(설계 162). 전투 계산은 읽지 않는다.
+        Vector2 PreviousPosition { get; }
+        // 루프가 매 틱 맨 앞에서 부른다 - 직전 위치를 현재 위치로 맞춘다.
+        void CapturePreviousPosition();
         bool IsFleeing { get; }
         // 도주 방향×이동속도 - OnFled 이후 뷰가 시뮬레이션 Tick 없이도 같은 방향으로 계속 이동하는
         // 페이드아웃 연출을 만들 수 있도록 하는 뷰 전용 힌트(Icon/MaxHp와 같은 성격). 도주 시작 전에는

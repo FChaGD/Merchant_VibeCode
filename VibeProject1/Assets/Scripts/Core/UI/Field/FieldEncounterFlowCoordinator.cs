@@ -117,8 +117,8 @@ namespace Game.Core
                                                       // 승리/도주)에 다시 켠다 - 정리 단계 ①~③ 동안은 계속 꺼 둔다.
             // 정지 조율자가 있으면 전투 판정 시점에 이미 활동까지 멈췄다(설계 87번 §6.2) - 없을 때만 예전처럼 직접 멈춘다.
             if (tripSignals?.Halt == null) fieldActivityRepository?.PauseAll(); // Field 배치/이동 전부 일시정지(설계 25번 §8.1) -
-                                                      // Adding은 전투 시작 시 LiveBattleSimulationRule.ResumeSimulation()이
-                                                      // 다시 재개한다(§8.2), Moving은 전투 종료까지 계속 멈춰 있는다.
+                                                      // Adding은 전투가 시작되면 LiveBattleSimulationRule이 전투 틱으로
+                                                      // 직접 진행시킨다(설계 162 §6.4), Moving은 전투 종료까지 계속 멈춰 있는다.
             isTransitioning = true;
             warningView.Show();
             coroutineRunner.StartCoroutine(TransitionAfterWarning());

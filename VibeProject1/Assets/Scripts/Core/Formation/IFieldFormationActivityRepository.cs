@@ -33,7 +33,8 @@ namespace Game.Core
         void Cancel(string unitId);
 
         void PauseAll();       // 인카운터 발생 시(기획 20번 §3.2/§3.3 공통)
-        void ResumeAdding();   // 전투 시작 시 - Adding만 재개
+        // 전투 중 - 일시정지된 Adding만 전투 틱으로 진행시킨다(설계 162 §6.4). 프레임 시간으로 흐르면 합류 시점이 프레임에 따라 달라진다.
+        void AdvanceAdding(float seconds);
         void ResumeAll();      // 전투 종료 후 승리/도주 - 나머지(Moving)도 재개
         void ForceCompleteAll(); // 전투 종료 후 패배(도주 제외) - 전부 즉시 완료 처리
 

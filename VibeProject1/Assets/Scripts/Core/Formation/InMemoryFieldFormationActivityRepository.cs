@@ -91,11 +91,11 @@ namespace Game.Core
             foreach (var activity in activities) activity.IsPaused = true;
         }
 
-        public void ResumeAdding()
+        public void AdvanceAdding(float seconds)
         {
-            foreach (var activity in activities)
+            for (var i = activities.Count - 1; i >= 0; i--)
             {
-                if (activity.Kind == FormationActivityKind.Adding) activity.IsPaused = false;
+                if (activities[i].Kind == FormationActivityKind.Adding) Advance(activities[i], seconds);
             }
         }
 
@@ -121,12 +121,14 @@ namespace Game.Core
                 var activity = activities[i];
                 if (activity.IsPaused) continue;
 
-                activity.ElapsedSeconds += Time.deltaTime;
-                if (activity.ElapsedSeconds >= activity.RequiredSeconds)
-                {
-                    Complete(activity);
-                }
+                Advance(activity, Time.deltaTime);
             }
+        }
+
+        private void Advance(FormationActivity activity, float seconds)
+        {
+            activity.ElapsedSeconds += seconds;
+            if (activity.ElapsedSeconds >= activity.RequiredSeconds) Complete(activity);
         }
 
         private void Complete(FormationActivity activity)

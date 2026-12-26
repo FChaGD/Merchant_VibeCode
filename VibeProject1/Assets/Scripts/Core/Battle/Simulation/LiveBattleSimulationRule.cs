@@ -92,6 +92,8 @@ namespace Game.Core
         // Evaluate()가 매 전투 시작 시 다시 true로 세팅하고, ResumeSimulation()이 걷힘 완료 시
         // false로 풀어준다(FieldEncounterFlowCoordinator 참고).
         private bool paused;
+        // 매 프레임 대리자를 새로 만들지 않게 보관한다.
+        private Func<bool> runTick;
 
         public event Action<BattleSimulationLoop> OnSimulationBuilt;
         public event Action<IBattleCombatant> OnAllySpawnedMidBattle;
@@ -136,31 +138,44 @@ namespace Game.Core
         }
 
         // BattleManager.ResumeSimulation()이 IPausableBattleSimulation으로 캐스팅해 호출한다. 이
-        // 시점이 곧 "전투 시작"이라(커튼이 완전히 걷힌 뒤) Field 배치 활동 중 Adding만 재개한다 -
-        // Moving은 전투가 끝날 때까지 계속 일시정지 상태로 남는다(기획 20번 §3.3, 설계 25번 §8.2).
+        // 시점이 곧 "전투 시작"이라(커튼이 완전히 걷힌 뒤) 여기서부터 Field 배치 활동 중 Adding이 흐른다. 저장소의 프레임 갱신은
+        // 멈춰 두고 RunTick이 틱마다 직접 진행시킨다(설계 162 §6.4) - Moving은 전투가 끝날 때까지 멈춰 있다(기획 20번 §3.3).
         public void ResumeSimulation()
         {
             paused = false;
-            fieldActivityRepository?.ResumeAdding();
+            fieldActivityRepository?.PauseAll();
         }
 
         // 결과 정리 마무리에서 이동 뷰로 전환할 때(FinishStep). 다음 전투는 Evaluate가 새 루프를 만든다.
         public void StopSimulation() => simulation = null;
 
-        private void Update()
+        private void Update() => AdvanceFrame(Time.deltaTime);
+
+        /// <summary>화면 한 프레임 - 경과 시간만큼 고정 틱을 돌린다(설계 162 §5.2). 테스트가 프레임 간격을 정해 부른다.</summary>
+        internal void AdvanceFrame(float elapsed)
         {
             if (simulation == null || paused) return;
 
-            // 결과 확정 뒤에도 이동 뷰 전환(StopSimulation)까지 돈다 - 루프가 캐릭터 행동을 멈추고 투사체만 피해 없이 날린다(EndCombat).
-            simulation.Tick(Time.deltaTime);
-            if (resultReported) return;
-            NotifyPendingReinforcements();
-
-            if (simulation.IsEnemyWiped) Report(BattleOutcome.Victory);
-            else if (simulation.IsDefeated) Report(BattleOutcome.Defeat);
+            simulation.Clock.Run(elapsed, runTick ??= RunTick);
+            if (simulation != null && !resultReported) NotifyPendingReinforcements();
         }
 
-        // 전투 중(정비창 UI를 열 수 없는 상태)에도 "곧 합류할 아군"을 알 수 있게, 매 틱 진행 중인
+        // 결과 확정 뒤에도 이동 뷰 전환(StopSimulation)까지 돈다 - 루프가 캐릭터 행동을 멈추고 투사체만 피해 없이 날린다(EndCombat).
+        // 결과 통지가 전투를 정지·교체할 수 있어, 같은 전투가 계속되는지 돌려준다.
+        private bool RunTick()
+        {
+            var current = simulation;
+            if (!resultReported) fieldActivityRepository?.AdvanceAdding(BattleTickClock.TickSeconds);
+            current.Tick(BattleTickClock.TickSeconds);
+            if (!resultReported)
+            {
+                if (current.IsEnemyWiped) Report(BattleOutcome.Victory);
+                else if (current.IsDefeated) Report(BattleOutcome.Defeat);
+            }
+            return simulation == current && !paused;
+        }
+
+        // 전투 중(정비창 UI를 열 수 없는 상태)에도 "곧 합류할 아군"을 알 수 있게, 매 프레임 진행 중인
         // Adding 활동 전부를 세계 좌표로 환산해 넘긴다(사용자 확정 2026-09-05, 기획 20번 §1 원안의
         // "정비창 UI 안에서만 표시"보다 넓은 범위 - 설계 25번 §6.3). 마차/시설은 애초에 전투 중
         // 합류를 지원하지 않으므로(BuildSingleAlly가 Character만 다룸, §6.1) 제외한다.

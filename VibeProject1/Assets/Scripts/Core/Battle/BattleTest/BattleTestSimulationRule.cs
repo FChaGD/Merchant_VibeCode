@@ -75,6 +75,8 @@ namespace Game.Core
         private Action<BattleResult> onResult;
         private bool resultReported;
         private bool paused;
+        // 매 프레임 대리자를 새로 만들지 않게 보관한다.
+        private Func<bool> runTick;
 
         // 전투 도중 Spawn이 재사용해야 하는, BuildSimulation() 시점에만 지역 변수로 살았던 값들을
         // 필드로 승격한 것 - LiveBattleSimulationRule과 갈라지는 핵심 지점. 사기/파동은 진영 객체가 든다.
@@ -103,8 +105,8 @@ namespace Game.Core
         private readonly IEncounterSpawnPointSelector enemySetupSpawnSelector = new UniformRandomSpawnPointSelector();
 
         public bool IsRunning => simulation != null;
-        // 승패가 이미 갈렸는데 리셋 없이 "시작"을 다시 누른 경우를 위한 신호 - Update()가
-        // resultReported==true인 동안 계속 틱을 건너뛰므로, 컨트롤러가 이 값을 보고 재개 대신
+        // 승패가 이미 갈렸는데 리셋 없이 "시작"을 다시 누른 경우를 위한 신호 - 결과가
+        // 나온 전투는 투사체만 움직이고 다시 싸우지 않으므로, 컨트롤러가 이 값을 보고 재개 대신
         // 새로 시작해야 함을 판단한다.
         public bool IsFinished => resultReported;
         public float AllyMoraleValue => allySide?.Morale?.CurrentValue ?? 0f;
@@ -268,13 +270,21 @@ namespace Game.Core
         private void Update()
         {
             if (simulation == null || paused) return;
+            simulation.Clock.Run(Time.deltaTime, runTick ??= RunTick);
+        }
 
-            // 결과 확정 뒤에도 리셋·다음 전투(이 씬에는 이동 뷰가 없다)까지 돈다 - 캐릭터는 멈추고 투사체만 피해 없이 날아간다(EndCombat).
-            simulation.Tick(Time.deltaTime);
-            if (resultReported) return;
-
-            if (simulation.IsEnemyWiped) Report(BattleOutcome.Victory);
-            else if (simulation.IsAllyWiped) Report(BattleOutcome.Defeat);
+        // 고정 틱 하나(설계 162 §5.2, 실제 전투 규칙과 같은 구조). 결과 확정 뒤에도 리셋·다음 전투(이 씬에는 이동 뷰가 없다)까지 돈다 -
+        // 캐릭터는 멈추고 투사체만 피해 없이 날아간다(EndCombat). 같은 전투가 계속되는지 돌려준다.
+        private bool RunTick()
+        {
+            var current = simulation;
+            current.Tick(BattleTickClock.TickSeconds);
+            if (!resultReported)
+            {
+                if (current.IsEnemyWiped) Report(BattleOutcome.Victory);
+                else if (current.IsAllyWiped) Report(BattleOutcome.Defeat);
+            }
+            return simulation == current && !paused;
         }
 
         private void Report(BattleOutcome outcome)

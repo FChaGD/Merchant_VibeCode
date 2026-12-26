@@ -26,6 +26,8 @@ namespace Game.Core
         private const float OccupiedReturnArrivalDistance = 1.5f;
 
         public Vector2 Position { get; private set; }
+        public Vector2 PreviousPosition { get; private set; }
+        public void CapturePreviousPosition() => PreviousPosition = Position;
         public bool IsAlly { get; }
         // hasLeftBattle이 true가 되면(도주 완료) 더 이상 전투 참가자가 아니다 - HP는 남아있어도 IsAlive는 false.
         public bool IsAlive => currentHp > 0f && !hasLeftBattle;
@@ -145,6 +147,7 @@ namespace Game.Core
         {
             this.canDie = canDie;
             Position = startPosition;
+            PreviousPosition = startPosition;
             IsAlly = isAlly;
             this.stats = stats;
             this.damageFormula = damageFormula;
