@@ -15,12 +15,13 @@ namespace Game.Core.Editor
             text.Append($"계산 시간 {elapsedSeconds:F1}초. 전투 시간·사망·도주·파괴는 한 판 평균이다. 미결은 300초 안에 끝나지 않은 판이다.\n\n");
             text.Append("| 조건 | 판수 | 승률 | 패배 | 미결 | 전투 시간(최소~최대) | 사망 | 도주 | 마차 파괴 | 시설 파괴 | 적 도주 |\n|---|---|---|---|---|---|---|---|---|---|---|\n");
             foreach (var result in results) AppendSummaryRow(text, result.Name, result.Records);
-            text.Append($"\n움직임(첫 공격 뒤). 겹침 = 누구와든 중심 간 {BattleBatchOverlapMeter.OverlapMeters}m 미만인 유닛·시간, 막힘 = 근접 유닛이 사거리 밖 대상에게 가는 중 거의 못 움직인 시간, 떨림 = 이동 방향이 뒤집힌 틱(전 구간).\n\n")
-                .Append("| 조건 | 전체 겹침 | 막힘 | 떨림 | 최고 속도 |\n|---|---|---|---|---|\n");
+            text.Append($"\n움직임(첫 공격 뒤). 겹침 = 누구와든 중심 간 {BattleBatchOverlapMeter.OverlapMeters}m 미만인 유닛·시간, 막힘 = 근접 유닛이 사거리 밖 대상에게 가는 중 거의 못 움직인 시간, 비비기 = 그 유닛이 움직이는데도 대상 쪽으로 가지 못한 시간(상대편 = 대상이 아닌 적과 붙어서, 나머지는 자리가 없어 같은 편 바깥을 도는 시간), 옆의 적 무시 = 그 유닛의 사거리 안에 다른 적이 있던 시간, 떨림 = 이동 방향이 뒤집힌 틱(전 구간).\n\n")
+                .Append("| 조건 | 전체 겹침 | 막힘 | 비비기(상대편) | 옆의 적 무시 | 떨림 | 최고 속도 |\n|---|---|---|---|---|---|---|\n");
             foreach (var result in results)
             {
                 var motions = result.Records.Select(r => r.Motion).ToList();
                 text.Append($"| {result.Name} | {Percent(motions.Sum(m => m.OverlappedTicks), motions.Sum(m => m.UnitTicks))} | {Percent(motions.Sum(m => m.StuckTicks), motions.Sum(m => m.ApproachTicks))}")
+                    .Append($" | {Percent(motions.Sum(m => m.JostleTicks), motions.Sum(m => m.ApproachTicks))}({Percent(motions.Sum(m => m.OpponentJostleTicks), motions.Sum(m => m.ApproachTicks))}) | {Percent(motions.Sum(m => m.IgnoredTicks), motions.Sum(m => m.ApproachTicks))}")
                     .Append($" | {Percent(motions.Sum(m => m.ReversedTicks), motions.Sum(m => m.MovingTicks))} | 초속 {motions.Max(m => m.MaxSpeed):F1}m |\n");
             }
             foreach (var result in results) AppendDetail(text, result);

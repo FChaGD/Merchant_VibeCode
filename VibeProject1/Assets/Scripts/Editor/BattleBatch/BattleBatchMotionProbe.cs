@@ -49,6 +49,8 @@ namespace Game.Core.Editor
             public Vector2 FindWaypoint(IBattleCombatant self, Vector2 position, Vector2 destination, IDamageable target, float deltaTime, ref UnitCrowdAvoidanceState state) =>
                 inner.FindWaypoint(self, position, destination, target, deltaTime, ref state);
 
+            public int GetOrder(IBattleCombatant self) => inner.GetOrder(self);
+
             public bool IsOccupied(IBattleCombatant self, Vector2 point) => inner.IsOccupied(self, point);
         }
     }

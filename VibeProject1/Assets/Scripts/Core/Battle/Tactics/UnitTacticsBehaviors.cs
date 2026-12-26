@@ -12,7 +12,7 @@ namespace Game.Core
     {
         public IActivityRadiusZone RadiusZone { get; }
         public IEnemyRecognitionTracker RecognitionTracker { get; }
-        public ITargetSelector TargetSelector { get; }
+        public IEnemyTargetSelector TargetSelector { get; }
         public IPositioningStrategy PositioningStrategy { get; }
         public ISelfPreservationModifier SelfPreservationModifier { get; }
         public IPursuitPolicy PursuitPolicy { get; }
@@ -31,7 +31,7 @@ namespace Game.Core
         public HealerTactics Healer { get; }
 
         public UnitTacticsBehaviors(
-            IActivityRadiusZone radiusZone, IEnemyRecognitionTracker recognitionTracker, ITargetSelector targetSelector,
+            IActivityRadiusZone radiusZone, IEnemyRecognitionTracker recognitionTracker, IEnemyTargetSelector targetSelector,
             IPositioningStrategy positioningStrategy, ISelfPreservationModifier selfPreservationModifier, IPursuitPolicy pursuitPolicy,
             Vector2 homePosition, IActivityRadiusZone fieldBoundaryZone, string roleGroup, string positioning,
             HealerTactics healer = null)

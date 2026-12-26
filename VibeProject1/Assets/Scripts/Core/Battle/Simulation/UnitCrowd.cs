@@ -14,6 +14,7 @@ namespace Game.Core
         {
             public IBattleCombatant Unit;
             public Vector2 LastPosition;
+            public Vector2 Velocity;
             public float Speed;
         }
 
@@ -48,7 +49,8 @@ namespace Game.Core
                 }
                 var position = member.Unit.Position;
                 grid.Move(id, position);
-                member.Speed = lastDeltaTime > 0f ? (position - member.LastPosition).magnitude / lastDeltaTime : 0f;
+                member.Velocity = lastDeltaTime > 0f ? (position - member.LastPosition) / lastDeltaTime : Vector2.zero;
+                member.Speed = member.Velocity.magnitude;
                 member.LastPosition = position;
             }
             lastDeltaTime = deltaTime;
@@ -76,6 +78,7 @@ namespace Game.Core
 
         public Vector2 FindWaypoint(IBattleCombatant self, Vector2 position, Vector2 destination, IDamageable target, float deltaTime, ref UnitCrowdAvoidanceState state)
         {
+            state.Blocker = null;
             var toDestination = destination - position;
             var destinationDistance = toDestination.magnitude;
             if (destinationDistance < 0.0001f) return destination;
@@ -85,7 +88,7 @@ namespace Game.Core
             var isSpot = target == null || (target.Position - destination).sqrMagnitude >= UnitCrowdTuning.PushRadius * UnitCrowdTuning.PushRadius;
             if (isSpot && destinationDistance <= UnitCrowdTuning.AvoidRadius && IsTaken(self, destination)) return position;
 
-            if (!TryFindBlocker(self, position, destination, isSpot, target, out var toBlocker, out var blockerRadius, out var leftCrowd, out var rightCrowd))
+            if (!TryFindBlocker(self, position, destination, isSpot, target, out var blocker, out var toBlocker, out var blockerRadius, out var leftCrowd, out var rightCrowd))
             {
                 state.ClearSeconds += deltaTime;
                 if (state.ClearSeconds > UnitCrowdTuning.SideMemorySeconds)
@@ -99,10 +102,16 @@ namespace Game.Core
             state.ClearSeconds = 0f;
             state.BlockedSeconds = isSpot && destinationDistance <= UnitCrowdTuning.UnreachableDistance ? state.BlockedSeconds + deltaTime : 0f;
             if (state.IsSpotUnreachable) return position;
+            var isOpponent = blocker.Unit.IsAlly != self.IsAlly;
+            if (isOpponent && !isSpot) state.Blocker = blocker.Unit;
+            // 다가오는 상대와는 둘 다 자기 오른쪽으로 비켜야 엇갈린다. 이미 고른 쪽이 있어도 바꾼다 - 남겨 두면 같은 편으로 비켜 함께 옆으로 밀려간다(설계 163 §5.3).
+            if (isOpponent && blocker.Speed > UnitCrowdTuning.MovingAllySpeed && Vector2.Dot(blocker.Velocity, toBlocker) < 0f) state.Side = -1;
             if (state.Side == 0) state.Side = ChooseSide(forward, toBlocker, leftCrowd, rightCrowd);
             var distance = toBlocker.magnitude;
             return position + ComputeAvoidDirection(toBlocker, distance, blockerRadius, forward, state.Side) * Mathf.Max(1f, distance);
         }
+
+        public int GetOrder(IBattleCombatant self) => idsByUnit.TryGetValue(self, out var id) ? id : 0;
 
         public bool IsOccupied(IBattleCombatant self, Vector2 point)
         {
@@ -135,10 +144,11 @@ namespace Game.Core
 
         // 진행 방향 앞에서 길을 막는 가장 가까운 유닛. 좌우 혼잡도는 길을 막지 않는 옆 유닛까지 센다 - 돌아 들어갈 쪽이 붐비는지 보려고.
         private bool TryFindBlocker(IBattleCombatant self, Vector2 position, Vector2 destination, bool isSpot, IDamageable target,
-            out Vector2 toBlocker, out float blockerRadius, out float leftCrowd, out float rightCrowd)
+            out Member blocker, out Vector2 toBlocker, out float blockerRadius, out float leftCrowd, out float rightCrowd)
         {
             var destinationDistance = (destination - position).magnitude;
             var forward = (destination - position) / destinationDistance;
+            blocker = null;
             toBlocker = default;
             blockerRadius = UnitCrowdTuning.AvoidRadius;
             leftCrowd = rightCrowd = 0f;
@@ -168,6 +178,7 @@ namespace Game.Core
                 }
                 if (Mathf.Abs(lateral) >= radius || distance >= nearest) continue;
                 nearest = distance;
+                blocker = member;
                 toBlocker = offset;
                 blockerRadius = radius;
             }

@@ -17,6 +17,9 @@ namespace Game.Core
         /// </summary>
         Vector2 FindWaypoint(IBattleCombatant self, Vector2 position, Vector2 destination, IDamageable target, float deltaTime, ref UnitCrowdAvoidanceState state);
 
+        /// <summary>전투 안에서의 유닛 순번. 유닛마다 계산 시점을 나눌 때 쓴다.</summary>
+        int GetOrder(IBattleCombatant self);
+
         /// <summary>다른 유닛이 이 자리를 차지해 밀어내기 때문에 들어설 수 없는지.</summary>
         bool IsOccupied(IBattleCombatant self, Vector2 point);
     }
@@ -29,6 +32,8 @@ namespace Game.Core
         public float ClearSeconds;
         // 자리 가까이에서 막혀 있던 시간.
         public float BlockedSeconds;
+        // 공격하러 가는 길을 막은 상대편. 없거나 같은 편이 막았거나 대열 자리로 가는 길이면 null. 유닛이 공격 대상을 바꿀지 정할 때 읽는다(설계 163).
+        public IBattleCombatant Blocker;
         /// <summary>둘러싸여 들어갈 수 없는 자리라 멈춰 있는지. 길이 트이거나 자리가 멀어지면 풀린다.</summary>
         public readonly bool IsSpotUnreachable => BlockedSeconds > UnitCrowdTuning.UnreachableSeconds;
     }
@@ -42,6 +47,7 @@ namespace Game.Core
 
         public Vector2 ComputePushVelocity(IBattleCombatant self, Vector2 position) => Vector2.zero;
         public Vector2 FindWaypoint(IBattleCombatant self, Vector2 position, Vector2 destination, IDamageable target, float deltaTime, ref UnitCrowdAvoidanceState state) => destination;
+        public int GetOrder(IBattleCombatant self) => 0;
         public bool IsOccupied(IBattleCombatant self, Vector2 point) => false;
     }
 }

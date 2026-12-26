@@ -10,6 +10,8 @@ namespace Game.Core
     /// </summary>
     public interface IPursuitPolicy
     {
+        /// <summary>사거리 안에 동급인 적이 있어도 쫓던 대상을 유지하는지(기획 12 §2.3) - 추살만 true.</summary>
+        bool LocksTarget => false;
         bool ShouldDisengage(float deltaTime, bool isOutsideRadius, bool justLandedHit);
         // HoldPosition만 실제로 zone 경계 안으로 당긴다 - 나머지 4개는 desiredDestination을 그대로
         // 반환한다(반경 밖 이동 자체는 허용).

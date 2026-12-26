@@ -152,12 +152,15 @@ namespace Game.Core.Tests
         [Test]
         public void BlockedAttacker_ReachesTarget_AroundLineOfOpponents()
         {
-            // 적 하나가 가운데 줄에 막힌 대상에게 간다. 줄은 1m 간격이라 사이로 지나갈 수 없다. 맞으면 때린 쪽으로 대상을 바꾸므로 줄은 공격하지 않게 사거리 0으로 둔다.
-            var wall = Enumerable.Range(-2, 5).Select(i => Unit(5f, i, true, range: 0f)).ToList();
-            var target = Unit(8f, 0f, true);
-            var attacker = Unit(0f, 0.1f, false, speed: 3f);
+            // 아군 하나가 줄에 막힌 대상에게 간다. 줄은 1m 간격이라 사이로 지나갈 수 없다. 맞으면 때린 쪽으로 대상을 바꾸므로 줄은 공격하지 않게 사거리 0으로 둔다.
+            // 추살이라 옆을 지나는 줄로 대상을 바꾸지 않는다. 정상적으로 돌아가는 중에 "1초 막힘"(설계 163)으로 오판하지 않는지도 함께 본다.
+            var tactics = UnitTacticsBehaviorsFactory.Build(new UnitTacticsProfile("OneSecondDelay", "FieldWide", "HuntToKill", "Nearest", "Charge", "Resilient", Vector2.zero, "Frontline"),
+                50f, 60f, query, frontline, new RangedSurroundCoordinator(50f, frontline));
+            var wall = Enumerable.Range(-2, 5).Select(i => Unit(5f, i, false, range: 0f)).ToList();
+            var target = Unit(8f, 0f, false);
+            var attacker = Unit(0f, 0.1f, true, speed: 3f, tactics: tactics);
             typeof(BattleCharacterUnit).GetField("target", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(attacker, target);
-            var loop = Loop(wall.Append(target), new[] { attacker });
+            var loop = Loop(new[] { attacker }, wall.Append(target));
             var closest = float.MaxValue;
             for (var t = 0f; t < 10f && Vector2.Distance(attacker.Position, target.Position) > 1.5f; t += Step)
             {
@@ -165,6 +168,7 @@ namespace Game.Core.Tests
                 closest = Mathf.Min(closest, wall.Min(w => Vector2.Distance(w.Position, attacker.Position)));
             }
             Assert.LessOrEqual(Vector2.Distance(attacker.Position, target.Position), 1.5f, "돌아서 닿는다");
+            Assert.AreSame(target, attacker.CurrentTarget);
             Assert.Greater(closest, 0.5f, "줄을 뚫고 지나가지 않는다");
         }
 

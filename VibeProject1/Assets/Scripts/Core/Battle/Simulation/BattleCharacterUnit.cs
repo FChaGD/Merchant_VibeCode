@@ -10,7 +10,7 @@ namespace Game.Core
     /// 사이클)·§7.1~§7.3(사기 동기화·도주)을 구현한다. 타겟 고정(살아있는 타겟이 있는 동안 재탐색하지
     /// 않음)은 매 프레임 O(n) 재탐색을 피하기 위한 의도된 선택이라, "가장 가까운 적"이 엄밀히는 "타겟
     /// 획득 시점 기준 최근접"으로 완화되어 적용된다 - 단, 사거리 밖에서(접근 중) 피격당하면 예외적으로
-    /// 재탐색한다(retargetRequested, Docs/설계/06번 §10-9). 공간 탐색(최근접 타겟·근접 반발)은
+    /// 재탐색하고(retargetRequested, Docs/설계/06번 §10-9), 접근 중 사거리 안에 동급 이상인 적이 있으면 바꾼다(RefreshTarget, 설계 163). 공간 탐색(최근접 타겟·근접 반발)은
     /// IUnitSpatialQuery에 위임한다 - 전투 규모가 커져 탐색 방식을 공간 분할로 바꿔도 이 클래스는
     /// 무변경이다(OCP).
     ///
@@ -117,6 +117,9 @@ namespace Game.Core
         // 소비한다(기획 08번 §5.1-1, 설계 06번 §10-9). "누구로" 재탐색할지는 그대로, "언제"만 이 플래그로
         // 하나 더 열어준다.
         private bool retargetRequested;
+        // 접근 중 옆의 적으로 바꿀 시점(설계 163). 순번은 루프가 유닛을 등록한 뒤에야 알 수 있어 첫 교전 틱에 만든다.
+        private TargetRefreshState? targetRefresh;
+        private readonly List<IDamageable> inRangeBuffer = new();
         private float attackCooldown;
         // 공격 시작부터 피해까지의 시간 = 공격 클립의 타격 프레임 전까지 시간(설계 124 §4 A안). 화면과 같은 데이터에서 계산해
         // 칼이 닿는 프레임에 피해가 들어간다. 그림 없는 유닛은 0이라 기존처럼 같은 틱에 피해.
@@ -217,7 +220,7 @@ namespace Game.Core
         }
 
         // 최근접 스티키 타겟팅, 사거리 밖이면 직진 접근, 안이면 공격 - 단 사거리 밖에서 피격당하면
-        // retargetRequested(§5.1-1)로 재탐색한다.
+        // retargetRequested(§5.1-1)로 재탐색하고, 접근 중에는 옆의 적으로 바꿀 수 있다(RefreshTarget, 설계 163).
         private void TickEngageWithoutTactics(float deltaTime, IReadOnlyList<IDamageable> targets)
         {
             if (target is not { IsAlive: true } || retargetRequested)
@@ -228,6 +231,7 @@ namespace Game.Core
                 // §7.6 체크 이벤트 2 - 타겟 (재)결정 시. 못 찾은 동안은 매 틱 이 분기를 지나므로 반드시 찾은 뒤에만 판정한다.
                 TryRollFleeCheck();
             }
+            RefreshTarget(deltaTime, targets);
 
             var distance = (target.Position - Position).magnitude;
             if (distance > stats.Range)
@@ -244,7 +248,8 @@ namespace Game.Core
 
         // 방향성 지시가 적용되는 아군 동작. 스티키 타겟팅은 그대로 유지한다 - 타겟이 죽었거나,
         // IPursuitPolicy가 이탈을 트리거했거나, retargetRequested(사거리 밖에서 피격, §5.1-1)일
-        // 때만 재선택한다(매 틱 재선택하지 않음, Docs/설계/12번 §7 점검 이력 - 최적화).
+        // 때만 재선택한다(매 틱 재선택하지 않음, Docs/설계/12번 §7 점검 이력 - 최적화). 접근 중에는 옆의 적으로
+        // 바꿀 수 있다(RefreshTarget, 설계 163).
         private void TickEngageWithTactics(float deltaTime, IReadOnlyList<IDamageable> allEnemies, IReadOnlyList<IBattleCombatant> sameSideUnits)
         {
             var recognized = tacticsBehaviors.RecognitionTracker.TickAndGetRecognized(deltaTime, allEnemies, tacticsBehaviors.RadiusZone);
@@ -257,6 +262,7 @@ namespace Game.Core
                 // §7.6 체크 이벤트 2 - 타겟 (재)결정 시. 못 찾은 동안은 매 틱 이 분기를 지나므로 반드시 찾은 뒤에만 판정한다.
                 TryRollFleeCheck();
             }
+            RefreshTarget(deltaTime, recognized);
 
             var isOutsideRadius = !tacticsBehaviors.RadiusZone.Contains(Position);
             var justLandedHit = TryAttack(deltaTime, target);
@@ -267,6 +273,46 @@ namespace Game.Core
                 Disengage(recognized);
             }
         }
+
+        // 접근 중에 옆의 적으로 대상을 바꾼다(기획 08 §5.1-2, 설계 163 §5.1). 대상이 사거리 안이면 유지한다 - 교전 중 대상이 흔들리지 않게.
+        // 도주 판정(§7.6)은 하지 않는다 - 확인이 잦아 도주가 늘어난다.
+        private void RefreshTarget(float deltaTime, IReadOnlyList<IDamageable> candidates)
+        {
+            var blocker = crowdState.Blocker is { IsAlive: true, IsFleeing: false } opponent ? opponent : null;
+            crowdState.Blocker = null;
+            var refresh = targetRefresh ?? TargetRefreshState.Create(crowd.GetOrder(this));
+            var isCheckDue = refresh.AdvanceCheck(deltaTime);
+            var distance = (target.Position - Position).magnitude;
+            if (distance <= stats.Range)
+            {
+                refresh.ResetBlocked();
+            }
+            else if (!IsAttacking)
+            {
+                var canSwap = tacticsBehaviors is not { PursuitPolicy: { LocksTarget: true } };
+                var better = canSwap && (isCheckDue || (blocker != null && IsInRange(blocker) && IsAtLeastAsGoodAsTarget(blocker))) ? FindBetterInRange(candidates) : null;
+                // 몸으로 막고 있는 상대라 아직 인식하지 못했어도 공격한다.
+                if (better == null && refresh.AdvanceBlocked(deltaTime, target, distance, blocker != null)) better = blocker;
+                if (better != null) target = better;
+            }
+            targetRefresh = refresh;
+        }
+
+        // 전투 유닛만 본다. 마차·시설까지 넣으면 아군에게 가던 적이 지나치는 마차로 대상을 바꾼다 - 비비기와 무관한 변화다.
+        private IDamageable FindBetterInRange(IReadOnlyList<IDamageable> candidates)
+        {
+            inRangeBuffer.Clear();
+            foreach (var candidate in candidates)
+            {
+                if (candidate is IBattleCombatant { IsAlive: true, IsFleeing: false } && IsInRange(candidate)) inRangeBuffer.Add(candidate);
+            }
+            var best = tacticsBehaviors != null ? tacticsBehaviors.TargetSelector.Select(Position, inRangeBuffer) : spatialQuery.FindNearest(Position, inRangeBuffer);
+            return best != null && IsAtLeastAsGoodAsTarget(best) ? best : null;
+        }
+
+        private bool IsInRange(IDamageable other) => (other.Position - Position).sqrMagnitude <= stats.Range * stats.Range;
+        // 방향성 지시가 없으면 최근접 기준이라 사거리 안의 적이 언제나 낫다.
+        private bool IsAtLeastAsGoodAsTarget(IDamageable candidate) => tacticsBehaviors == null || tacticsBehaviors.TargetSelector.IsAtLeastAsGood(candidate, target);
 
         // 치유사 교전(기획 156) - 공격 주기·사거리·타격 지연은 공격과 같은 경로(TryAttack)를 쓰고, 대상과 위치만 HealerTactics가 정한다.
         // 다친 아군이 없으면 공격하지 않고 위치만 잡는다(§6-7).

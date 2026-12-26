@@ -14,15 +14,38 @@ namespace Game.Core.Editor
         // 이보다 짧은 이동은 방향이 뒤집혀도 떨림으로 보지 않는다(1/60초에 1cm = 초속 0.6m).
         private const float MinTremorSpeed = 0.6f;
 
+        // 비비기(설계 163 §7) - 이 시간 동안 이만큼 움직였는데 대상 쪽으로는 거의 못 간 구간.
+        private const float JostleWindowSeconds = 0.5f;
+        private const float JostleMinTravel = 0.3f;
+        private const float JostleMaxProgress = 0.1f;
+        // 구간의 절반 이상 대상이 아닌 상대편이 이 안에 있었으면 상대편과 비빈 것으로 본다. 나머지는 자리가 없어 같은 편 바깥을 도는 이동이다.
+        private const float JostleContactMeters = 1.5f;
+
+        private struct ApproachWindow
+        {
+            public IDamageable Target;
+            // 구간을 시작할 때의 대상 위치 - 달아나는 대상을 쫓는 이동을 비비기로 세지 않는다.
+            public Vector2 TargetPosition;
+            public float StartDistance;
+            public float Travelled;
+            public int Ticks;
+            public int ContactTicks;
+        }
+
         private readonly IReadOnlyList<IBattleCombatant> units;
         private readonly float tickSeconds;
         private readonly Vector2[] lastPositions;
         private readonly Vector2[] lastMoves;
+        private readonly ApproachWindow[] windows;
 
         public int UnitTicks { get; private set; }
         public int OverlappedTicks { get; private set; }
         public int ApproachTicks { get; private set; }
         public int StuckTicks { get; private set; }
+        public int JostleTicks { get; private set; }
+        public int OpponentJostleTicks { get; private set; }
+        /// <summary>대상은 사거리 밖인데 다른 적이 사거리 안에 있던 틱.</summary>
+        public int IgnoredTicks { get; private set; }
         public int MovingTicks { get; private set; }
         public int ReversedTicks { get; private set; }
         public float MaxSpeed { get; private set; }
@@ -33,6 +56,7 @@ namespace Game.Core.Editor
             this.tickSeconds = tickSeconds;
             lastPositions = new Vector2[units.Count];
             lastMoves = new Vector2[units.Count];
+            windows = new ApproachWindow[units.Count];
             for (var i = 0; i < units.Count; i++) lastPositions[i] = units[i].Position;
         }
 
@@ -57,10 +81,45 @@ namespace Game.Core.Editor
                 if (!engaged) continue;
                 UnitTicks++;
                 if (IsOverlapped(unit)) OverlappedTicks++;
-                if (unit.IsHealer || unit.IsRanged || unit.CurrentTarget == null || Vector2.Distance(unit.CurrentTarget.Position, unit.Position) <= unit.Range + RangeMargin) continue;
+                if (unit.IsHealer || unit.IsRanged || unit.CurrentTarget == null || Vector2.Distance(unit.CurrentTarget.Position, unit.Position) <= unit.Range + RangeMargin)
+                {
+                    windows[i] = default;
+                    continue;
+                }
                 ApproachTicks++;
                 if (speed < StuckSpeed) StuckTicks++;
+                if (HasOtherOpponentWithin(unit, unit.Range)) IgnoredTicks++;
+                SampleJostle(ref windows[i], unit, move.magnitude);
             }
+        }
+
+        private void SampleJostle(ref ApproachWindow window, IBattleCombatant unit, float travelled)
+        {
+            if (window.Target != unit.CurrentTarget)
+            {
+                window = new ApproachWindow { Target = unit.CurrentTarget, TargetPosition = unit.CurrentTarget.Position, StartDistance = Vector2.Distance(unit.CurrentTarget.Position, unit.Position) };
+                return;
+            }
+            window.Travelled += travelled;
+            window.Ticks++;
+            if (HasOtherOpponentWithin(unit, JostleContactMeters)) window.ContactTicks++;
+            if (window.Ticks * tickSeconds < JostleWindowSeconds) return;
+            var progress = window.StartDistance - Vector2.Distance(window.TargetPosition, unit.Position);
+            if (window.Travelled >= JostleMinTravel && progress < JostleMaxProgress)
+            {
+                JostleTicks += window.Ticks;
+                if (window.ContactTicks * 2 >= window.Ticks) OpponentJostleTicks += window.Ticks;
+            }
+            window = default;
+        }
+
+        private bool HasOtherOpponentWithin(IBattleCombatant unit, float distance)
+        {
+            foreach (var other in units)
+            {
+                if (other.IsAlly != unit.IsAlly && !ReferenceEquals(other, unit.CurrentTarget) && IsFighting(other) && Vector2.Distance(other.Position, unit.Position) <= distance) return true;
+            }
+            return false;
         }
 
         private bool IsOverlapped(IBattleCombatant unit)

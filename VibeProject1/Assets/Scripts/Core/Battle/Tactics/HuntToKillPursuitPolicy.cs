@@ -9,6 +9,8 @@ namespace Game.Core
     /// </summary>
     public class HuntToKillPursuitPolicy : IPursuitPolicy
     {
+        public bool LocksTarget => true;
+
         public bool ShouldDisengage(float deltaTime, bool isOutsideRadius, bool justLandedHit) => false;
 
         public Vector2 ClampDestination(Vector2 desiredDestination, IActivityRadiusZone zone) => desiredDestination;

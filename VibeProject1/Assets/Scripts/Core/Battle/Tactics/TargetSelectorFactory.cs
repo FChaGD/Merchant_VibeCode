@@ -5,7 +5,7 @@ namespace Game.Core
     /// <summary>TargetPriority→구현체 매핑(OCP, Docs/설계/12번 §7).</summary>
     public static class TargetSelectorFactory
     {
-        public static ITargetSelector Create(string priority, IUnitSpatialQuery spatialQuery)
+        public static IEnemyTargetSelector Create(string priority, IUnitSpatialQuery spatialQuery)
         {
             return priority switch
             {
