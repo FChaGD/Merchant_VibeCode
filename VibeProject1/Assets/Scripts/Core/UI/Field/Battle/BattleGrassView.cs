@@ -158,7 +158,7 @@ namespace Game.Core
 
             var overhang = grassSet.HorizontalOverhang;
             var bounds = new Bounds();
-            bounds.SetMinMax(new Vector3(-overhang, -grassSet.VerticalJitter, -0.1f), new Vector3(width + overhang, grassSet.VerticalJitter + grassSet.MaxHeight, 0.1f));
+            bounds.SetMinMax(new Vector3(-overhang, -grassSet.VerticalJitter, -0.1f), new Vector3(width + overhang, grassSet.VerticalJitter + grassSet.MaxScreenHeight, 0.1f));
             mesh.bounds = bounds;
         }
     }

@@ -214,7 +214,8 @@ namespace Game.Core.Tests
             var applied = ApplySet(11);
             set.ApplyWindTo(applied, null);
             var lean = applied.GetVector("_WindLean");
-            Assert.AreEqual(0.5f, new Vector2(lean.x, lean.y).magnitude, 1e-4f);
+            Assert.AreEqual(1f, new Vector2(lean.x, lean.y).magnitude, 1e-4f);
+            Assert.AreEqual(0.5f, lean.z, 1e-4f);
             Assert.Greater(lean.x, 0f);
             Assert.Less(lean.y, 0f, "첫 방향은 왼쪽 위 → 오른쪽 아래");
             var flow = applied.GetVector("_WindFlow");
@@ -224,7 +225,27 @@ namespace Game.Core.Tests
             SetField(set, "windStrength", 0f);
             Assert.AreEqual(0.30f * 0.5f, windy - set.HorizontalOverhang, 1e-4f);
             set.ApplyWindTo(applied, null);
-            Assert.AreEqual(Vector4.zero, applied.GetVector("_WindLean"));
+            Assert.AreEqual(0f, applied.GetVector("_WindLean").z);
+        }
+
+        // 넓히지 않으면 화면 가장자리에서 풀이 갑자기 사라진다(Docs/설계/168번 §4.6).
+        [Test]
+        public void WindShape_PassesTuning_AndWidensBounds()
+        {
+            SetField(set, "depthLean", 0.5f);
+            SetField(set, "swayStrength", 0.1f);
+            SetField(set, "swaySpeed", 0.7f);
+            SetField(set, "windFrames", 12);
+            var applied = ApplySet(11);
+            set.ApplyWindTo(applied, null);
+            Assert.AreEqual(new Vector4(0.5f, 0.1f, 0.7f, 12f), applied.GetVector("_WindShape"));
+
+            var swaying = set.HorizontalOverhang;
+            Assert.AreEqual(0.30f * Mathf.Sqrt(1.25f), set.MaxScreenHeight, 1e-4f);
+            SetField(set, "swayStrength", 0f);
+            SetField(set, "depthLean", 0f);
+            Assert.AreEqual(0.30f * 0.1f, swaying - set.HorizontalOverhang, 1e-4f);
+            Assert.AreEqual(set.MaxHeight, set.MaxScreenHeight, 1e-5f);
         }
 
         [Test]

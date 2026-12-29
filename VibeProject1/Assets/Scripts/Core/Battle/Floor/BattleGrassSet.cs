@@ -20,6 +20,7 @@ namespace Game.Core
         private static readonly int JitterId = Shader.PropertyToID("_Jitter");
 
         private static readonly int WindLeanId = Shader.PropertyToID("_WindLean");
+        private static readonly int WindShapeId = Shader.PropertyToID("_WindShape");
         private static readonly int WindScaleId = Shader.PropertyToID("_WindScale");
         private static readonly int WindFlowId = Shader.PropertyToID("_WindFlow");
         // 경계 노이즈 B 채널 한 장에 들어 있는 물결 수 - 인스펙터의 물결 크기(m)를 텍스처 배율로 바꿀 때 쓴다. 노이즈 그림을 바꾸면 다시 잰다.
@@ -69,6 +70,14 @@ namespace Game.Core
         [SerializeField, Min(0.5f)] private float smallWaveSize = 3.7f;
         [Tooltip("물결이 지나가는 속도(m/초)")]
         [SerializeField, Min(0f)] private float windSpeed = 3f;
+        [Tooltip("앞뒤로 부는 바람에 풀이 화면 위아래로 기우는 정도. 0이면 옆으로만 눕는다")]
+        [SerializeField, Range(0f, 1f)] private float depthLean = 0.5f;
+        [Tooltip("바람이 잔잔해도 풀 끝이 오가는 거리 ÷ 풀 높이. 0이면 끈다")]
+        [SerializeField, Range(0f, 0.3f)] private float swayStrength = 0.06f;
+        [Tooltip("상시 흔들림이 1초에 오가는 횟수(포기마다 ±20% 다르다)")]
+        [SerializeField, Min(0f)] private float swaySpeed = 0.5f;
+        [Tooltip("바람을 1초에 몇 장으로 끊어 그릴지 - 손그림 애니메이션 느낌. 0이면 끊지 않는다")]
+        [SerializeField, Range(0, 60)] private int windFrames = 12;
 
         public Material Material => material;
         public int RowsPerTile => Mathf.Max(1, rowsPerTile);
@@ -77,7 +86,9 @@ namespace Game.Core
         public float MaxHeight => Mathf.Max(CommonMaxHeight, HasPoints ? PointMaxHeight : 0f);
         public float VerticalJitter => verticalJitter;
         /// <summary>줄 양 끝에서 포기 그림이 바닥 밖으로 나갈 수 있는 폭 - 화면 밖 판정이 끝 포기를 자르지 않게.</summary>
-        public float HorizontalOverhang => horizontalJitter + MaxHeight * (Aspect * 0.5f + windStrength);
+        public float HorizontalOverhang => horizontalJitter + MaxHeight * (Aspect * 0.5f + windStrength + swayStrength);
+        /// <summary>안쪽으로 기운 풀이 화면에서 닿는 최대 높이 - 길이를 유지해도 원근 때문에 원래 높이를 조금 넘는다(셰이더 LeanTip의 최댓값).</summary>
+        public float MaxScreenHeight => MaxHeight * Mathf.Sqrt(1f + depthLean * depthLean);
 
         public bool IsUsable => clumps != null && clumps.depth > 0 && material != null;
 
@@ -112,13 +123,14 @@ namespace Game.Core
             var hasAngles = windAngles != null && windAngles.Length > 0;
             var index = hasAngles && layout != null ? BattleGrassWind.DirectionIndex(layout.Map.Seed, layout.OriginX, layout.OriginY, windAngles.Length) : 0;
             var angle = hasAngles ? windAngles[index] : 0f;
-            var lean = BattleGrassWind.Direction(angle) * windStrength;
-            target.SetVector(WindLeanId, new Vector4(lean.x, lean.y, 0f, 0f));
+            var direction = BattleGrassWind.Direction(angle);
+            target.SetVector(WindLeanId, new Vector4(direction.x, direction.y, windStrength, 0f));
+            target.SetVector(WindShapeId, new Vector4(depthLean, swayStrength, swaySpeed, windFrames));
 
             var bigScale = 1f / (Mathf.Max(0.5f, bigWaveSize) * WavesPerNoiseTile);
             var smallScale = 1f / (Mathf.Max(0.5f, smallWaveSize) * WavesPerNoiseTile);
             target.SetVector(WindScaleId, new Vector4(bigScale, smallScale, 0f, 0f));
-            var big = BattleGrassWind.Direction(angle) * (windSpeed * bigScale);
+            var big = direction * (windSpeed * bigScale);
             var small = BattleGrassWind.Direction(angle + SmallWaveTurnDegrees) * (windSpeed * SmallWaveSpeedRatio * smallScale);
             target.SetVector(WindFlowId, new Vector4(big.x, big.y, small.x, small.y));
         }

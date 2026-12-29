@@ -24,7 +24,8 @@ Shader "Game/BattleGrass"
         _ToneDark ("Dark Tone (linear)", Vector) = (1, 1, 1, 1)
         _ToneLight ("Light Tone (linear)", Vector) = (1, 1, 1, 1)
         _ToneCut ("Tone Cuts (어두운 쪽, 밝은 쪽, 윤곽 흔들기)", Vector) = (-1, 2, 0, 0)
-        _WindLean ("Wind Lean (방향 x 세기)", Vector) = (0, 0, 0, 0)
+        _WindLean ("Wind Lean (방향 xy, 세기)", Vector) = (1, 0, 0, 0)
+        _WindShape ("Wind Shape (앞뒤 기울기, 흔들림 세기, 흔들림 회/초, 초당 장 수)", Vector) = (0, 0, 0, 0)
         _WindScale ("Wind Noise Scale (큰 물결, 작은 물결)", Vector) = (0.05, 0.1, 0, 0)
         _WindFlow ("Wind Noise Flow per Second (큰 xy, 작은 zw)", Vector) = (0, 0, 0, 0)
         _WindTime ("Wind Time (s)", Float) = 0
@@ -71,6 +72,7 @@ Shader "Game/BattleGrass"
                 float4 _ToneLight;
                 float4 _ToneCut;
                 float4 _WindLean;
+                float4 _WindShape;
                 float4 _WindScale;
                 float4 _WindFlow;
                 float _WindTime;
@@ -81,11 +83,30 @@ Shader "Game/BattleGrass"
 
             // 바람 세기(0~1, Docs/설계/168번 §3). 크기·속도·방향이 조금씩 다른 물결 두 장을 겹쳐 같은 무늬가 되풀이되지 않게 한다.
             // 두 장을 섞은 값은 0.5 근처에 몰려 있어, 그 구간을 0~1로 펴야 잔잔한 곳과 센 곳이 나뉜다.
-            float WindGust(float2 root)
+            float WindGust(float2 root, float time)
             {
-                float a = SAMPLE_TEXTURE2D_LOD(_EdgeNoise, sampler_EdgeNoise, root * _WindScale.x - _WindFlow.xy * _WindTime, 0).b;
-                float b = SAMPLE_TEXTURE2D_LOD(_EdgeNoise, sampler_EdgeNoise, root * _WindScale.y - _WindFlow.zw * _WindTime, 0).b;
+                float a = SAMPLE_TEXTURE2D_LOD(_EdgeNoise, sampler_EdgeNoise, root * _WindScale.x - _WindFlow.xy * time, 0).b;
+                float b = SAMPLE_TEXTURE2D_LOD(_EdgeNoise, sampler_EdgeNoise, root * _WindScale.y - _WindFlow.zw * time, 0).b;
                 return smoothstep(0.38, 0.62, a * 0.6 + b * 0.4);
+            }
+
+            // 포기의 기울기(화면 가로, 앞뒤. 위쪽이 +) - 바람과 상시 흔들림(Docs/설계/168번 §4).
+            // 시드당 무작위 값 16자리를 다 써서, 포기별 박자·빠르기·끊기는 순간은 높이 무작위 값에 서로 다른 큰 수를 곱한 소수부로 얻는다.
+            float2 WindLean(float2 root, float random)
+            {
+                float frameOffset = frac(random * 113.3);
+                float time = _WindShape.w > 0.0 ? (floor(_WindTime * _WindShape.w + frameOffset) - frameOffset) / _WindShape.w : _WindTime;
+                float rate = 0.8 + 0.4 * frac(random * 37.9);
+                float sway = sin(TWO_PI * (time * _WindShape.z * rate + frac(random * 61.7))) * _WindShape.y;
+                return _WindLean.xy * (WindGust(root, time) * _WindLean.z + sway);
+            }
+
+            // 기울기 → 풀 끝이 놓이는 곳(풀 높이 대비 가로, 세로). 풀 길이를 유지한 채 눕힌다 - 안쪽으로 기울 때 늘이면 유닛 몸통을 가린다.
+            float2 LeanTip(float2 lean)
+            {
+                lean *= min(1.0, 0.9 / max(length(lean), 1e-4));
+                float up = _WindShape.x > 0.0 ? max(0.1, sqrt(1.0 - dot(lean, lean)) + lean.y * _WindShape.x) : 1.0;
+                return float2(lean.x, up);
             }
 
             Varyings Vert(Attributes input)
@@ -119,11 +140,12 @@ Shader "Game/BattleGrass"
                 float4 splat = SAMPLE_TEXTURE2D_LOD(_Splat, sampler_Splat, (cell + 0.5) / _MapVerts, 0);
                 float2 noise = (SAMPLE_TEXTURE2D_LOD(_EdgeNoise, sampler_EdgeNoise, cell, 0).rg - 0.5) * 2.0 * _NoiseRange;
 
-                float height = lerp(heightRange.x, heightRange.y, Hash(id, salt + 12u));
+                float random = Hash(id, salt + 12u);
+                float height = lerp(heightRange.x, heightRange.y, random);
                 float width = height * _ClumpAspect;
                 // 뿌리는 고정하고 끝만 민다. 세기는 풀 높이 대비라 키 큰 풀이 더 많이 움직인다.
-                float lean = _WindLean.x * WindGust(root) * height * corner.y;
-                float3 world = float3(root.x + (corner.x - 0.5) * width + lean, root.y + corner.y * height, rowOrigin.z);
+                float2 tip = LeanTip(WindLean(root, random)) * height * corner.y;
+                float3 world = float3(root.x + (corner.x - 0.5) * width + tip.x, root.y + tip.y, rowOrigin.z);
                 o.positionCS = TransformWorldToHClip(world);
                 // 뿌리가 흙 위면 네 꼭짓점을 화면 밖 한 점으로 모아 그리지 않는다.
                 if (DirtSigned(splat.b, noise.r, _DirtAmp) > 0) o.positionCS = float4(2, 2, 2, 1);
