@@ -6,30 +6,16 @@ namespace Game.Core
     /// <summary>바닥 배치 맵 생성 조정 값(기획 119 §4.1·§6-2). 바닥 세트 데이터가 인스펙터 값을 담아 넘긴다.</summary>
     public readonly struct BattleFloorGenerationSettings
     {
-        public int GrassCount { get; }
-        public int WeedCount { get; }
-        public int FlowerCount { get; }
         public int DirtCount { get; }
         public float DirtRatio { get; }
-        public float GrassWeight { get; }
-        public float WeedWeight { get; }
-        public float FlowerWeight { get; }
         public float ClusterTiles { get; }
         public float DetailTiles { get; }
         public float DetailStrength { get; }
 
-        public BattleFloorGenerationSettings(int grassCount, int weedCount, int flowerCount, int dirtCount,
-            float dirtRatio, float grassWeight, float weedWeight, float flowerWeight,
-            float clusterTiles, float detailTiles, float detailStrength)
+        public BattleFloorGenerationSettings(int dirtCount, float dirtRatio, float clusterTiles, float detailTiles, float detailStrength)
         {
-            GrassCount = grassCount;
-            WeedCount = weedCount;
-            FlowerCount = flowerCount;
             DirtCount = dirtCount;
             DirtRatio = dirtRatio;
-            GrassWeight = grassWeight;
-            WeedWeight = weedWeight;
-            FlowerWeight = flowerWeight;
             ClusterTiles = clusterTiles;
             DetailTiles = detailTiles;
             DetailStrength = detailStrength;
@@ -37,10 +23,10 @@ namespace Game.Core
     }
 
     /// <summary>
-    /// 노이즈 → 꼭짓점 재질 판정(Docs/설계/121번 §4.2). 흙·잡초·꽃 모두 꼭짓점 단위다 - 경계 모양과 그림 변형은 셰이더가 정한다.
-    /// 흙과 잔디 계열은 서로 다른 노이즈 필드를 쓴다 - 같은 노이즈의 누적 구간이면 흙 바로 옆 구간 분류가 항상 흙 둘레에만 생긴다.
+    /// 노이즈 → 꼭짓점 재질 판정(Docs/설계/121번 §4.2). 흙이 아닌 곳은 모두 같은 풀밭이다(기획 164 §4-1).
+    /// 경계 모양과 그림 변형은 셰이더가 정한다.
     /// 비율 경계는 노이즈 값이 아니라 맵 안 표본의 분위수로 자른다 - 펄린 값 분포가 고르지 않아 값으로 자르면 비율이 어긋난다.
-    /// 그림이 0장인 분류는 비중 0으로 본다 - 셰이더가 빈 배열을 읽지 않게.
+    /// 흙 그림이 0장이면 흙을 만들지 않는다 - 셰이더가 빈 배열을 읽지 않게.
     /// </summary>
     public static class BattleFloorMapGenerator
     {
@@ -55,17 +41,14 @@ namespace Game.Core
             var vertexCount = size + 1;
             var count = vertexCount * vertexCount;
             var dirtNoise = new NoiseField(settings, random);
-            var greenNoise = new NoiseField(settings, random);
             var seed = random.Next();
 
             var dirtValues = new float[count];
-            var greenValues = new float[count];
             for (var y = 0; y < vertexCount; y++)
             {
                 for (var x = 0; x < vertexCount; x++)
                 {
                     dirtValues[y * vertexCount + x] = dirtNoise.Sample(x, y);
-                    greenValues[y * vertexCount + x] = greenNoise.Sample(x, y);
                 }
             }
 
@@ -73,24 +56,10 @@ namespace Game.Core
             var dirtRatio = settings.DirtCount > 0 ? Mathf.Clamp01(settings.DirtRatio) : 0f;
             var dirtCut = Quantile(dirtValues, dirtRatio);
 
-            // 잔디 계열: 잔디 → 잡초 → 꽃 누적 분위. 하위 = 잔디, 중간 = 잡초, 상위 = 꽃.
-            var grassWeight = Mathf.Max(0f, settings.GrassWeight);
-            var weedWeight = settings.WeedCount > 0 ? Mathf.Max(0f, settings.WeedWeight) : 0f;
-            var flowerWeight = settings.FlowerCount > 0 ? Mathf.Max(0f, settings.FlowerWeight) : 0f;
-            var totalWeight = grassWeight + weedWeight + flowerWeight;
-            if (totalWeight <= 0f) totalWeight = 1f;
-            var weedCut = weedWeight + flowerWeight > 0f ? Quantile(greenValues, grassWeight / totalWeight) : float.MaxValue;
-            var flowerCut = flowerWeight > 0f ? Quantile(greenValues, (grassWeight + weedWeight) / totalWeight) : float.MaxValue;
-
             var flags = new byte[count];
             for (var i = 0; i < count; i++)
             {
-                byte f = 0;
-                // 꽃은 잡초 비트도 켠다(BattleFloorMap.WeedBit 주석). 잡초 그림이 0장이면 셰이더가 잡초 단계를 건너뛴다.
-                if (greenValues[i] >= flowerCut) f |= BattleFloorMap.FlowerBit | BattleFloorMap.WeedBit;
-                else if (weedWeight > 0f && greenValues[i] >= weedCut) f |= BattleFloorMap.WeedBit;
-                if (dirtRatio > 0f && dirtValues[i] < dirtCut) f |= BattleFloorMap.DirtBit;
-                flags[i] = f;
+                if (dirtRatio > 0f && dirtValues[i] < dirtCut) flags[i] = BattleFloorMap.DirtBit;
             }
 
             return new BattleFloorMap(size, flags, seed);

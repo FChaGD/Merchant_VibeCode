@@ -18,8 +18,8 @@ namespace Game.Core
                 for (var vx = 0; vx < n; vx++)
                 {
                     pixels[vy * n + vx] = new Color32(
-                        map.IsWeed(vx, vy) ? (byte)255 : (byte)0,
-                        map.IsFlower(vx, vy) ? (byte)255 : (byte)0,
+                        0,
+                        0,
                         map.IsDirt(vx, vy) ? (byte)255 : (byte)0,
                         255);
                 }

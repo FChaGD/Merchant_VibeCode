@@ -13,15 +13,10 @@ MonoBehaviour:
   m_Name: BattleFloorSet
   m_EditorClassIdentifier: Game.Core::Game.Core.BattleFloorSet
   grass: {fileID: 18700000, guid: 3d7fd8b4e81659c4b8b98ca6b8de2e72, type: 3}
-  weed: {fileID: 18700000, guid: bcab8289801478d42aa6dd7f743e3bd5, type: 3}
-  flower: {fileID: 18700000, guid: 802b66c862c9a5f4daf889ef2d0c3321, type: 3}
   dirt: {fileID: 18700000, guid: d6233e49e43b2764e8dfd5e4ed3a5bd4, type: 3}
   edgeNoise: {fileID: 2800000, guid: 221261e88a36d364ca42d3c946b920bb, type: 3}
   material: {fileID: 2100000, guid: 222d3cf07fa978a478b17b4a472cba24, type: 2}
   dirtRatio: 0.15
-  grassWeight: 65
-  weedWeight: 0
-  flowerWeight: 0
   clusterTiles: 6
   detailTiles: 2
   detailStrength: 0.3
@@ -30,5 +25,3 @@ MonoBehaviour:
   dirtEdgeNoise: 0.6
   dirtEdgeWidth: 0.01171875
   dirtRimDarkness: 0
-  softEdgeNoise: 0.6
-  softEdgeWidth: 0.35

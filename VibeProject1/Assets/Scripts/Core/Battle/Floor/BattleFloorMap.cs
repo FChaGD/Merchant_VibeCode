@@ -7,10 +7,7 @@ namespace Game.Core
     /// </summary>
     public sealed class BattleFloorMap
     {
-        // 꽃 꼭짓점은 잡초 비트도 함께 켠다 - 고정 순서(잡초 위에 꽃)에서 꽃 지대 가장자리가 잡초로 감싸진다(기획 119 §11.3).
-        public const byte WeedBit = 1;
-        public const byte FlowerBit = 2;
-        public const byte DirtBit = 4;
+        public const byte DirtBit = 1;
 
         private readonly byte[] vertexFlags;
 
@@ -26,8 +23,6 @@ namespace Game.Core
         }
 
         public byte GetFlags(int vx, int vy) => vertexFlags[vy * VertexCount + vx];
-        public bool IsWeed(int vx, int vy) => (GetFlags(vx, vy) & WeedBit) != 0;
-        public bool IsFlower(int vx, int vy) => (GetFlags(vx, vy) & FlowerBit) != 0;
         public bool IsDirt(int vx, int vy) => (GetFlags(vx, vy) & DirtBit) != 0;
     }
 }

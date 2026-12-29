@@ -26,8 +26,6 @@ namespace Game.Core.Editor
 
             var so = new SerializedObject(floorSet);
             so.FindProperty("grass").objectReferenceValue = UIArtAssets.LoadBattleFloorArray("Grass");
-            so.FindProperty("weed").objectReferenceValue = UIArtAssets.LoadBattleFloorArray("Weed");
-            so.FindProperty("flower").objectReferenceValue = UIArtAssets.LoadBattleFloorArray("Flower");
             so.FindProperty("dirt").objectReferenceValue = UIArtAssets.LoadBattleFloorArray("Dirt");
             so.FindProperty("edgeNoise").objectReferenceValue = UIArtAssets.LoadBattleFloorNoise();
             so.FindProperty("material").objectReferenceValue = EnsureMaterial();
