@@ -44,3 +44,11 @@ MonoBehaviour:
   swayStrength: 0.06
   swaySpeed: 0.5
   windFrames: 12
+  pushReach: 0.7
+  pushStrength: 0.8
+  pressFlatten: 0.7
+  pressMinHeight: 0.5
+  pressMinFlowerHeight: 0.6
+  pressShade: 0.24
+  pressEdge: 0.15
+  recoverSeconds: 1.5

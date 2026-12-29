@@ -18,17 +18,26 @@ namespace Game.Core
         private static readonly int MapVertsId = Shader.PropertyToID("_MapVerts");
         private static readonly int SeedId = Shader.PropertyToID("_Seed");
         private static readonly int FloorMinId = Shader.PropertyToID("_FloorMin");
+        private static readonly int TrailMapId = Shader.PropertyToID("_TrailMap");
         private static readonly int WindTimeId = Shader.PropertyToID("_WindTime");
 
         [SerializeField] private BattleGrassSet grassSet;
 
         private readonly List<MeshRenderer> rows = new();
+        private readonly List<GrassPusher> pushers = new();
+        private IGrassPusherSource pusherSource;
+        // 향후 최적화에서 GPU 방식으로 바꿀 자리는 이 생성 한 곳이다(Docs/설계/168번 §2.1).
+        private readonly IBattleGrassTrailMap trailMap = new CpuBattleGrassTrailMap();
         private Transform rowRoot;
         private Mesh mesh;
         private Material materialInstance;
         private int meshClumps;
         private bool warnedUnusable;
         private float windTime;
+        private int trailTiles;
+
+        /// <summary>풀을 누를 유닛·마차 목록의 제공자. 없으면 반응 없이 바람만 분다.</summary>
+        public void SetPusherSource(IGrassPusherSource source) => pusherSource = source;
 
         /// <param name="layout">이번 전투의 바닥 배치. null이면 흙·얼룩 없는 풀밭(배치 맵 연결 누락).</param>
         public void Configure(BattleFloorLayout layout, int tilesPerAxis)
@@ -44,6 +53,11 @@ namespace Game.Core
             EnsureRoot();
             var half = tilesPerAxis * BattleFloorGeometry.TileSize * 0.5f;
             ApplyMaterial(layout, half);
+            // 같은 바닥을 다시 깔 때도 비운다 - 배치가 새로 시작된다.
+            var origin = transform.position;
+            trailMap.Reset(new Vector2(origin.x - half, origin.y - half), half * 2f, grassSet.PushReach, grassSet.RecoverSeconds);
+            trailTiles = tilesPerAxis;
+            ApplyTrail(materialInstance);
             RebuildMesh(BattleGrassGeometry.ClumpsPerRow(tilesPerAxis, grassSet.ClumpsPerTile), half * 2f);
 
             var rowCount = BattleGrassGeometry.RowCount(tilesPerAxis, grassSet.RowsPerTile);
@@ -61,6 +75,19 @@ namespace Game.Core
             rowRoot.gameObject.SetActive(true);
         }
 
+        /// <summary>바닥 머티리얼에도 같은 자국을 넣는다. 풀을 깐 뒤에 부른다 - 배치 때 자국 그림이 새로 만들어질 수 있다. 풀이 없으면 빈 자국.</summary>
+        public void ApplyTrailTo(Material floorMaterial)
+        {
+            if (rowRoot != null && rowRoot.gameObject.activeSelf) ApplyTrail(floorMaterial);
+            else floorMaterial.SetTexture(TrailMapId, Texture2D.blackTexture);
+        }
+
+        private void ApplyTrail(Material target)
+        {
+            target.SetTexture(TrailMapId, trailMap.Texture);
+            grassSet.ApplyTrailTo(target, trailTiles);
+        }
+
         public void Hide()
         {
             if (rowRoot != null) rowRoot.gameObject.SetActive(false);
@@ -74,10 +101,20 @@ namespace Game.Core
             materialInstance.SetFloat(WindTimeId, windTime);
         }
 
+        // 유닛 뷰가 이번 프레임 위치를 정한 뒤에 읽어야 풀이 한 프레임 늦지 않는다.
+        private void LateUpdate()
+        {
+            if (rowRoot == null || !rowRoot.gameObject.activeSelf || pusherSource == null || grassSet.PushStrength <= 0f) return;
+            pushers.Clear();
+            pusherSource.CollectPushers(pushers);
+            trailMap.Advance(pushers, GameTime.UnscaledDelta);
+        }
+
         private void OnDestroy()
         {
             if (mesh != null) Destroy(mesh);
             if (materialInstance != null) Destroy(materialInstance);
+            trailMap.Dispose();
         }
 
         private void EnsureRoot()

@@ -26,6 +26,7 @@ namespace Game.Core.Tests
             SetField(set, "maxHeight", 0.20f);
             SetField(set, "pointMinHeight", 0.22f);
             SetField(set, "pointMaxHeight", 0.30f);
+            SetField(set, "pushStrength", 0f); // 화면 밖 판정 폭 시험이 바람 값만 보게 한다
         }
 
         [TearDown]
@@ -53,6 +54,33 @@ namespace Game.Core.Tests
             => target.GetType().GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(target, value);
 
         private MeshRenderer[] ActiveRows() => go.GetComponentsInChildren<MeshRenderer>(false);
+
+        // 풀과 바닥이 다른 자국 값을 쓰면 눌린 풀과 어두워진 바닥의 윤곽이 어긋난다.
+        [Test]
+        public void FloorMaterial_GetsSameTrailAsGrass_AndBlankWhenHidden()
+        {
+            var view = MakeView(true);
+            var floor = new Material(Shader.Find("Game/BattleFloorSplat"));
+            var grass = new Material(Shader.Find("Game/BattleGrass"));
+            SetField(set, "material", grass);
+            try
+            {
+                view.Configure(null, 13);
+                view.ApplyTrailTo(floor);
+                var used = ActiveRows()[0].sharedMaterial;
+                Assert.AreSame(used.GetTexture("_TrailMap"), floor.GetTexture("_TrailMap"));
+                Assert.AreEqual(used.GetVector("_Trail"), floor.GetVector("_Trail"));
+                Assert.AreEqual(1f / 13f, floor.GetVector("_Trail").x, 1e-5f);
+                view.Hide();
+                view.ApplyTrailTo(floor);
+                Assert.AreSame(Texture2D.blackTexture, floor.GetTexture("_TrailMap"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(floor);
+                Object.DestroyImmediate(grass);
+            }
+        }
 
         [TestCase(13)]
         [TestCase(45)]

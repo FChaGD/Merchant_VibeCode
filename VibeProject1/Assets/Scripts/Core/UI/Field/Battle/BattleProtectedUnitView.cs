@@ -26,6 +26,9 @@ namespace Game.Core
         private IDamageable unit;
         private Color baseColor;
 
+        /// <summary>주변 풀을 누르는 범위. 잔해도 자리에 남으므로 파괴된 뒤에도 같다.</summary>
+        public GrassPusher GrassPusher => new(transform.position, transform.localScale.x * 0.5f);
+
         public void Bind(IDamageable unit)
         {
             if (bodyRenderer == null) bodyRenderer = GetComponent<SpriteRenderer>();

@@ -196,6 +196,39 @@ namespace Game.Core.Tests
             Assert.AreEqual(BattleSortingOrder.WorldOverlay, effect.GetComponentInParent<UnityEngine.Rendering.SortingGroup>().sortingOrder);
         }
 
+        // 풀이 눕는 대상(Docs/설계/168번 §5) - 쓰러진 유닛은 빠지고 남은 자국은 복원된다.
+        [Test]
+        public void GrassPushers_FollowFeet_AndExcludeDeadUnits()
+        {
+            var ally = new GameObject("Ally");
+            created.Add(ally);
+            var presenter = new BattleViewPresenter();
+            presenter.RebindViews(ally.transform, ally.transform, view, null, null, null, null);
+            var unit = new FakeUnit(true, 100f) { Position = new Vector2(2f, 1f) };
+            presenter.SpawnCharacter(unit, isAlly: true);
+            var pushers = new List<GrassPusher>();
+            presenter.CollectPushers(pushers);
+            Assert.AreEqual(1, pushers.Count);
+            Assert.AreEqual(2f, pushers[0].Position.x, 1e-4f);
+            Assert.Less(pushers[0].Position.y, 1f, "몸 중심이 아니라 발");
+
+            unit.RaiseDied();
+            pushers.Clear();
+            presenter.CollectPushers(pushers);
+            Assert.AreEqual(0, pushers.Count);
+        }
+
+        [Test]
+        public void ProtectedView_PushesGrassByBodySize()
+        {
+            var wagonGo = new GameObject("Wagon", typeof(SpriteRenderer));
+            created.Add(wagonGo);
+            var wagon = wagonGo.AddComponent<BattleProtectedUnitView>();
+            wagon.Bind(new BattleProtectedUnit(new Vector2(3f, 1f), 100f, null, 0.8f, default));
+            Assert.AreEqual(new Vector2(3f, 1f), wagon.GrassPusher.Position);
+            Assert.AreEqual(0.8f, wagon.GrassPusher.BodyRadius, 1e-4f);
+        }
+
         [Test]
         public void ProtectedView_SortsByBottomEdge()
         {

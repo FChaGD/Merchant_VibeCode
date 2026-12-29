@@ -33,6 +33,7 @@ namespace Game.Core
         [SerializeField] private Material floorMaterial;
 
         private IBattleFloorLayoutSource layoutSource;
+        private IGrassPusherSource pusherSource;
         private MeshRenderer meshRenderer;
         private BattleGrassView grassView;
         private Mesh mesh;
@@ -43,6 +44,9 @@ namespace Game.Core
 
         /// <summary>Field 진입 때 배치 맵 창구를 연결한다(없으면 단일 그림).</summary>
         public void SetLayoutSource(IBattleFloorLayoutSource source) => layoutSource = source;
+
+        /// <summary>풀을 누를 유닛·마차 목록의 제공자를 연결한다 - 전투 표시가 뷰를 다시 연결할 때 넘긴다.</summary>
+        public void SetGrassPusherSource(IGrassPusherSource source) => pusherSource = source;
 
         private void Awake()
         {
@@ -90,7 +94,10 @@ namespace Game.Core
             meshRenderer.transform.localPosition = new Vector3(-half, -half, 0f);
 
             // 흙 위치가 바닥과 어긋나지 않게 같은 배치를 바로 넘긴다(Docs/설계/165번 §3). 풀 뷰가 없는 옛 씬은 바닥만 깐다.
-            if (grassView != null) grassView.Configure(layout, tilesPerAxis);
+            if (grassView == null) return;
+            grassView.SetPusherSource(pusherSource);
+            grassView.Configure(layout, tilesPerAxis);
+            grassView.ApplyTrailTo(material);
         }
 
         private static void ApplyLayout(Material material, BattleFloorLayout layout)

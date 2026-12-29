@@ -29,6 +29,10 @@ Shader "Game/BattleGrass"
         _WindScale ("Wind Noise Scale (큰 물결, 작은 물결)", Vector) = (0.05, 0.1, 0, 0)
         _WindFlow ("Wind Noise Flow per Second (큰 xy, 작은 zw)", Vector) = (0, 0, 0, 0)
         _WindTime ("Wind Time (s)", Float) = 0
+        [NoScaleOffset] _TrailMap ("Trail (RG = 눕는 방향 x 세기, B = 눌린 세기)", 2D) = "black" {}
+        _Trail ("Trail (1 / 한 변 칸 수, 눕는 정도, 납작해지는 정도, 어두워지는 정도)", Vector) = (0, 0, 0, 0)
+        _TrailEdge ("Trail Edge Width", Float) = 0.15
+        _TrailKeep ("Pressed Min Height Ratio (풀, 꽃)", Vector) = (0.5, 0.6, 0, 0)
     }
 
     SubShader
@@ -52,6 +56,7 @@ Shader "Game/BattleGrass"
             TEXTURE2D_ARRAY(_ClumpArr); SAMPLER(sampler_ClumpArr);
             TEXTURE2D(_Splat); SAMPLER(sampler_Splat);
             TEXTURE2D(_EdgeNoise); SAMPLER(sampler_EdgeNoise);
+            TEXTURE2D(_TrailMap); SAMPLER(sampler_TrailMap);
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Grid;
@@ -76,6 +81,9 @@ Shader "Game/BattleGrass"
                 float4 _WindScale;
                 float4 _WindFlow;
                 float _WindTime;
+                float4 _Trail;
+                float _TrailEdge;
+                float4 _TrailKeep;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; };
@@ -99,6 +107,12 @@ Shader "Game/BattleGrass"
                 float rate = 0.8 + 0.4 * frac(random * 37.9);
                 float sway = sin(TWO_PI * (time * _WindShape.z * rate + frac(random * 61.7))) * _WindShape.y;
                 return _WindLean.xy * (WindGust(root, time) * _WindLean.z + sway);
+            }
+
+            // 지나간 자국을 바람과 섞는다(Docs/설계/168번 §5) - 세게 눌린 풀일수록 바람에 흔들리지 않는다. 저프레임을 타지 않아 유닛과 어긋나 보이지 않는다.
+            float2 PressLean(float3 trail, float2 wind)
+            {
+                return lerp(wind, 0.0, saturate(trail.b) * step(1e-4, _Trail.y)) + trail.xy * _Trail.y;
             }
 
             // 기울기 → 풀 끝이 놓이는 곳(풀 높이 대비 가로, 세로). 풀 길이를 유지한 채 눕힌다 - 안쪽으로 기울 때 늘이면 유닛 몸통을 가린다.
@@ -144,7 +158,13 @@ Shader "Game/BattleGrass"
                 float height = lerp(heightRange.x, heightRange.y, random);
                 float width = height * _ClumpAspect;
                 // 뿌리는 고정하고 끝만 민다. 세기는 풀 높이 대비라 키 큰 풀이 더 많이 움직인다.
-                float2 tip = LeanTip(WindLean(root, random)) * height * corner.y;
+                float3 trail = SAMPLE_TEXTURE2D_LOD(_TrailMap, sampler_TrailMap, (cell - _Origin.xy) * _Trail.x, 0).rgb;
+                float2 tip = LeanTip(PressLean(trail, WindLean(root, random)));
+                // 기울기만으로는 안쪽으로 누운 풀의 화면 높이가 거의 그대로라 눌린 자리가 드러나지 않는다 - 높이를 따로 낮춘다.
+                float press = PressMark(trail.b, noise.g, _TrailEdge);
+                // 기울기와 겹치면 앞쪽 풀이 1픽셀까지 줄어 사라져 보인다 - 눌린 만큼 최소 높이를 보장한다.
+                tip.y = max(tip.y * (1.0 - press * _Trail.z), press * (isFlower ? _TrailKeep.y : _TrailKeep.x));
+                tip *= height * corner.y;
                 float3 world = float3(root.x + (corner.x - 0.5) * width + tip.x, root.y + tip.y, rowOrigin.z);
                 o.positionCS = TransformWorldToHClip(world);
                 // 뿌리가 흙 위면 네 꼭짓점을 화면 밖 한 점으로 모아 그리지 않는다.
@@ -155,6 +175,7 @@ Shader "Game/BattleGrass"
                 o.uv = float3(flip, corner.y, variant);
                 // 뿌리 위치로 포기 전체의 색을 하나로 정한다 - 색 경계가 풀잎 윤곽이 된다. 꽃은 자리마다 달라 보이지 않게 원래 색.
                 o.tint = isFlower ? 1.0 : PatchTone(PatchValue(splat.r, noise.g, _ToneCut.z), _ToneDark.rgb, _ToneLight.rgb, _ToneCut.xy, 1e-5);
+                o.tint *= 1.0 - press * _Trail.w;
                 return o;
             }
 

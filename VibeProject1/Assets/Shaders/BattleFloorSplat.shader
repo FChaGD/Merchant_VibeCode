@@ -27,6 +27,9 @@ Shader "Game/BattleFloorSplat"
         _ToneLight ("Light Tone (linear)", Vector) = (1, 1, 1, 1)
         _ToneCut ("Tone Cuts (어두운 쪽, 밝은 쪽, 윤곽 흔들기)", Vector) = (-1, 2, 0, 0)
         _GrassBrightness ("Grass Brightness (linear)", Float) = 1
+        [NoScaleOffset] _TrailMap ("Trail (B = 눌린 세기)", 2D) = "black" {}
+        _Trail ("Trail (1 / 한 변 칸 수, 풀 전용, 풀 전용, 어두워지는 정도)", Vector) = (0, 0, 0, 0)
+        _TrailEdge ("Trail Edge Width", Float) = 0.15
         [Toggle(_FLOOR_SINGLE)] _FloorSingle ("Single Texture Mode", Float) = 0
     }
 
@@ -54,6 +57,7 @@ Shader "Game/BattleFloorSplat"
             TEXTURE2D_ARRAY(_GrassArr); SAMPLER(sampler_GrassArr);
             TEXTURE2D_ARRAY(_DirtArr); SAMPLER(sampler_DirtArr);
             TEXTURE2D(_EdgeNoise); SAMPLER(sampler_EdgeNoise);
+            TEXTURE2D(_TrailMap); SAMPLER(sampler_TrailMap);
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
 
             CBUFFER_START(UnityPerMaterial)
@@ -73,6 +77,8 @@ Shader "Game/BattleFloorSplat"
                 float4 _ToneLight;
                 float4 _ToneCut;
                 float _GrassBrightness;
+                float4 _Trail;
+                float _TrailEdge;
                 float _FloorSingle;
             CBUFFER_END
 
@@ -128,6 +134,9 @@ Shader "Game/BattleFloorSplat"
                 // 풀과 같은 식으로 얼룩 색을 정한다. 경계는 화면 1픽셀 폭으로만 잇는다 - 계단 현상 방지.
                 float patch = PatchValue(splat.r, noise.g, _ToneCut.z);
                 col *= PatchTone(patch, _ToneDark.rgb, _ToneLight.rgb, _ToneCut.xy, max(fwidth(patch), 1e-5)) * _GrassBrightness;
+                // 풀이 누우면 드러나는 바닥도 풀과 같은 식으로 어둡게 한다 - 바닥색이 풀과 같아 풀만 바꾸면 눌린 자리가 안 보인다. 흙은 아래에서 덮으므로 그대로다.
+                float strength = SAMPLE_TEXTURE2D_LOD(_TrailMap, sampler_TrailMap, (cell - _Origin.xy) * _Trail.x, 0).b;
+                col *= 1.0 - PressMark(strength, noise.g, _TrailEdge) * _Trail.w;
 
                 // 흙: 또렷한 곡선 + 경계 안쪽 어두운 테두리. 균열 구조를 지키려고 일반 반복, 변형은 칸 해시(흙 3종은 가장자리가 같아 이음매 없음).
                 float sd = DirtSigned(splat.b, noise.r, _DirtAmp);

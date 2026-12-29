@@ -28,4 +28,8 @@ float3 PatchTone(float v, float3 dark, float3 light, float2 cut, float width)
     return 1.0 + (dark - 1.0) * d + (light - 1.0) * l;
 }
 
+// 풀이 눌린 자리의 진하기(0~1, Docs/설계/168번 §14). 눌린 세기를 그대로 쓰면 유닛 그림자처럼 번져 보여서 좁은 폭으로 끊고, 경계 노이즈 G로 윤곽을 흔든다.
+// 노이즈 폭(0.12)은 문턱(0.2)보다 작아야 한다 - 크면 눌리지 않은 곳에 얼룩이 생긴다.
+float PressMark(float strength, float noise, float edge) { return smoothstep(0.2, 0.2 + max(edge, 1e-3), strength + noise * 0.12); }
+
 #endif

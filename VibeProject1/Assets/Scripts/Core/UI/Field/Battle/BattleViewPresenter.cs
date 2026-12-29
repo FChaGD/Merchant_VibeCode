@@ -12,7 +12,7 @@ namespace Game.Core
     /// 유닛 뷰는 풀로 재사용한다(Docs/Refactor/2026-10-26_씬전용.md A-1·A-3) - 배틀 테스트 컨트롤러도 미리보기 뷰를 이 클래스를 통해서만
     /// 만들고 지워, 같은 컨테이너에 생성 경로가 둘이던 것(SS-8)을 하나로 합쳤다. 풀은 이번 씬의 컨테이너에 속하므로 RebindViews마다 새로 만든다.
     /// </summary>
-    internal class BattleViewPresenter
+    internal class BattleViewPresenter : IGrassPusherSource
     {
         private bool eventsBound;
 
@@ -72,6 +72,7 @@ namespace Game.Core
             this.pendingReinforcementViewPrefab = pendingReinforcementViewPrefab;
             this.cameraView = cameraView;
             this.backgroundView = backgroundView;
+            if (backgroundView != null) backgroundView.SetGrassPusherSource(this);
             // 이전 씬 컨테이너의 인스턴스는 씬과 함께 파괴됐다 - 참조만 버린다.
             characterPool = new ComponentPool<BattleCharacterUnitView>();
             protectedPool = new ComponentPool<BattleProtectedUnitView>();
@@ -111,6 +112,22 @@ namespace Game.Core
             view.OnAttackEffectRequested += HandleAttackEffectRequested;
             characterViews[unit] = view;
             return view;
+        }
+
+        /// <summary>풀을 누르는 것 - 서 있는 유닛과 마차·시설(잔해 포함). 쓰러지거나 도주한 유닛은 빠져 자국이 복원된다(Docs/설계/168번 §5).</summary>
+        public void CollectPushers(List<GrassPusher> into)
+        {
+            // 매 프레임 불린다 - IReadOnlyList를 foreach로 돌면 열거자가 힙에 할당된다.
+            for (var i = 0; i < characterPool.Active.Count; i++)
+            {
+                var view = characterPool.Active[i];
+                if (view != null && view.TryGetFoot(out var foot)) into.Add(new GrassPusher(foot, 0f));
+            }
+            for (var i = 0; i < protectedPool.Active.Count; i++)
+            {
+                var view = protectedPool.Active[i];
+                if (view != null) into.Add(view.GrassPusher);
+            }
         }
 
         private void SpawnProtected(IDamageable unit)

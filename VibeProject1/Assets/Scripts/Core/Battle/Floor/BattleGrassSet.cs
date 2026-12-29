@@ -22,6 +22,9 @@ namespace Game.Core
         private static readonly int WindLeanId = Shader.PropertyToID("_WindLean");
         private static readonly int WindShapeId = Shader.PropertyToID("_WindShape");
         private static readonly int WindScaleId = Shader.PropertyToID("_WindScale");
+        private static readonly int TrailId = Shader.PropertyToID("_Trail");
+        private static readonly int TrailKeepId = Shader.PropertyToID("_TrailKeep");
+        private static readonly int TrailEdgeId = Shader.PropertyToID("_TrailEdge");
         private static readonly int WindFlowId = Shader.PropertyToID("_WindFlow");
         // 경계 노이즈 B 채널 한 장에 들어 있는 물결 수 - 인스펙터의 물결 크기(m)를 텍스처 배율로 바꿀 때 쓴다. 노이즈 그림을 바꾸면 다시 잰다.
         private const float WavesPerNoiseTile = 2.6f;
@@ -79,14 +82,35 @@ namespace Game.Core
         [Tooltip("바람을 1초에 몇 장으로 끊어 그릴지 - 손그림 애니메이션 느낌. 0이면 끊지 않는다")]
         [SerializeField, Range(0, 60)] private int windFrames = 12;
 
+        [Header("캐릭터 반응(Docs/설계/168번 §5)")]
+        [Tooltip("발(마차·시설은 몸 가장자리)에서 풀이 눕는 폭(m)")]
+        [SerializeField, Min(0.1f)] private float pushReach = 0.7f;
+        [Tooltip("발 주변 풀이 눕는 정도. 0이면 반응을 끈다")]
+        [SerializeField, Range(0f, 0.9f)] private float pushStrength = 0.8f;
+        [Tooltip("눌린 풀이 납작해지는 정도. 0이면 기울기만 한다")]
+        [SerializeField, Range(0f, 0.9f)] private float pressFlatten = 0.7f;
+        [Tooltip("가장 세게 눌린 풀에 남는 최소 높이(원래 높이 대비) - 낮추면 유닛 앞쪽 풀이 사라져 보인다")]
+        [SerializeField, Range(0f, 1f)] private float pressMinHeight = 0.5f;
+        [Tooltip("가장 세게 눌린 꽃에 남는 최소 높이(원래 높이 대비)")]
+        [SerializeField, Range(0f, 1f)] private float pressMinFlowerHeight = 0.6f;
+        [Tooltip("눌린 자리의 풀과 바닥이 어두워지는 정도. 0이면 색이 그대로라 자리가 잘 드러나지 않는다")]
+        [SerializeField, Range(0f, 0.6f)] private float pressShade = 0.24f;
+        [Tooltip("눌린 자리 경계의 폭 - 작을수록 또렷하고, 크면 그림자처럼 번진다")]
+        [SerializeField, Range(0.02f, 0.8f)] private float pressEdge = 0.15f;
+        [Tooltip("지나간 자국이 다시 서는 데 걸리는 시간(초)")]
+        [SerializeField, Min(0.1f)] private float recoverSeconds = 1.5f;
+
         public Material Material => material;
         public int RowsPerTile => Mathf.Max(1, rowsPerTile);
         public int ClumpsPerTile => Mathf.Max(1, clumpsPerTile);
         /// <summary>포인트 풀까지 포함한 최대 높이 - 화면 밖 판정이 일반 풀 높이만 보면 화면 아래 끝에서 꽃이 갑자기 사라진다.</summary>
         public float MaxHeight => Mathf.Max(CommonMaxHeight, HasPoints ? PointMaxHeight : 0f);
         public float VerticalJitter => verticalJitter;
+        public float PushReach => pushReach;
+        public float PushStrength => pushStrength;
+        public float RecoverSeconds => recoverSeconds;
         /// <summary>줄 양 끝에서 포기 그림이 바닥 밖으로 나갈 수 있는 폭 - 화면 밖 판정이 끝 포기를 자르지 않게.</summary>
-        public float HorizontalOverhang => horizontalJitter + MaxHeight * (Aspect * 0.5f + windStrength + swayStrength);
+        public float HorizontalOverhang => horizontalJitter + MaxHeight * (Aspect * 0.5f + Mathf.Max(windStrength + swayStrength, pushStrength));
         /// <summary>안쪽으로 기운 풀이 화면에서 닿는 최대 높이 - 길이를 유지해도 원근 때문에 원래 높이를 조금 넘는다(셰이더 LeanTip의 최댓값).</summary>
         public float MaxScreenHeight => MaxHeight * Mathf.Sqrt(1f + depthLean * depthLean);
 
@@ -115,6 +139,14 @@ namespace Game.Core
             target.SetVector(GridId, new Vector4(ClumpsPerTile, RowsPerTile, BattleFloorGeometry.TileSize, 0f));
             target.SetVector(HeightId, new Vector4(minHeight, CommonMaxHeight, 0f, 0f));
             target.SetVector(JitterId, new Vector4(horizontalJitter, verticalJitter, 0f, 0f));
+        }
+
+        /// <summary>눌린 자리 표현을 넣는다. 풀과 바닥 머티리얼에 같은 값을 넣어야 두 자국의 윤곽이 맞는다.</summary>
+        public void ApplyTrailTo(Material target, int tilesPerAxis)
+        {
+            target.SetVector(TrailId, new Vector4(1f / Mathf.Max(1, tilesPerAxis), pushStrength, pressFlatten, pressShade));
+            target.SetFloat(TrailEdgeId, pressEdge);
+            target.SetVector(TrailKeepId, new Vector4(pressMinHeight, pressMinFlowerHeight, 0f, 0f));
         }
 
         /// <summary>이번 배치의 바람을 넣는다. 배치가 없으면(null) 목록의 첫 방향.</summary>

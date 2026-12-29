@@ -315,6 +315,13 @@ namespace Game.Core
             }
         }
 
+        /// <summary>화면에 그려진 발 위치. 쓰러졌거나 전장을 떠난 유닛은 false.</summary>
+        public bool TryGetFoot(out Vector2 foot)
+        {
+            foot = new Vector2(transform.position.x, transform.position.y - footOffset);
+            return unit != null && unit.IsAlive;
+        }
+
         private void UpdateSortingOrder()
         {
             var order = BattleSortingOrder.FromFootY(transform.position.y - footOffset);
