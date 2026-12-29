@@ -6,7 +6,7 @@ Shader "Game/BattleGrass"
     {
         [NoScaleOffset] _ClumpArr ("Clumps", 2DArray) = "" {}
         [NoScaleOffset] _Splat ("Splat (R 얼룩, B 흙)", 2D) = "black" {}
-        [NoScaleOffset] _EdgeNoise ("Edge Noise (R 흙, G 얼룩)", 2D) = "gray" {}
+        [NoScaleOffset] _EdgeNoise ("Edge Noise (R 흙, G 얼룩, B 바람)", 2D) = "gray" {}
         _KindCount ("Layers (일반, 넓은 잎·키 큰 풀, 꽃)", Vector) = (4, 2, 5, 0)
         _KindRatio ("Ratio (넓은 잎·키 큰 풀, 꽃)", Vector) = (0.02, 0.01, 0, 0)
         _PointHeightRange ("Point Height Min, Max (m)", Vector) = (0.22, 0.3, 0, 0)
@@ -24,6 +24,10 @@ Shader "Game/BattleGrass"
         _ToneDark ("Dark Tone (linear)", Vector) = (1, 1, 1, 1)
         _ToneLight ("Light Tone (linear)", Vector) = (1, 1, 1, 1)
         _ToneCut ("Tone Cuts (어두운 쪽, 밝은 쪽, 윤곽 흔들기)", Vector) = (-1, 2, 0, 0)
+        _WindLean ("Wind Lean (방향 x 세기)", Vector) = (0, 0, 0, 0)
+        _WindScale ("Wind Noise Scale (큰 물결, 작은 물결)", Vector) = (0.05, 0.1, 0, 0)
+        _WindFlow ("Wind Noise Flow per Second (큰 xy, 작은 zw)", Vector) = (0, 0, 0, 0)
+        _WindTime ("Wind Time (s)", Float) = 0
     }
 
     SubShader
@@ -66,10 +70,23 @@ Shader "Game/BattleGrass"
                 float4 _ToneDark;
                 float4 _ToneLight;
                 float4 _ToneCut;
+                float4 _WindLean;
+                float4 _WindScale;
+                float4 _WindFlow;
+                float _WindTime;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; nointerpolation half3 tint : TEXCOORD1; };
+
+            // 바람 세기(0~1, Docs/설계/168번 §3). 크기·속도·방향이 조금씩 다른 물결 두 장을 겹쳐 같은 무늬가 되풀이되지 않게 한다.
+            // 두 장을 섞은 값은 0.5 근처에 몰려 있어, 그 구간을 0~1로 펴야 잔잔한 곳과 센 곳이 나뉜다.
+            float WindGust(float2 root)
+            {
+                float a = SAMPLE_TEXTURE2D_LOD(_EdgeNoise, sampler_EdgeNoise, root * _WindScale.x - _WindFlow.xy * _WindTime, 0).b;
+                float b = SAMPLE_TEXTURE2D_LOD(_EdgeNoise, sampler_EdgeNoise, root * _WindScale.y - _WindFlow.zw * _WindTime, 0).b;
+                return smoothstep(0.38, 0.62, a * 0.6 + b * 0.4);
+            }
 
             Varyings Vert(Attributes input)
             {
@@ -104,7 +121,9 @@ Shader "Game/BattleGrass"
 
                 float height = lerp(heightRange.x, heightRange.y, Hash(id, salt + 12u));
                 float width = height * _ClumpAspect;
-                float3 world = float3(root.x + (corner.x - 0.5) * width, root.y + corner.y * height, rowOrigin.z);
+                // 뿌리는 고정하고 끝만 민다. 세기는 풀 높이 대비라 키 큰 풀이 더 많이 움직인다.
+                float lean = _WindLean.x * WindGust(root) * height * corner.y;
+                float3 world = float3(root.x + (corner.x - 0.5) * width + lean, root.y + corner.y * height, rowOrigin.z);
                 o.positionCS = TransformWorldToHClip(world);
                 // 뿌리가 흙 위면 네 꼭짓점을 화면 밖 한 점으로 모아 그리지 않는다.
                 if (DirtSigned(splat.b, noise.r, _DirtAmp) > 0) o.positionCS = float4(2, 2, 2, 1);

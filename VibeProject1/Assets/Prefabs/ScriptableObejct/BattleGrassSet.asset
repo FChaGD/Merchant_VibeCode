@@ -16,14 +16,27 @@ MonoBehaviour:
   material: {fileID: 2100000, guid: 65444d25f6f28ea40ac715c2be452b9b, type: 2}
   rowsPerTile: 16
   clumpsPerTile: 5
-  minHeight: 0.12
-  maxHeight: 0.2
+  minHeight: 0.2
+  maxHeight: 0.32
   horizontalJitter: 0.2
   verticalJitter: 0.0625
   clumpTopWidth: 0.6
   leafRatio: 0.02
   flowerRatio: 0.01
-  pointMinHeight: 0.22
-  pointMaxHeight: 0.3
+  pointMinHeight: 0.35
+  pointMaxHeight: 0.48
   leafCount: 2
   flowerCount: 5
+  windAngles:
+  - -25
+  - -50
+  - 25
+  - 50
+  - -155
+  - -130
+  - 155
+  - 130
+  windStrength: 0.7
+  bigWaveSize: 8
+  smallWaveSize: 3.7
+  windSpeed: 3

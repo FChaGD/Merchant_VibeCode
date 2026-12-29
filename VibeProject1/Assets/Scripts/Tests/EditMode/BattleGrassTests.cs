@@ -21,6 +21,11 @@ namespace Game.Core.Tests
             clumps = new Texture2DArray(4, 2, 3, TextureFormat.RGBA32, false);
             material = new Material(Shader.Find("Sprites/Default"));
             set = ScriptableObject.CreateInstance<BattleGrassSet>();
+            // 풀 크기는 화면을 보며 바꾸는 값이라 기본값에 기대지 않고 여기서 고정한다.
+            SetField(set, "minHeight", 0.12f);
+            SetField(set, "maxHeight", 0.20f);
+            SetField(set, "pointMinHeight", 0.22f);
+            SetField(set, "pointMaxHeight", 0.30f);
         }
 
         [TearDown]
@@ -189,6 +194,46 @@ namespace Game.Core.Tests
             var ratio = ApplySet(11).GetVector("_KindRatio");
             Assert.AreEqual(0.4f, ratio.y, 1e-5f);
             Assert.AreEqual(1f, ratio.x + ratio.y, 1e-5f);
+        }
+
+        // 배치 화면과 전투 시작이 같은 바닥을 각각 깔아도 바람 방향이 바뀌면 안 된다(Docs/설계/168번 §3).
+        [Test]
+        public void Wind_SameLayoutKeepsDirection_AndEveryDirectionAppears()
+        {
+            Assert.AreEqual(BattleGrassWind.DirectionIndex(77, 3, 5, 8), BattleGrassWind.DirectionIndex(77, 3, 5, 8));
+            var random = new System.Random(1);
+            var counts = new int[8];
+            for (var i = 0; i < 800; i++) counts[BattleGrassWind.DirectionIndex(random.Next(), random.Next(32), random.Next(32), 8)]++;
+            foreach (var count in counts) Assert.That(count, Is.InRange(60, 140));
+        }
+
+        [Test]
+        public void Wind_LeanFollowsDirection_AndWidensBounds()
+        {
+            SetField(set, "windStrength", 0.5f);
+            var applied = ApplySet(11);
+            set.ApplyWindTo(applied, null);
+            var lean = applied.GetVector("_WindLean");
+            Assert.AreEqual(0.5f, new Vector2(lean.x, lean.y).magnitude, 1e-4f);
+            Assert.Greater(lean.x, 0f);
+            Assert.Less(lean.y, 0f, "첫 방향은 왼쪽 위 → 오른쪽 아래");
+            var flow = applied.GetVector("_WindFlow");
+            Assert.Greater(Vector2.Dot(new Vector2(flow.x, flow.y), new Vector2(lean.x, lean.y)), 0f, "물결은 풀이 눕는 쪽으로 흐른다");
+
+            var windy = set.HorizontalOverhang;
+            SetField(set, "windStrength", 0f);
+            Assert.AreEqual(0.30f * 0.5f, windy - set.HorizontalOverhang, 1e-4f);
+            set.ApplyWindTo(applied, null);
+            Assert.AreEqual(Vector4.zero, applied.GetVector("_WindLean"));
+        }
+
+        [Test]
+        public void Wind_EmptyAngleList_DoesNotThrow()
+        {
+            SetField(set, "windAngles", new float[0]);
+            var applied = ApplySet(11);
+            set.ApplyWindTo(applied, null);
+            Assert.Greater(applied.GetVector("_WindLean").x, 0f);
         }
 
         [Test]

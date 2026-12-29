@@ -18,6 +18,7 @@ namespace Game.Core
         private static readonly int MapVertsId = Shader.PropertyToID("_MapVerts");
         private static readonly int SeedId = Shader.PropertyToID("_Seed");
         private static readonly int FloorMinId = Shader.PropertyToID("_FloorMin");
+        private static readonly int WindTimeId = Shader.PropertyToID("_WindTime");
 
         [SerializeField] private BattleGrassSet grassSet;
 
@@ -27,6 +28,7 @@ namespace Game.Core
         private Material materialInstance;
         private int meshClumps;
         private bool warnedUnusable;
+        private float windTime;
 
         /// <param name="layout">이번 전투의 바닥 배치. null이면 흙·얼룩 없는 풀밭(배치 맵 연결 누락).</param>
         public void Configure(BattleFloorLayout layout, int tilesPerAxis)
@@ -64,6 +66,14 @@ namespace Game.Core
             if (rowRoot != null) rowRoot.gameObject.SetActive(false);
         }
 
+        // 셰이더 내장 시간은 디버그 배속을 따라가고 배속 60에서 풀이 떨린다 - 메뉴 정지만 따르는 시간을 직접 센다(Docs/설계/168번 §3).
+        private void Update()
+        {
+            if (rowRoot == null || !rowRoot.gameObject.activeSelf) return;
+            windTime += GameTime.UnscaledDelta;
+            materialInstance.SetFloat(WindTimeId, windTime);
+        }
+
         private void OnDestroy()
         {
             if (mesh != null) Destroy(mesh);
@@ -83,6 +93,7 @@ namespace Game.Core
         private void ApplyMaterial(BattleFloorLayout layout, float half)
         {
             grassSet.ApplyTo(materialInstance);
+            grassSet.ApplyWindTo(materialInstance, layout);
             var origin = transform.position;
             materialInstance.SetVector(FloorMinId, new Vector4(origin.x - half, origin.y - half, 0f, 0f));
             materialInstance.SetTexture(SplatId, layout != null ? layout.Splat : Texture2D.blackTexture);
