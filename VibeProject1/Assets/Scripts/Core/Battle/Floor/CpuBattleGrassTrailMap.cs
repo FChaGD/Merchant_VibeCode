@@ -7,6 +7,7 @@ namespace Game.Core
     /// <summary>
     /// 자국 지도의 CPU 구현(Docs/설계/168번 §5.3). 값이 남은 칸만 목록으로 들고 갱신한다 - 전체 칸은 최대 약 13만 개라 매 프레임 훑지 않는다.
     /// 텍스처는 부호 있는 8비트 4채널이다(A는 쓰지 않는다 - 3채널 형식은 지원하지 않는 기기가 많다) - 0이 정확히 표현되어 자국 없는 풀이 기울지 않는다.
+    /// 그래픽카드 방식을 지원하지 않는 장치에서 쓴다(Docs/설계/172번 §7). 누르기·복원 규칙과 상수는 BattleGrassTrail.shader에도 똑같이 있다 - 한쪽을 고치면 다른 쪽도 고친다.
     /// </summary>
     internal sealed class CpuBattleGrassTrailMap : IBattleGrassTrailMap
     {
