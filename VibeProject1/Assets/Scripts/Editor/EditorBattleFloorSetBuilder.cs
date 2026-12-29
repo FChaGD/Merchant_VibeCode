@@ -38,29 +38,7 @@ namespace Game.Core.Editor
         }
 
         /// <summary>바닥 머티리얼 자산. 셰이더가 없으면(임포트 실패) null - 뷰는 경고 후 바닥 없이 진행한다.</summary>
-        public static Material EnsureMaterial()
-        {
-            var shader = AssetDatabase.LoadAssetAtPath<Shader>(ShaderPath);
-            if (shader == null)
-            {
-                Debug.LogWarning($"전투 바닥 셰이더를 찾을 수 없다: {ShaderPath}");
-                return null;
-            }
-
-            var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
-            if (material == null)
-            {
-                material = new Material(shader);
-                AssetDatabase.CreateAsset(material, MaterialPath);
-            }
-            else if (material.shader != shader)
-            {
-                material.shader = shader;
-                EditorUtility.SetDirty(material);
-            }
-            AssetDatabase.SaveAssetIfDirty(material);
-            return material;
-        }
+        public static Material EnsureMaterial() => EditorShaderMaterialBuilder.Ensure(MaterialPath, ShaderPath);
 
         /// <summary>배치 맵이 없을 때 깔 단일 그림 - 잔디 첫 장.</summary>
         public static Sprite LoadFallbackSprite() => UIArtAssets.LoadBattleFloor("Grass_1");

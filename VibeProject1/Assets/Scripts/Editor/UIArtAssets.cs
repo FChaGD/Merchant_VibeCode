@@ -47,6 +47,8 @@ namespace Game.Core.Editor
         public const string BattleFloorFolder = TexturesFolder + "/BattleFloor";
         public const string BattleFloorArraySuffix = "_Array";
         public const string BattleFloorEdgeNoise = "FloorEdgeNoise";
+        // 서 있는 풀 포기 띠(Docs/설계/165번) - 한 장이 가로 2 : 세로 1이라 정사각형인 바닥 띠와 장 수 계산이 다르다.
+        public const string BattleGrassClumps = "GrassClump" + BattleFloorArraySuffix;
 
         // 양피지 바탕 위 글자색 - 흰 글자·밝은 경고색은 밝은 바탕에서 읽히지 않는다. 경고 두 색은 기획 82번 D4의 노랑·빨강 의미를 유지한 어두운 변형.
         public static readonly Color TextOnParchment = new(0.24f, 0.15f, 0.08f, 1f);
@@ -75,6 +77,7 @@ namespace Game.Core.Editor
         public static Sprite LoadBattleFloor(string name) => Load($"{BattleFloorFolder}/{name}.png");
         public static Texture2DArray LoadBattleFloorArray(string category) => LoadAsset<Texture2DArray>($"{BattleFloorFolder}/{category}{BattleFloorArraySuffix}.png");
         public static Texture2D LoadBattleFloorNoise() => LoadAsset<Texture2D>($"{BattleFloorFolder}/{BattleFloorEdgeNoise}.png");
+        public static Texture2DArray LoadBattleGrassClumps() => LoadAsset<Texture2DArray>($"{BattleFloorFolder}/{BattleGrassClumps}.png");
 
         private static T LoadAsset<T>(string path) where T : Object
         {

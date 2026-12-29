@@ -38,8 +38,6 @@ namespace Game.Core
         private const float LungeSeconds = 0.1f;
         // 기존 UGUI 버전의 24px(=0.6 월드유닛, CoordinateToPixelScale=40 기준) 체감 크기를 그대로 유지.
         private const float BaseBodySize = 0.6f;
-        // Y좌표 기반 정렬(Docs/설계/13번 §6 B안) - 화면 아래쪽(Y가 작은) 유닛이 위에 그려지도록.
-        private const int SortingOrderYScale = 100;
         // 그림 높이(설계 123 §3 - 판정 크기와 무관하게 그림만 1m) / 그림 위 끝과 게이지 사이 여백.
         private const float ArtHeightMeters = 1f;
         private const float GaugeGapAboveArt = 0.07f;
@@ -87,8 +85,8 @@ namespace Game.Core
 
         // 근접 공격 궤적 요청(설계 155 §5.4) - 전투 화면 관리자가 구독해 이펙트 뷰를 띄운다. Unbind가 구독을 모두 지운다(풀 재사용 때 이전 구독이 남지 않게).
         public event Action<AttackEffectRequest> OnAttackEffectRequested;
-        // 마지막으로 정한 정렬 순서 - 궤적을 공격자 바로 위에 그린다.
-        private int sortingOrder;
+        // 몸 중심에서 발(그림 아래 끝)까지의 거리 - 앞뒤 순서를 발 기준으로 정한다(Docs/설계/165번 §5).
+        private float footOffset;
 
         private void Awake()
         {
@@ -175,6 +173,7 @@ namespace Game.Core
             // 그림에는 진영 색을 곱하지 않는다(기획 122 5-1) - 곱하면 그림이 뭉개진다.
             baseColor = useArt ? Color.white : factionColor;
             BodyColor = baseColor;
+            footOffset = (useArt ? ArtHeightMeters : transform.localScale.y) * 0.5f;
 
             if (!useArt)
             {
@@ -318,8 +317,7 @@ namespace Game.Core
 
         private void UpdateSortingOrder()
         {
-            var order = -Mathf.RoundToInt(transform.position.y * SortingOrderYScale);
-            sortingOrder = order;
+            var order = BattleSortingOrder.FromFootY(transform.position.y - footOffset);
             if (usesArt) body.SetSortingOrder(order);
             else bodyRenderer.sortingOrder = order;
         }
@@ -347,8 +345,7 @@ namespace Game.Core
         {
             if (!usesArt || unit.Art.AttackEffect == null || OnAttackEffectRequested == null) return;
             var node = artRenderer.transform;
-            OnAttackEffectRequested(new AttackEffectRequest(unit.Art.AttackEffect, node.position, Mathf.Abs(node.lossyScale.x), LastAttackFlipped,
-                artRenderer.sortingLayerID, sortingOrder + 1));
+            OnAttackEffectRequested(new AttackEffectRequest(unit.Art.AttackEffect, node.position, Mathf.Abs(node.lossyScale.x), LastAttackFlipped));
         }
 
         // 사망 처리 시점(HP 0 도달) 자체는 BattleCharacterUnit.TakeDamage에서 이 이벤트보다 먼저

@@ -1,0 +1,201 @@
+using Game.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using System.Text.RegularExpressions;
+
+namespace Game.Core.Tests
+{
+    // 풀 가로줄 배치와 발 기준 앞뒤 순서(Docs/설계/165번 §4·§5).
+    public class BattleGrassTests
+    {
+        private GameObject go;
+        private BattleGrassSet set;
+        private Texture2DArray clumps;
+        private Material material;
+
+        [SetUp]
+        public void SetUp()
+        {
+            go = new GameObject("Grass");
+            clumps = new Texture2DArray(4, 2, 3, TextureFormat.RGBA32, false);
+            material = new Material(Shader.Find("Sprites/Default"));
+            set = ScriptableObject.CreateInstance<BattleGrassSet>();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Object.DestroyImmediate(go);
+            Object.DestroyImmediate(set);
+            Object.DestroyImmediate(clumps);
+            Object.DestroyImmediate(material);
+        }
+
+        private BattleGrassView MakeView(bool usable)
+        {
+            if (usable)
+            {
+                SetField(set, "clumps", clumps);
+                SetField(set, "material", material);
+            }
+            var view = go.AddComponent<BattleGrassView>();
+            SetField(view, "grassSet", set);
+            return view;
+        }
+
+        private static void SetField(object target, string name, object value)
+            => target.GetType().GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(target, value);
+
+        private MeshRenderer[] ActiveRows() => go.GetComponentsInChildren<MeshRenderer>(false);
+
+        [TestCase(13)]
+        [TestCase(45)]
+        public void Rows_CoverWholeFloor(int tiles)
+        {
+            const int rowsPerTile = 8;
+            var half = tiles * BattleFloorGeometry.TileSize * 0.5f;
+            var spacing = BattleFloorGeometry.TileSize / rowsPerTile;
+            var last = BattleGrassGeometry.RowCount(tiles, rowsPerTile) - 1;
+
+            Assert.AreEqual(-half + spacing * 0.5f, BattleGrassGeometry.RowRootY(0, tiles, rowsPerTile), 1e-3f);
+            Assert.AreEqual(half - spacing * 0.5f, BattleGrassGeometry.RowRootY(last, tiles, rowsPerTile), 1e-3f);
+        }
+
+        [Test]
+        public void SortingOrder_LowerFootIsInFront_AndFitsShortRange()
+        {
+            Assert.Greater(BattleSortingOrder.FromFootY(-1f), BattleSortingOrder.FromFootY(1f));
+            var half = BattleFloorGeometry.MaxTilesPerAxis * BattleFloorGeometry.TileSize * 0.5f;
+            Assert.Less(BattleSortingOrder.FromFootY(-half - 1f), 30000); // 체력 게이지(30000)보다 아래
+            Assert.Greater(BattleSortingOrder.FromFootY(half + 1f), -30000); // 바닥(-30000)보다 위
+        }
+
+        [Test]
+        public void Configure_FrontRows_RootsStayNearFoot()
+        {
+            var view = MakeView(true);
+            view.Configure(null, 4);
+
+            const float footY = 0.3f;
+            foreach (var row in ActiveRows())
+            {
+                if (row.sortingOrder <= BattleSortingOrder.FromFootY(footY)) continue;
+                // 유닛 앞에 그려지는 풀의 뿌리는 발보다 최대 0.0625m까지만 위에 있다 - 넓어지면 풀이 허리까지 덮는다.
+                Assert.LessOrEqual(row.transform.position.y + set.VerticalJitter, footY + 0.0625f + 0.01f);
+            }
+        }
+
+        [Test]
+        public void Configure_SmallerFieldAfterLarger_LeavesNoExtraRows()
+        {
+            var view = MakeView(true);
+            view.Configure(null, 6);
+            Assert.AreEqual(6 * set.RowsPerTile, ActiveRows().Length);
+            view.Configure(null, 4);
+            Assert.AreEqual(4 * set.RowsPerTile, ActiveRows().Length);
+            view.Configure(null, 6);
+            Assert.AreEqual(6 * set.RowsPerTile, ActiveRows().Length);
+        }
+
+        [Test]
+        public void Configure_RowsShareMeshAndMaterial_AndSitBehindUnits()
+        {
+            var view = MakeView(true);
+            view.Configure(null, 4);
+            var rows = ActiveRows();
+            foreach (var row in rows)
+            {
+                Assert.AreSame(rows[0].sharedMaterial, row.sharedMaterial);
+                Assert.AreSame(rows[0].GetComponent<MeshFilter>().sharedMesh, row.GetComponent<MeshFilter>().sharedMesh);
+                Assert.Greater(row.transform.position.z, 0f);
+            }
+        }
+
+        [Test]
+        public void Configure_WithoutLayoutAfterDirtLayout_ClearsDirt()
+        {
+            Object.DestroyImmediate(material);
+            material = new Material(Shader.Find("Game/BattleGrass"));
+            var floorSet = ScriptableObject.CreateInstance<BattleFloorSet>();
+            var splat = new Texture2D(5, 5);
+            var layout = new BattleFloorLayout(floorSet, new BattleFloorMap(4, new byte[25], 7), splat, 1, 2, 4);
+            var view = MakeView(true);
+
+            view.Configure(layout, 4);
+            var used = ActiveRows()[0].sharedMaterial;
+            Assert.AreSame(splat, used.GetTexture("_Splat"));
+            Assert.AreEqual(7f, used.GetFloat("_Seed"));
+            view.Configure(null, 4);
+            Assert.AreSame(Texture2D.blackTexture, used.GetTexture("_Splat"));
+            Assert.AreEqual(0f, used.GetFloat("_Seed"));
+            Assert.AreEqual(Vector4.zero, used.GetVector("_Origin"));
+
+            Object.DestroyImmediate(floorSet);
+            Object.DestroyImmediate(splat);
+        }
+
+        private Material ApplySet(int depth)
+        {
+            Object.DestroyImmediate(clumps);
+            clumps = new Texture2DArray(4, 2, depth, TextureFormat.RGBA32, false);
+            Object.DestroyImmediate(material);
+            material = new Material(Shader.Find("Game/BattleGrass"));
+            SetField(set, "clumps", clumps);
+            SetField(set, "material", material);
+            set.ApplyTo(material);
+            return material;
+        }
+
+        [Test]
+        public void PointGrass_SplitsLayersByKind_AndExtendsBounds()
+        {
+            var applied = ApplySet(11);
+            Assert.AreEqual(new Vector4(4f, 2f, 5f, 0f), applied.GetVector("_KindCount"));
+            Assert.AreEqual(new Vector4(0.02f, 0.01f, 0f, 0f), applied.GetVector("_KindRatio"));
+            Assert.AreEqual(0.30f, set.MaxHeight, 1e-5f, "화면 밖 판정은 포인트 풀 높이까지 포함한다");
+            Assert.AreEqual(0.20f, applied.GetVector("_HeightRange").y, 1e-5f, "일반 풀 높이는 그대로");
+        }
+
+        [TestCase(4)]
+        [TestCase(7)]
+        public void PointGrass_OldClumpArray_FallsBackToCommonOnly(int depth)
+        {
+            var applied = ApplySet(depth);
+            Assert.AreEqual(new Vector4(depth, 0f, 0f, 0f), applied.GetVector("_KindCount"));
+            Assert.AreEqual(Vector4.zero, applied.GetVector("_KindRatio"));
+            Assert.AreEqual(0.20f, set.MaxHeight, 1e-5f);
+        }
+
+        // 그림 띠만 늘리고 장 수를 안 바꾸면 넓은 잎이 일반 풀로 섞인다(Docs/설계/166번 §12) - 띠를 바꾸면 풀 세트의 장 수와 이 기대값을 함께 고친다.
+        [Test]
+        public void PointGrass_ProjectAsset_LayerCountsMatchClumpStrip()
+        {
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<BattleGrassSet>("Assets/Prefabs/ScriptableObejct/BattleGrassSet.asset");
+            var target = new Material(Shader.Find("Game/BattleGrass"));
+            asset.ApplyTo(target);
+            Assert.AreEqual(new Vector4(4f, 2f, 5f, 0f), target.GetVector("_KindCount"), "일반 4 · 넓은 잎·키 큰 풀 2 · 꽃 5");
+            Object.DestroyImmediate(target);
+        }
+
+        [Test]
+        public void PointGrass_RatiosNeverExceedWhole()
+        {
+            SetField(set, "leafRatio", 0.9f);
+            SetField(set, "flowerRatio", 0.4f);
+            var ratio = ApplySet(11).GetVector("_KindRatio");
+            Assert.AreEqual(0.4f, ratio.y, 1e-5f);
+            Assert.AreEqual(1f, ratio.x + ratio.y, 1e-5f);
+        }
+
+        [Test]
+        public void Configure_WithoutUsableSet_WarnsOnceAndShowsNothing()
+        {
+            var view = MakeView(false);
+            LogAssert.Expect(LogType.Warning, new Regex(nameof(BattleGrassView)));
+            view.Configure(null, 4);
+            view.Configure(null, 4);
+            Assert.IsEmpty(ActiveRows());
+        }
+    }
+}

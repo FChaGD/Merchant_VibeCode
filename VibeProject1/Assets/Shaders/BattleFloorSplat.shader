@@ -48,6 +48,7 @@ Shader "Game/BattleFloorSplat"
             #pragma target 3.5
             #pragma shader_feature_local _FLOOR_SINGLE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "BattleFloorCommon.hlsl"
 
             TEXTURE2D(_Splat); SAMPLER(sampler_Splat);
             TEXTURE2D_ARRAY(_GrassArr); SAMPLER(sampler_GrassArr);
@@ -86,15 +87,6 @@ Shader "Game/BattleFloorSplat"
                 return o;
             }
 
-            // 정수 격자 좌표 + 소금 → [0, 1). 맵 시드는 소금에 섞는다.
-            float Hash(int2 c, uint salt)
-            {
-                uint h = (uint)c.x * 374761393u + (uint)c.y * 668265263u + salt * 2246822519u;
-                h = (h ^ (h >> 13)) * 1274126177u;
-                h ^= h >> 16;
-                return h * (1.0 / 4294967296.0);
-            }
-
             uint Salt(uint material) { return (uint)_Seed * 16u + material * 3u; }
 
             // 육각(기울인 삼각 격자) 무작위 샘플링 - 꼭짓점 3개마다 무작위 오프셋·변형으로 읽어 무게중심 가중치^날카로움으로 섞는다. 회전 없음(잎 방향 유지).
@@ -116,9 +108,6 @@ Shader "Game/BattleFloorSplat"
                     result += SAMPLE_TEXTURE2D_ARRAY_GRAD(arr, sampler##arr, (cell) + off, idx, dx, dy).rgb * w[k]; \
                 } \
             }
-
-            // m = w + N·세기·4w(1 − w) - 같은 재질 꼭짓점 사이(w = 0/1)는 노이즈가 0이라 이웃 칸과 경계가 어긋나지 않는다(build_final.py 흙 경계와 같은 식).
-            float EdgeValue(float w, float noise, float amp) { return w + noise * amp * 4.0 * w * (1.0 - w); }
 
             half4 Frag(Varyings i) : SV_Target
             {
@@ -152,7 +141,7 @@ Shader "Game/BattleFloorSplat"
                 }
 
                 // 흙: 또렷한 곡선 + 경계 안쪽 어두운 테두리. 균열 구조를 지키려고 일반 반복, 변형은 칸 해시(흙 3종은 가장자리가 같아 이음매 없음).
-                float sd = EdgeValue(splat.b, noise.r, _DirtAmp) - 0.5;
+                float sd = DirtSigned(splat.b, noise.r, _DirtAmp);
                 float aDirt = saturate(sd / _DirtWidth + 0.5);
                 [branch] if (_Counts.w > 0.5 && aDirt > 0.001)
                 {

@@ -27,11 +27,13 @@ namespace Game.Core
             {
                 bodyRenderer.sprite = BattlePlaceholderSprite.WhiteSquare;
                 bodyRenderer.color = GhostColor;
+                bodyRenderer.sortingOrder = BattleSortingOrder.WorldOverlay; // 풀에 가려지지 않게(Docs/설계/165번 §5)
             }
 
             if (remainingSecondsText != null)
             {
                 remainingSecondsText.text = Mathf.CeilToInt(Mathf.Max(0f, remainingSeconds)) + "초";
+                remainingSecondsText.sortingOrder = BattleSortingOrder.WorldOverlay + 1;
             }
         }
     }

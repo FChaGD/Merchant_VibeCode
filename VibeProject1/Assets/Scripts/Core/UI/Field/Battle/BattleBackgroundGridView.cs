@@ -26,7 +26,7 @@ namespace Game.Core
         private static readonly int MainTexRectId = Shader.PropertyToID("_MainTex_Rect");
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
-        // 배치 맵이 없을 때 전체에 까는 단일 그림 - Field는 잔디 첫 장, 배틀 테스트 씬은 정비창 배치 칸 그림(기획 119 §6-1)을 인스톨러가 연결한다.
+        // 배치 맵이 없을 때 전체에 까는 단일 그림 - 잔디 첫 장을 인스톨러가 연결한다.
         // 필드 이름은 예전 단일 바닥 그림 시절 그대로 둔다 - 이미 저장된 씬의 직렬화 참조를 잃지 않게.
         [SerializeField] private Sprite tileSprite;
         // 바닥 세트가 없는 씬(배틀 테스트)도 셰이더를 얻도록 인스톨러가 직접 연결한다. 배치가 있으면 바닥 세트의 머티리얼이 우선.
@@ -34,6 +34,7 @@ namespace Game.Core
 
         private IBattleFloorLayoutSource layoutSource;
         private MeshRenderer meshRenderer;
+        private BattleGrassView grassView;
         private Mesh mesh;
         private Material materialInstance;
         private Material instanceSource;
@@ -43,7 +44,11 @@ namespace Game.Core
         /// <summary>Field 진입 때 배치 맵 창구를 연결한다(없으면 단일 그림).</summary>
         public void SetLayoutSource(IBattleFloorLayoutSource source) => layoutSource = source;
 
-        private void Awake() => EnsureMeshObject();
+        private void Awake()
+        {
+            grassView = GetComponent<BattleGrassView>();
+            EnsureMeshObject();
+        }
 
         private void OnDestroy()
         {
@@ -68,6 +73,7 @@ namespace Game.Core
             if (material == null)
             {
                 meshRenderer.enabled = false;
+                if (grassView != null) grassView.Hide();
                 if (!warnedNoMaterial) Debug.LogWarning($"{nameof(BattleBackgroundGridView)}: 바닥 머티리얼이 없어 바닥 없이 진행한다(Field/배틀 테스트 인스톨러 재실행 확인).", this);
                 warnedNoMaterial = true;
                 return;
@@ -82,6 +88,9 @@ namespace Game.Core
             // 원점 중심 [−n, n]m(칸 2m) - 예전 칸별 배치와 같은 범위.
             var half = tilesPerAxis * BattleFloorGeometry.TileSize * 0.5f;
             meshRenderer.transform.localPosition = new Vector3(-half, -half, 0f);
+
+            // 흙 위치가 바닥과 어긋나지 않게 같은 배치를 바로 넘긴다(Docs/설계/165번 §3). 풀 뷰가 없는 옛 씬은 바닥만 깐다.
+            if (grassView != null) grassView.Configure(layout, tilesPerAxis);
         }
 
         private static void ApplyLayout(Material material, BattleFloorLayout layout)

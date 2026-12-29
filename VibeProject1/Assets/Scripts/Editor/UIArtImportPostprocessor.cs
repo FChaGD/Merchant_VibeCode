@@ -89,6 +89,14 @@ namespace Game.Core.Editor
             settings.textureShape = TextureImporterShape.Texture2DArray;
             settings.flipbookColumns = 1;
             settings.flipbookRows = width > 0 ? Mathf.Max(1, height / width) : 1;
+            // 풀 포기는 투명 배경이고 반복하지 않는다 - 반복이면 잎 끝 위로 뿌리가 번져 보인다.
+            if (name == UIArtAssets.BattleGrassClumps)
+            {
+                settings.flipbookRows = Mathf.Max(1, height * 2 / width);
+                settings.wrapMode = TextureWrapMode.Clamp;
+                settings.alphaSource = TextureImporterAlphaSource.FromInput;
+                settings.alphaIsTransparency = true;
+            }
             importer.SetTextureSettings(settings);
             return true;
         }

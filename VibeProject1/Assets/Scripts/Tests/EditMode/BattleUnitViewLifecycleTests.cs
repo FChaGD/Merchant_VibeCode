@@ -176,7 +176,33 @@ namespace Game.Core.Tests
             Assert.AreSame(effect, requests[0].Art);
             Assert.AreEqual(before, requests[0].Position, "찌르기 전 그림 노드 자리");
             Assert.AreEqual(art.lossyScale.x, requests[0].Scale, 1e-4f);
-            Assert.AreEqual(-100 + 1, requests[0].SortingOrder, "공격자(y=1 → -100) 바로 위");
+        }
+
+        [Test]
+        public void AttackEffect_AnyUnitKind_IsDrawnInFrontLayer()
+        {
+            AttachArt();
+            var ally = new GameObject("Ally");
+            created.Add(ally);
+            var presenter = new BattleViewPresenter();
+            presenter.RebindViews(ally.transform, ally.transform, view, null, null, null, null);
+            var unit = new FakeUnit(false, 100f) { AnimatorController = MakeController(1f), AttackEffect = EffectArt(1), Position = new Vector2(0f, -20f) };
+            presenter.SpawnCharacter(unit, isAlly: false);
+            unit.RaiseAttacked(new FakeUnit(true, 100f));
+
+            var effect = ally.GetComponentInChildren<BattleAttackEffectView>();
+            Assert.IsNotNull(effect);
+            // 자식이 어떤 순서 값을 갖든 층의 순서로 묶여 그려진다.
+            Assert.AreEqual(BattleSortingOrder.WorldOverlay, effect.GetComponentInParent<UnityEngine.Rendering.SortingGroup>().sortingOrder);
+        }
+
+        [Test]
+        public void ProtectedView_SortsByBottomEdge()
+        {
+            var wagonGo = new GameObject("Wagon", typeof(SpriteRenderer));
+            created.Add(wagonGo);
+            wagonGo.AddComponent<BattleProtectedUnitView>().Bind(new BattleProtectedUnit(new Vector2(0f, 1f), 100f, null, 0.8f, default));
+            Assert.AreEqual(BattleSortingOrder.FromFootY(0.2f), wagonGo.GetComponent<SpriteRenderer>().sortingOrder);
         }
 
         [Test]
@@ -214,10 +240,9 @@ namespace Game.Core.Tests
             var effectView = effectGo.AddComponent<BattleAttackEffectView>();
             var renderer = effectGo.GetComponent<SpriteRenderer>();
             BattleAttackEffectView finished = null;
-            effectView.Play(new AttackEffectRequest(effect, new Vector3(1f, 2f, 0f), 0.5f, false, 0, 7), v => finished = v);
+            effectView.Play(new AttackEffectRequest(effect, new Vector3(1f, 2f, 0f), 0.5f, false), v => finished = v);
 
             Assert.AreSame(effect.Sprites[0], renderer.sprite);
-            Assert.AreEqual(7, renderer.sortingOrder);
             Assert.AreEqual(new Vector3(1f, 2f, 0f), effectGo.transform.position);
             effectView.Advance(UnitAttackEffectPlayback.FrameSeconds);
             Assert.AreSame(effect.Sprites[1], renderer.sprite);
@@ -245,7 +270,7 @@ namespace Game.Core.Tests
             var effectGo = new GameObject("Effect", typeof(SpriteRenderer));
             created.Add(effectGo);
             var effectView = effectGo.AddComponent<BattleAttackEffectView>();
-            effectView.Play(new AttackEffectRequest(EffectArt(1), Vector3.zero, 0.5f, true, 0, 0), null);
+            effectView.Play(new AttackEffectRequest(EffectArt(1), Vector3.zero, 0.5f, true), null);
             Assert.AreEqual(new Vector3(-0.5f, 0.5f, 1f), effectGo.transform.localScale);
         }
 
@@ -256,7 +281,7 @@ namespace Game.Core.Tests
             created.Add(effectGo);
             var effectView = effectGo.AddComponent<BattleAttackEffectView>();
             var called = false;
-            effectView.Play(new AttackEffectRequest(EffectArt(1), Vector3.zero, 1f, false, 0, 0), _ => called = true);
+            effectView.Play(new AttackEffectRequest(EffectArt(1), Vector3.zero, 1f, false), _ => called = true);
             effectView.Stop();
             effectView.Advance(1f);
             Assert.IsFalse(called, "전투 정리(ClearAll)가 반환을 직접 한다 - 두 번 반환하지 않게");
@@ -742,7 +767,7 @@ namespace Game.Core.Tests
 
             view.Bind(unit, null);
 
-            Assert.AreEqual(-200, PartsInstance(art).GetComponent<UnityEngine.Rendering.SortingGroup>().sortingOrder);
+            Assert.AreEqual(-150, PartsInstance(art).GetComponent<UnityEngine.Rendering.SortingGroup>().sortingOrder);
         }
 
         [Test]

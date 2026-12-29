@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Game.Core
 {
@@ -42,6 +43,7 @@ namespace Game.Core
         // 근접 공격 궤적(설계 155 §5.4) - 화살과 같이 코드 템플릿 하나를 풀로 재사용한다.
         private BattleAttackEffectView attackEffectTemplate;
         private ComponentPool<BattleAttackEffectView> attackEffectPool = new();
+        private Transform attackLayer;
         // 발사자 뷰 - 이번 공격 그림이 반전됐는지(설계 127)를 읽어 화살이 반대쪽 활에서 나가게 한다.
         private readonly Dictionary<IBattleCombatant, BattleCharacterUnitView> characterViews = new();
 
@@ -79,6 +81,7 @@ namespace Game.Core
             projectileViews.Clear();
             attackEffectPool = new ComponentPool<BattleAttackEffectView>();
             attackEffectTemplate = null;
+            attackLayer = null;
             characterViews.Clear();
         }
 
@@ -210,15 +213,27 @@ namespace Game.Core
         private void HandleAttackEffectRequested(AttackEffectRequest request)
         {
             if (allyContainer == null) return;
+            EnsureAttackLayer();
             if (attackEffectTemplate == null)
             {
                 var templateGo = new GameObject("AttackEffectTemplate", typeof(SpriteRenderer), typeof(BattleAttackEffectView));
                 templateGo.layer = allyContainer.gameObject.layer;
-                templateGo.transform.SetParent(allyContainer, false);
+                templateGo.transform.SetParent(attackLayer, false);
                 templateGo.SetActive(false);
                 attackEffectTemplate = templateGo.GetComponent<BattleAttackEffectView>();
             }
-            attackEffectPool.Rent(attackEffectTemplate, allyContainer).Play(request, attackEffectPool.Return);
+            attackEffectPool.Rent(attackEffectTemplate, attackLayer).Play(request, attackEffectPool.Return);
+        }
+
+        // 공격 표현 층 - 새 공격 표현(궤적·타격·파티클 등)은 반드시 이 아래에 만든다. SortingGroup이 자식 전체를 한 덩어리로 정렬해서, 자식의 종류나
+        // 자체 순서 값과 무관하게 항상 풀·유닛보다 앞에 온다(Docs/설계/165번 §5) - 표현마다 순서를 지정하면 새로 만들 때 빠뜨려 풀에 가려진다.
+        private void EnsureAttackLayer()
+        {
+            if (attackLayer != null) return;
+            var go = new GameObject("AttackLayer", typeof(SortingGroup)) { layer = allyContainer.gameObject.layer };
+            go.transform.SetParent(allyContainer, false);
+            go.GetComponent<SortingGroup>().sortingOrder = BattleSortingOrder.WorldOverlay;
+            attackLayer = go.transform;
         }
 
         private void HandleProjectileFinished(BattleProjectile projectile, bool hit)

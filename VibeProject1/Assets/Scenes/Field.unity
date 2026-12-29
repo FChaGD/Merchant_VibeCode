@@ -6060,6 +6060,7 @@ MonoBehaviour:
   pulseSeconds: 1
   pulseScale: 1.15
   startAlpha: 0.7
+  runsWhilePaused: 0
 --- !u!1 &366939675
 GameObject:
   m_ObjectHideFlags: 0
@@ -19911,6 +19912,7 @@ GameObject:
   - component: {fileID: 1117183708}
   - component: {fileID: 1117183707}
   - component: {fileID: 1117183709}
+  - component: {fileID: 1117183710}
   m_Layer: 0
   m_Name: BattleWorldRoot
   m_TagString: Untagged
@@ -19961,6 +19963,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Core::Game.Core.BattleBackgroundGridView
   tileSprite: {fileID: 21300000, guid: 30428c56f41b6c24a8eac9a77bf4dfdf, type: 3}
   floorMaterial: {fileID: 2100000, guid: 222d3cf07fa978a478b17b4a472cba24, type: 2}
+--- !u!114 &1117183710
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1117183706}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9761700cbf7c570408000b673be0443e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Core::Game.Core.BattleGrassView
+  grassSet: {fileID: 11400000, guid: 90447a069d86a874fa2ef56956e2a031, type: 2}
 --- !u!1 &1126450706
 GameObject:
   m_ObjectHideFlags: 0

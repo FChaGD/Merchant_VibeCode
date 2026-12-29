@@ -83,6 +83,13 @@ namespace Game.Core
             target.SetFloat(SoftWidthId, Mathf.Max(1e-4f, softEdgeWidth));
         }
 
+        /// <summary>풀이 바닥과 같은 흙 경계를 쓰도록 경계 노이즈와 세기만 넣는다(Docs/설계/165번 §4).</summary>
+        public void ApplyDirtEdgeTo(Material target)
+        {
+            if (edgeNoise != null) target.SetTexture(EdgeNoiseId, edgeNoise);
+            target.SetFloat(DirtAmpId, dirtEdgeNoise);
+        }
+
         private static int Depth(Texture2DArray array) => array != null ? array.depth : 0;
     }
 }

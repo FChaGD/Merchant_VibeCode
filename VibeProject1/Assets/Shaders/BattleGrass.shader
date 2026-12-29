@@ -1,0 +1,120 @@
+// 전투 바닥에 서 있는 풀(Docs/설계/165번 §4). 메시는 모서리와 포기 번호만 담고, 위치·크기·그림은 맵 칸 좌표 + 시드로 여기서 정한다 -
+// 전투마다 포기 데이터를 만들지 않고, 같은 맵의 같은 자리는 항상 같은 모습이 된다. 줄 번호는 오브젝트 높이에서 구한다(줄마다 재질 값을 주면 묶음이 깨진다).
+Shader "Game/BattleGrass"
+{
+    Properties
+    {
+        [NoScaleOffset] _ClumpArr ("Clumps", 2DArray) = "" {}
+        [NoScaleOffset] _Splat ("Splat (B 흙)", 2D) = "black" {}
+        [NoScaleOffset] _EdgeNoise ("Edge Noise (R 흙)", 2D) = "gray" {}
+        _KindCount ("Layers (일반, 넓은 잎·키 큰 풀, 꽃)", Vector) = (4, 2, 5, 0)
+        _KindRatio ("Ratio (넓은 잎·키 큰 풀, 꽃)", Vector) = (0.02, 0.01, 0, 0)
+        _PointHeightRange ("Point Height Min, Max (m)", Vector) = (0.22, 0.3, 0, 0)
+        _ClumpAspect ("Clump Width / Height", Float) = 2
+        _ClumpTop ("Clump Top Width Ratio", Range(0.1, 1)) = 0.6
+        _Grid ("칸당 포기 수, 칸당 줄 수, 칸 크기(m)", Vector) = (5, 16, 2, 0)
+        _HeightRange ("Height Min, Max (m)", Vector) = (0.12, 0.2, 0, 0)
+        _Jitter ("Jitter X, Y (m)", Vector) = (0.2, 0.0625, 0, 0)
+        _FloorMin ("Floor Min (world)", Vector) = (0, 0, 0, 0)
+        _Origin ("Crop Origin (칸)", Vector) = (0, 0, 0, 0)
+        _MapVerts ("Map Vertex Count", Float) = 1
+        _Seed ("Map Seed", Float) = 0
+        _DirtAmp ("Dirt Edge Noise", Float) = 0.6
+        _NoiseRange ("Noise Range", Float) = 1
+    }
+
+    SubShader
+    {
+        Tags { "RenderType" = "Transparent" "Queue" = "Transparent" "RenderPipeline" = "UniversalPipeline" "DisableBatching" = "True" }
+        Cull Off
+        ZWrite Off
+        Blend One OneMinusSrcAlpha
+
+        Pass
+        {
+            Tags { "LightMode" = "Universal2D" }
+
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma target 3.5
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "BattleFloorCommon.hlsl"
+
+            TEXTURE2D_ARRAY(_ClumpArr); SAMPLER(sampler_ClumpArr);
+            TEXTURE2D(_Splat); SAMPLER(sampler_Splat);
+            TEXTURE2D(_EdgeNoise); SAMPLER(sampler_EdgeNoise);
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _Grid;
+                float4 _HeightRange;
+                float4 _PointHeightRange;
+                float4 _KindCount;
+                float4 _KindRatio;
+                float4 _Jitter;
+                float4 _FloorMin;
+                float4 _Origin;
+                float _ClumpAspect;
+                float _ClumpTop;
+                float _MapVerts;
+                float _Seed;
+                float _DirtAmp;
+                float _NoiseRange;
+            CBUFFER_END
+
+            struct Attributes { float4 positionOS : POSITION; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; };
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings o;
+                float2 corner = input.positionOS.xy;
+                float3 rowOrigin = TransformObjectToWorld(float3(0, 0, 0));
+
+                // 맵 전체 기준 포기 번호 - 잘라 쓰는 위치가 달라도 같은 자리는 같은 번호가 된다.
+                int2 local = int2((int)round(input.positionOS.z), (int)round((rowOrigin.y - _FloorMin.y) / _Grid.z * _Grid.y - 0.5));
+                int2 id = local + (int2)round(_Origin.xy * _Grid.xy);
+                uint salt = (uint)_Seed * 16u; // 0~9는 바닥 셰이더가 쓴다(Salt). 여기서 10~15를 다 쓴다 - 더 필요하면 16을 두 셰이더에서 함께 늘린다
+
+                // 종류 - 그림 배열은 일반 → 넓은 잎·키 큰 풀 → 꽃 순서다(Docs/설계/166번 §4).
+                float pick = Hash(id, salt + 15u);
+                bool isFlower = pick < _KindRatio.y;
+                bool isLeaf = !isFlower && pick < _KindRatio.x + _KindRatio.y;
+                bool isPoint = isFlower || isLeaf;
+                float firstLayer = isFlower ? _KindCount.x + _KindCount.y : isLeaf ? _KindCount.x : 0.0;
+                float layerCount = isFlower ? _KindCount.z : isLeaf ? _KindCount.y : _KindCount.x;
+                float2 heightRange = isPoint ? _PointHeightRange.xy : _HeightRange.xy;
+
+                // 위가 좁은 사다리꼴 - 잎 묶음의 위쪽 모서리는 비어 있어 사각형으로 그리면 투명한 곳을 칠하는 비용이 크다(설계 165 §7.5).
+                // 포인트 풀은 위쪽까지 그림이 차 있어 자르지 않는다 - 전체의 3%라 비용이 작다.
+                corner.x = 0.5 + (corner.x - 0.5) * lerp(1.0, isPoint ? 1.0 : _ClumpTop, corner.y);
+
+                float2 jitter = (float2(Hash(id, salt + 10u), Hash(id, salt + 11u)) * 2.0 - 1.0) * _Jitter.xy;
+                float2 root = _FloorMin.xy + (local + 0.5) / _Grid.xy * _Grid.z + jitter;
+
+                float2 cell = (root - _FloorMin.xy) / _Grid.z + _Origin.xy;
+                float dirt = SAMPLE_TEXTURE2D_LOD(_Splat, sampler_Splat, (cell + 0.5) / _MapVerts, 0).b;
+                float noise = (SAMPLE_TEXTURE2D_LOD(_EdgeNoise, sampler_EdgeNoise, cell, 0).r - 0.5) * 2.0 * _NoiseRange;
+
+                float height = lerp(heightRange.x, heightRange.y, Hash(id, salt + 12u));
+                float width = height * _ClumpAspect;
+                float3 world = float3(root.x + (corner.x - 0.5) * width, root.y + corner.y * height, rowOrigin.z);
+                o.positionCS = TransformWorldToHClip(world);
+                // 뿌리가 흙 위면 네 꼭짓점을 화면 밖 한 점으로 모아 그리지 않는다.
+                if (DirtSigned(dirt, noise, _DirtAmp) > 0) o.positionCS = float4(2, 2, 2, 1);
+
+                float flip = Hash(id, salt + 13u) < 0.5 ? corner.x : 1.0 - corner.x;
+                float variant = firstLayer + min(floor(Hash(id, salt + 14u) * layerCount), layerCount - 1.0);
+                o.uv = float3(flip, corner.y, variant);
+                return o;
+            }
+
+            half4 Frag(Varyings i) : SV_Target
+            {
+                half4 c = SAMPLE_TEXTURE2D_ARRAY(_ClumpArr, sampler_ClumpArr, i.uv.xy, i.uv.z);
+                return half4(c.rgb * c.a, c.a);
+            }
+            ENDHLSL
+        }
+    }
+}

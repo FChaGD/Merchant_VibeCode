@@ -133,13 +133,13 @@ namespace Game.Core.Editor.DebugTools
             Debug.Log($"'{SceneName}' 씬 생성/동기화 완료. 씬을 저장(Ctrl+S)한 뒤 Play를 누르면 바로 유닛 팔레트로 세팅→전투 시작을 반복할 수 있다.");
         }
 
-        // 배틀 테스트 바닥 = 정비창 배치 칸 그림 반복(기획 119 §6-1) - 이 씬에는 배치 맵 매니저가 없어 바닥 뷰가 단일 그림 모드로 깐다.
+        // 배틀 테스트 바닥 = 풀무늬 없는 잔디 바탕 반복(기획 164 §4-6, 풀은 BattleGrassView가 세운다) - 이 씬에는 배치 맵 매니저가 없어 바닥 뷰가 단일 그림 모드로 깐다.
         private static void ApplyBattleTestFloor(BattleWorldRoot battleWorldRoot)
         {
             var view = battleWorldRoot.GetComponent<BattleBackgroundGridView>();
             if (view == null) return;
             var so = new SerializedObject(view);
-            so.FindProperty("tileSprite").objectReferenceValue = UIArtAssets.LoadFrame(UIArtAssets.FormationSlot);
+            so.FindProperty("tileSprite").objectReferenceValue = EditorBattleFloorSetBuilder.LoadFallbackSprite();
             // 셰이더 단일 그림 모드(Docs/설계/121번 §5.7) - 이 씬에는 바닥 세트가 없어 머티리얼을 뷰에 직접 연결한다.
             so.FindProperty("floorMaterial").objectReferenceValue = EditorBattleFloorSetBuilder.EnsureMaterial();
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -394,6 +394,7 @@ namespace Game.Core.Editor.DebugTools
             lineRenderer.startWidth = 0.08f;
             lineRenderer.endWidth = 0.08f;
             lineRenderer.useWorldSpace = true;
+            lineRenderer.sortingOrder = BattleSortingOrder.WorldOverlay;
 
             var handles = new BattleTestDragHandle[4];
             for (var i = 0; i < 4; i++)
@@ -450,6 +451,7 @@ namespace Game.Core.Editor.DebugTools
             circleRenderer.startWidth = 0.06f;
             circleRenderer.endWidth = 0.06f;
             circleRenderer.useWorldSpace = true;
+            circleRenderer.sortingOrder = BattleSortingOrder.WorldOverlay;
 
             var markersRoot = EditorUIBuilder.GetOrCreateWorldChild(worldParent, "SpawnPointMarkers", layer);
             var markers = new BattleTestSpawnPointMarkerView[BattleFieldGeometry.SpawnPointCount];
@@ -457,6 +459,7 @@ namespace Game.Core.Editor.DebugTools
             {
                 var markerGo = EditorUIBuilder.GetOrCreateWorldChild(markersRoot.transform, $"SpawnPointMarker{i}", layer);
                 var renderer = EditorUIBuilder.GetOrAddComponent<SpriteRenderer>(markerGo);
+                renderer.sortingOrder = BattleSortingOrder.WorldOverlay;
                 EditorUIBuilder.GetOrAddComponent<CircleCollider2D>(markerGo);
                 var marker = EditorUIBuilder.GetOrAddComponent<BattleTestSpawnPointMarkerView>(markerGo);
 

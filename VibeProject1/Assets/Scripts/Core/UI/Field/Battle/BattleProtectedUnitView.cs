@@ -22,7 +22,6 @@ namespace Game.Core
         private static readonly Color FallbackBodyColor = new(0.85f, 0.75f, 0.3f, 1f);
         private static readonly Color FlashColor = Color.white;
         private static readonly Color WreckColor = new(0.6f, 0.9f, 0.4f, 1f);
-        private const int SortingOrderYScale = 100;
 
         private IDamageable unit;
         private Color baseColor;
@@ -50,7 +49,7 @@ namespace Game.Core
             var bodySize = unit is BattleProtectedUnit protectedUnit ? protectedUnit.HalfSize * 2f : ProtectedUnitTuning.BodySize;
             transform.localScale = Vector3.one * bodySize;
             // 고정 배치라 Update에서 매 프레임 갱신할 필요 없이 최초 1회만 계산한다.
-            bodyRenderer.sortingOrder = -Mathf.RoundToInt(transform.position.y * SortingOrderYScale);
+            bodyRenderer.sortingOrder = BattleSortingOrder.FromFootY(unit.Position.y - bodySize * 0.5f);
             gaugeView?.Bind(unit);
 
             unit.OnDamaged += HandleDamaged;

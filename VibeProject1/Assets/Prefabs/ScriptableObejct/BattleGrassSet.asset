@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 866769a8b1087234bb7350261e68bc4e, type: 3}
+  m_Name: BattleGrassSet
+  m_EditorClassIdentifier: Game.Core::Game.Core.BattleGrassSet
+  clumps: {fileID: 18700000, guid: 262d9909fbd93d9499545250c603db3a, type: 3}
+  material: {fileID: 2100000, guid: 65444d25f6f28ea40ac715c2be452b9b, type: 2}
+  rowsPerTile: 16
+  clumpsPerTile: 5
+  minHeight: 0.12
+  maxHeight: 0.2
+  horizontalJitter: 0.2
+  verticalJitter: 0.0625
+  clumpTopWidth: 0.6
+  leafRatio: 0.02
+  flowerRatio: 0.01
+  pointMinHeight: 0.22
+  pointMaxHeight: 0.3
+  leafCount: 2
+  flowerCount: 5

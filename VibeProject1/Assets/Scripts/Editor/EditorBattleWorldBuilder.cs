@@ -56,6 +56,7 @@ namespace Game.Core.Editor
             EnsureBattleUnitLayer(root.transform, BattleWorldLayerNames.Ally, battleLayer);
             EnsureBattleUnitLayer(root.transform, BattleWorldLayerNames.Enemy, battleLayer);
             EditorUIBuilder.GetOrAddComponent<BattleBackgroundGridView>(root);
+            EditorBattleGrassSetBuilder.Wire(EditorUIBuilder.GetOrAddComponent<BattleGrassView>(root));
 
             return battleWorldRoot;
         }

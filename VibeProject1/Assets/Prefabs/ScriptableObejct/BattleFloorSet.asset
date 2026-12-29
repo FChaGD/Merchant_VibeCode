@@ -20,8 +20,8 @@ MonoBehaviour:
   material: {fileID: 2100000, guid: 222d3cf07fa978a478b17b4a472cba24, type: 2}
   dirtRatio: 0.15
   grassWeight: 65
-  weedWeight: 23
-  flowerWeight: 12
+  weedWeight: 0
+  flowerWeight: 0
   clusterTiles: 6
   detailTiles: 2
   detailStrength: 0.3
@@ -29,6 +29,6 @@ MonoBehaviour:
   hexSharpness: 6
   dirtEdgeNoise: 0.6
   dirtEdgeWidth: 0.01171875
-  dirtRimDarkness: 0.25
+  dirtRimDarkness: 0
   softEdgeNoise: 0.6
   softEdgeWidth: 0.35
