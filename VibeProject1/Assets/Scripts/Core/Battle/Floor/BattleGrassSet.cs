@@ -26,6 +26,10 @@ namespace Game.Core
         private static readonly int TrailKeepId = Shader.PropertyToID("_TrailKeep");
         private static readonly int TrailEdgeId = Shader.PropertyToID("_TrailEdge");
         private static readonly int WindFlowId = Shader.PropertyToID("_WindFlow");
+        private static readonly int GlintId = Shader.PropertyToID("_Glint");
+        // 0.25초 동안 바람이 이만큼 세지면 반짝이기 시작하고, 폭만큼 더 세지면 최대가 된다(Docs/설계/169번 §5).
+        private const float GlintRiseStart = 0.05f;
+        private const float GlintRiseWidth = 0.15f;
         // 경계 노이즈 B 채널 한 장에 들어 있는 물결 수 - 인스펙터의 물결 크기(m)를 텍스처 배율로 바꿀 때 쓴다. 노이즈 그림을 바꾸면 다시 잰다.
         private const float WavesPerNoiseTile = 2.6f;
         // 작은 물결을 비스듬히·빠르게 흘려 큰 물결과 겹친 모양이 계속 달라지게 한다.
@@ -81,6 +85,10 @@ namespace Game.Core
         [SerializeField, Min(0f)] private float swaySpeed = 0.5f;
         [Tooltip("바람을 1초에 몇 장으로 끊어 그릴지 - 손그림 애니메이션 느낌. 0이면 끊지 않는다")]
         [SerializeField, Range(0, 60)] private int windFrames = 12;
+        [Tooltip("바람에 막 눕는 풀잎 끝이 반짝이는 밝기. 0이면 끈다")]
+        [SerializeField, Range(0f, 3f)] private float glintStrength = 1.8f;
+        [Tooltip("반짝이는 포기의 비율 - 1에 가까우면 한 덩어리로 밝아져 구름처럼 보인다")]
+        [SerializeField, Range(0f, 1f)] private float glintShare = 0.7f;
 
         [Header("캐릭터 반응(Docs/설계/168번 §5)")]
         [Tooltip("발(마차·시설은 몸 가장자리)에서 풀이 눕는 폭(m)")]
@@ -100,6 +108,10 @@ namespace Game.Core
         [Tooltip("지나간 자국이 다시 서는 데 걸리는 시간(초)")]
         [SerializeField, Min(0.1f)] private float recoverSeconds = 1.5f;
 
+        [Header("구름 그림자(Docs/설계/169번 §7)")]
+        [SerializeField] private BattleCloudSettings clouds = new();
+
+        public BattleCloudSettings Clouds => clouds;
         public Material Material => material;
         public int RowsPerTile => Mathf.Max(1, rowsPerTile);
         public int ClumpsPerTile => Mathf.Max(1, clumpsPerTile);
@@ -149,14 +161,22 @@ namespace Game.Core
             target.SetVector(TrailKeepId, new Vector4(pressMinHeight, pressMinFlowerHeight, 0f, 0f));
         }
 
+        /// <summary>이번 배치의 바람 방향 - 구름도 같은 쪽으로 흐른다.</summary>
+        public Vector2 WindDirection(BattleFloorLayout layout) => BattleGrassWind.Direction(WindAngle(layout));
+
+        private float WindAngle(BattleFloorLayout layout)
+        {
+            if (windAngles == null || windAngles.Length == 0) return 0f;
+            return windAngles[layout != null ? BattleGrassWind.DirectionIndex(layout.Map.Seed, layout.OriginX, layout.OriginY, windAngles.Length) : 0];
+        }
+
         /// <summary>이번 배치의 바람을 넣는다. 배치가 없으면(null) 목록의 첫 방향.</summary>
         public void ApplyWindTo(Material target, BattleFloorLayout layout)
         {
-            var hasAngles = windAngles != null && windAngles.Length > 0;
-            var index = hasAngles && layout != null ? BattleGrassWind.DirectionIndex(layout.Map.Seed, layout.OriginX, layout.OriginY, windAngles.Length) : 0;
-            var angle = hasAngles ? windAngles[index] : 0f;
+            var angle = WindAngle(layout);
             var direction = BattleGrassWind.Direction(angle);
             target.SetVector(WindLeanId, new Vector4(direction.x, direction.y, windStrength, 0f));
+            target.SetVector(GlintId, new Vector4(windStrength > 0f ? glintStrength : 0f, glintShare, GlintRiseStart, GlintRiseWidth));
             target.SetVector(WindShapeId, new Vector4(depthLean, swayStrength, swaySpeed, windFrames));
 
             var bigScale = 1f / (Mathf.Max(0.5f, bigWaveSize) * WavesPerNoiseTile);

@@ -282,6 +282,24 @@ namespace Game.Core.Tests
             Assert.AreEqual(set.MaxHeight, set.MaxScreenHeight, 1e-5f);
         }
 
+        // 바람 밝기(Docs/설계/169번 §5) - 바람을 끄면 함께 꺼진다.
+        [Test]
+        public void WindGlint_PassesTuning_AndStopsWithoutWind()
+        {
+            SetField(set, "windStrength", 0.5f);
+            SetField(set, "glintStrength", 1.2f);
+            SetField(set, "glintShare", 0.4f);
+            var applied = ApplySet(11);
+            set.ApplyWindTo(applied, null);
+            var glint = applied.GetVector("_Glint");
+            Assert.AreEqual(1.2f, glint.x, 1e-5f);
+            Assert.AreEqual(0.4f, glint.y, 1e-5f);
+            Assert.Greater(glint.w, 0f);
+            SetField(set, "windStrength", 0f);
+            set.ApplyWindTo(applied, null);
+            Assert.AreEqual(0f, applied.GetVector("_Glint").x);
+        }
+
         [Test]
         public void Wind_EmptyAngleList_DoesNotThrow()
         {

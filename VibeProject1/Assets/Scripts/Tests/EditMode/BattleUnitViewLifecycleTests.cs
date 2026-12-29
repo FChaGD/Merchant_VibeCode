@@ -229,6 +229,65 @@ namespace Game.Core.Tests
             Assert.AreEqual(0.8f, wagon.GrassPusher.BodyRadius, 1e-4f);
         }
 
+        private sealed class FakeShade : IGroundShade
+        {
+            public float Value;
+            public Vector2 Asked;
+            public float ShadeAt(Vector2 worldPosition) { Asked = worldPosition; return Value; }
+        }
+
+        // 구름 그늘(Docs/설계/169번 §3) - 발 위치로 판정하고, 풀에 돌아가면 다음 유닛에 남지 않는다.
+        [Test]
+        public void CharacterView_TakesShadeAtFoot_AndClearsOnUnbind()
+        {
+            AttachArt();
+            var shade = new FakeShade { Value = 0.15f };
+            view.Bind(new FakeUnit(true, 100f) { AnimatorController = MakeController(1f), Position = new Vector2(0f, 1f) }, null, null, shade);
+            var art = view.transform.Find("ArtBody").GetComponent<SpriteRenderer>();
+            var block = new MaterialPropertyBlock();
+            art.GetPropertyBlock(block);
+            Assert.AreEqual(0.15f, block.GetFloat("_Shade"), 1e-5f);
+            Assert.AreEqual(0.5f, shade.Asked.y, 1e-4f, "몸 중심이 아니라 발");
+            view.Unbind();
+            art.GetPropertyBlock(block);
+            Assert.AreEqual(0f, block.GetFloat("_Shade"));
+        }
+
+        [Test]
+        public void ProtectedView_Shade_DarkensColor_AndWreck()
+        {
+            var wagonGo = new GameObject("Wagon", typeof(SpriteRenderer));
+            created.Add(wagonGo);
+            var wagon = new BattleProtectedUnit(new Vector2(0f, 1f), 100f, null, 0.8f, default);
+            var renderer = wagonGo.GetComponent<SpriteRenderer>();
+            wagonGo.AddComponent<BattleProtectedUnitView>().Bind(wagon);
+            var lit = renderer.color;
+            wagonGo.GetComponent<BattleProtectedUnitView>().Unbind();
+            wagonGo.GetComponent<BattleProtectedUnitView>().Bind(wagon, new FakeShade { Value = 0.3f });
+            Assert.AreEqual(lit.linear.r * 0.7f, renderer.color.linear.r, 2e-3f);
+            Assert.AreEqual(lit.a, renderer.color.a, 1e-5f);
+        }
+
+        // 발밑 그림자(Docs/설계/169번 §4) - 체력 비율로 커진 루트에서도 같은 크기로 발에 놓이고, 다시 쓸 때 하나만 있다.
+        [Test]
+        public void FootShadow_StaysAtFoot_SameSize_BehindBody()
+        {
+            AttachArt();
+            Vector3 size = default;
+            foreach (var maxHp in new[] { 70f, 150f })
+            {
+                view.Bind(new FakeUnit(true, maxHp) { AnimatorController = MakeController(1f), Position = new Vector2(2f, 1f) }, null);
+                var shadow = view.transform.Find("FootShadow").GetComponent<SpriteRenderer>();
+                if (size != default) Assert.AreEqual(size.x, shadow.transform.lossyScale.x, 1e-4f);
+                size = shadow.transform.lossyScale;
+                Assert.IsTrue(shadow.bounds.Contains(new Vector3(2f, 0.5f, 0f)), "발 위치를 덮는다");
+                Assert.AreEqual(BattleSortingOrder.FromFootY(0.5f) - 1, shadow.sortingOrder);
+                Assert.Greater(shadow.color.a, 0f);
+                view.Unbind();
+            }
+            Assert.AreEqual(1, view.transform.Cast<Transform>().Count(child => child.name == "FootShadow"));
+        }
+
         [Test]
         public void ProtectedView_SortsByBottomEdge()
         {

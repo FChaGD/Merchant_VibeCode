@@ -29,8 +29,12 @@ Shader "Game/BattleGrass"
         _WindScale ("Wind Noise Scale (큰 물결, 작은 물결)", Vector) = (0.05, 0.1, 0, 0)
         _WindFlow ("Wind Noise Flow per Second (큰 xy, 작은 zw)", Vector) = (0, 0, 0, 0)
         _WindTime ("Wind Time (s)", Float) = 0
+        _Glint ("Wind Glint (밝기, 반짝이는 포기 비율, 눕는 속도 문턱, 문턱 폭)", Vector) = (0, 0, 0, 1)
         [NoScaleOffset] _TrailMap ("Trail (RG = 눕는 방향 x 세기, B = 눌린 세기)", 2D) = "black" {}
         _Trail ("Trail (1 / 한 변 칸 수, 눕는 정도, 납작해지는 정도, 어두워지는 정도)", Vector) = (0, 0, 0, 0)
+        [NoScaleOffset] _CloudMap ("Cloud Rank", 2D) = "white" {}
+        _Cloud ("Cloud (칸당 uv, 어둡기, 어두움 문턱, 중간 문턱)", Vector) = (0, 0, 0, 0)
+        _CloudOffset ("Cloud Offset (uv)", Vector) = (0, 0, 0, 0)
         _TrailEdge ("Trail Edge Width", Float) = 0.15
         _TrailKeep ("Pressed Min Height Ratio (풀, 꽃)", Vector) = (0.5, 0.6, 0, 0)
     }
@@ -57,6 +61,7 @@ Shader "Game/BattleGrass"
             TEXTURE2D(_Splat); SAMPLER(sampler_Splat);
             TEXTURE2D(_EdgeNoise); SAMPLER(sampler_EdgeNoise);
             TEXTURE2D(_TrailMap); SAMPLER(sampler_TrailMap);
+            TEXTURE2D(_CloudMap); SAMPLER(sampler_CloudMap);
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Grid;
@@ -81,13 +86,16 @@ Shader "Game/BattleGrass"
                 float4 _WindScale;
                 float4 _WindFlow;
                 float _WindTime;
+                float4 _Glint;
                 float4 _Trail;
                 float _TrailEdge;
+                float4 _Cloud;
+                float4 _CloudOffset;
                 float4 _TrailKeep;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; nointerpolation half3 tint : TEXCOORD1; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; nointerpolation half4 tint : TEXCOORD1; };
 
             // 바람 세기(0~1, Docs/설계/168번 §3). 크기·속도·방향이 조금씩 다른 물결 두 장을 겹쳐 같은 무늬가 되풀이되지 않게 한다.
             // 두 장을 섞은 값은 0.5 근처에 몰려 있어, 그 구간을 0~1로 펴야 잔잔한 곳과 센 곳이 나뉜다.
@@ -96,6 +104,15 @@ Shader "Game/BattleGrass"
                 float a = SAMPLE_TEXTURE2D_LOD(_EdgeNoise, sampler_EdgeNoise, root * _WindScale.x - _WindFlow.xy * time, 0).b;
                 float b = SAMPLE_TEXTURE2D_LOD(_EdgeNoise, sampler_EdgeNoise, root * _WindScale.y - _WindFlow.zw * time, 0).b;
                 return smoothstep(0.38, 0.62, a * 0.6 + b * 0.4);
+            }
+
+            // 바람에 막 눕는 포기의 반짝임(Docs/설계/169번 §5). 센 곳 전체가 아니라 세지는 순간만, 그중 일부 포기만 - 넓은 면이 밝아지면 구름처럼 보인다.
+            float WindGlint(float2 root, float random)
+            {
+                float frameOffset = frac(random * 113.3);
+                float time = _WindShape.w > 0.0 ? (floor(_WindTime * _WindShape.w + frameOffset) - frameOffset) / _WindShape.w : _WindTime;
+                float rise = WindGust(root, time) - WindGust(root, time - 0.25);
+                return _Glint.x * step(frac(random * 89.7), _Glint.y) * saturate((rise - _Glint.z) / _Glint.w);
             }
 
             // 포기의 기울기(화면 가로, 앞뒤. 위쪽이 +) - 바람과 상시 흔들림(Docs/설계/168번 §4).
@@ -174,15 +191,22 @@ Shader "Game/BattleGrass"
                 float variant = firstLayer + min(floor(Hash(id, salt + 14u) * layerCount), layerCount - 1.0);
                 o.uv = float3(flip, corner.y, variant);
                 // 뿌리 위치로 포기 전체의 색을 하나로 정한다 - 색 경계가 풀잎 윤곽이 된다. 꽃은 자리마다 달라 보이지 않게 원래 색.
-                o.tint = isFlower ? 1.0 : PatchTone(PatchValue(splat.r, noise.g, _ToneCut.z), _ToneDark.rgb, _ToneLight.rgb, _ToneCut.xy, 1e-5);
-                o.tint *= 1.0 - press * _Trail.w;
+                o.tint.rgb = isFlower ? 1.0 : PatchTone(PatchValue(splat.r, noise.g, _ToneCut.z), _ToneDark.rgb, _ToneLight.rgb, _ToneCut.xy, 1e-5);
+                o.tint.rgb *= 1.0 - press * _Trail.w;
+                // 구름 그늘도 뿌리 위치로 한 단계만 - 그늘 경계가 풀잎 윤곽이 된다.
+                float cloud = SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, (cell - _Origin.xy) * _Cloud.x + _CloudOffset.xy, 0).r;
+                float shade = CloudShade(cloud, _Cloud.zw, 1e-5);
+                o.tint.rgb *= 1.0 - shade * _Cloud.y;
+                // 햇빛을 받아 반짝이는 것이라 그늘·눌린 풀·꽃은 빠진다.
+                o.tint.a = isFlower ? 0.0 : WindGlint(root, random) * (1.0 - shade) * (1.0 - press);
                 return o;
             }
 
             half4 Frag(Varyings i) : SV_Target
             {
                 half4 c = SAMPLE_TEXTURE2D_ARRAY(_ClumpArr, sampler_ClumpArr, i.uv.xy, i.uv.z);
-                return half4(c.rgb * i.tint * c.a, c.a);
+                half3 col = c.rgb * i.tint.rgb * (1.0 + i.tint.a * smoothstep(0.35, 0.8, i.uv.y)); // 잎 끝만
+                return half4(col * c.a, c.a);
             }
             ENDHLSL
         }

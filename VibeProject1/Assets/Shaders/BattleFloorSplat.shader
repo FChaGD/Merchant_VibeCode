@@ -29,6 +29,9 @@ Shader "Game/BattleFloorSplat"
         _GrassBrightness ("Grass Brightness (linear)", Float) = 1
         [NoScaleOffset] _TrailMap ("Trail (B = 눌린 세기)", 2D) = "black" {}
         _Trail ("Trail (1 / 한 변 칸 수, 풀 전용, 풀 전용, 어두워지는 정도)", Vector) = (0, 0, 0, 0)
+        [NoScaleOffset] _CloudMap ("Cloud Rank", 2D) = "white" {}
+        _Cloud ("Cloud (칸당 uv, 어둡기, 어두움 문턱, 중간 문턱)", Vector) = (0, 0, 0, 0)
+        _CloudOffset ("Cloud Offset (uv)", Vector) = (0, 0, 0, 0)
         _TrailEdge ("Trail Edge Width", Float) = 0.15
         [Toggle(_FLOOR_SINGLE)] _FloorSingle ("Single Texture Mode", Float) = 0
     }
@@ -58,6 +61,7 @@ Shader "Game/BattleFloorSplat"
             TEXTURE2D_ARRAY(_DirtArr); SAMPLER(sampler_DirtArr);
             TEXTURE2D(_EdgeNoise); SAMPLER(sampler_EdgeNoise);
             TEXTURE2D(_TrailMap); SAMPLER(sampler_TrailMap);
+            TEXTURE2D(_CloudMap); SAMPLER(sampler_CloudMap);
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
 
             CBUFFER_START(UnityPerMaterial)
@@ -79,6 +83,8 @@ Shader "Game/BattleFloorSplat"
                 float _GrassBrightness;
                 float4 _Trail;
                 float _TrailEdge;
+                float4 _Cloud;
+                float4 _CloudOffset;
                 float _FloorSingle;
             CBUFFER_END
 
@@ -121,10 +127,14 @@ Shader "Game/BattleFloorSplat"
                 float2 dx = ddx(cell);
                 float2 dy = ddy(cell);
 
+                // 구름 그늘은 흙까지 덮는다. 경계는 화면 1픽셀 폭으로만 잇는다.
+                float cloud = SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, (cell - _Origin.xy) * _Cloud.x + _CloudOffset.xy, 0).r;
+                float lit = 1.0 - CloudShade(cloud, _Cloud.zw, max(fwidth(cloud), 1e-5)) * _Cloud.y;
+
             #if defined(_FLOOR_SINGLE)
                 float2 uv = _MainTex_Rect.xy + frac(cell) * _MainTex_Rect.zw;
                 float3 single = SAMPLE_TEXTURE2D_GRAD(_MainTex, sampler_MainTex, uv, dx * _MainTex_Rect.zw, dy * _MainTex_Rect.zw).rgb;
-                return half4(single * _BaseColor.rgb, 1);
+                return half4(single * _BaseColor.rgb * lit, 1);
             #else
                 float4 splat = SAMPLE_TEXTURE2D_LOD(_Splat, sampler_Splat, (cell + 0.5) / _MapVerts, 0);
                 float2 noise = (SAMPLE_TEXTURE2D_GRAD(_EdgeNoise, sampler_EdgeNoise, cell, dx, dy).rg - 0.5) * 2.0 * _NoiseRange;
@@ -149,7 +159,7 @@ Shader "Game/BattleFloorSplat"
                     float rim = saturate(1.0 - abs(sd - rimWidth) / rimWidth);
                     col = lerp(col, dirt * (1.0 - _DirtRim * rim), aDirt);
                 }
-                return half4(col, 1);
+                return half4(col * lit, 1);
             #endif
             }
             ENDHLSL

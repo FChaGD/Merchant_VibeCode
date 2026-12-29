@@ -9,6 +9,7 @@ namespace Game.Core
     internal sealed class FrameArtBody : IUnitArtBody
     {
         private static readonly int FlashPropertyId = Shader.PropertyToID("_Flash");
+        private static readonly int ShadePropertyId = Shader.PropertyToID("_Shade");
 
         private readonly SpriteRenderer renderer;
         private readonly Animator animator;
@@ -39,10 +40,13 @@ namespace Game.Core
         public float NormalizedTime => animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
         public void SetFlip(bool flip) => renderer.flipX = flip;
 
-        public void SetFlash(float amount)
+        public void SetFlash(float amount) => SetFloat(FlashPropertyId, amount);
+        public void SetShade(float amount) => SetFloat(ShadePropertyId, amount);
+
+        private void SetFloat(int propertyId, float amount)
         {
             renderer.GetPropertyBlock(flashBlock);
-            flashBlock.SetFloat(FlashPropertyId, amount);
+            flashBlock.SetFloat(propertyId, amount);
             renderer.SetPropertyBlock(flashBlock);
         }
 

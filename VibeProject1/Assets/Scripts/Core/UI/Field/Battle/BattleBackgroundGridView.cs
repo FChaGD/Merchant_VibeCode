@@ -10,7 +10,7 @@ namespace Game.Core
     /// 배치 맵이 없으면(인스톨러 미재실행) 단일 그림 모드로 전체를 채운다 - 바닥이 비거나 전투가 막히면 안 된다.
     /// 메시 오브젝트는 실행 중에 만든다 - 씬 구조를 바꾸지 않아 인스톨러 재실행 없이도 동작한다.
     /// </summary>
-    public class BattleBackgroundGridView : MonoBehaviour
+    public class BattleBackgroundGridView : MonoBehaviour, IGroundShade
     {
         // 유닛(Y기반 정렬, 대략 수백~수천 범위)보다 항상 아래 - sortingOrder는 short 범위만 유효하다
         // (−100000을 넣었다가 부호가 뒤집혀 유닛 앞에 그려진 사례, 2026-08-29).
@@ -36,6 +36,7 @@ namespace Game.Core
         private IGrassPusherSource pusherSource;
         private MeshRenderer meshRenderer;
         private BattleGrassView grassView;
+        private readonly BattleCloudShadow clouds = new();
         private Mesh mesh;
         private Material materialInstance;
         private Material instanceSource;
@@ -58,7 +59,13 @@ namespace Game.Core
         {
             if (mesh != null) Destroy(mesh);
             if (materialInstance != null) Destroy(materialInstance);
+            clouds.Dispose();
         }
+
+        // 유닛 뷰(실행 순서 100)가 그늘을 읽기 전에 구름을 옮긴다. 시간 규칙은 바람과 같다(메뉴에서만 멈춤).
+        private void Update() => clouds.Advance(GameTime.UnscaledDelta);
+
+        public float ShadeAt(Vector2 worldPosition) => clouds.ShadeAt(worldPosition);
 
         /// <summary>
         /// 전투 시작마다 전투 표시(BattleViewPresenter)가, 배틀 테스트는 세팅 단계에 호출한다 - 스폰 링 전체를 감싸는 정사각형 바닥을 다시 깐다.
@@ -98,6 +105,7 @@ namespace Game.Core
             grassView.SetPusherSource(pusherSource);
             grassView.Configure(layout, tilesPerAxis);
             grassView.ApplyTrailTo(material);
+            grassView.ConfigureClouds(clouds, layout, (Vector2)transform.position - new Vector2(half, half), material);
         }
 
         private static void ApplyLayout(Material material, BattleFloorLayout layout)

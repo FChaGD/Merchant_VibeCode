@@ -9,6 +9,7 @@ Shader "Game/SpriteFlash"
     {
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _Flash ("Flash Amount", Range(0, 1)) = 0
+        _Shade ("Ground Shade (구름 그늘)", Range(0, 1)) = 0
         [HideInInspector] _Composite ("Composite Texture", Float) = 0
         [HideInInspector] _Alpha ("Composite Alpha", Range(0, 1)) = 1
     }
@@ -47,6 +48,7 @@ Shader "Game/SpriteFlash"
 
             sampler2D _MainTex;
             float _Flash;
+            float _Shade;
             float _Composite;
             float _Alpha;
             float4 _ClipRect;
@@ -73,6 +75,7 @@ Shader "Game/SpriteFlash"
                     return tex;
                 }
                 fixed4 c = tex * i.color;
+                c.rgb *= 1.0 - _Shade; // 깜빡임보다 먼저 - 피격 흰색은 그늘에서도 그대로 보여야 한다
                 c.rgb = lerp(c.rgb, i.color.rgb, _Flash); // 덮는 색 = 렌더러 색(평소 흰색) - 사망 틴트 중엔 _Flash가 0이라 영향 없음
                 c.rgb *= c.a; // 미리 곱한 알파(Blend One OneMinusSrcAlpha)
                 return c;

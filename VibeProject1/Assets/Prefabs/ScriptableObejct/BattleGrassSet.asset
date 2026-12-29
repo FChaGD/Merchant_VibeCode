@@ -44,6 +44,8 @@ MonoBehaviour:
   swayStrength: 0.06
   swaySpeed: 0.5
   windFrames: 12
+  glintStrength: 1.8
+  glintShare: 0.7
   pushReach: 0.7
   pushStrength: 0.8
   pressFlatten: 0.7
@@ -52,3 +54,9 @@ MonoBehaviour:
   pressShade: 0.24
   pressEdge: 0.15
   recoverSeconds: 1.5
+  clouds:
+    size: 12
+    cover: 0.3
+    shade: 0.3
+    midWidth: 0.1
+    speed: 1.5

@@ -19,6 +19,8 @@ namespace Game.Core
         float NormalizedTime { get; }
         void SetFlip(bool flip);
         void SetFlash(float amount);
+        /// <summary>구름 그늘의 진하기(0 = 밝음). 깜빡임은 어두워지지 않는다.</summary>
+        void SetShade(float amount);
         Color Color { get; set; }
         void SetSortingOrder(int order);
 

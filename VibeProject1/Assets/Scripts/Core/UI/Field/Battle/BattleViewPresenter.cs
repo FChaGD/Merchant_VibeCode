@@ -107,7 +107,7 @@ namespace Game.Core
             var parent = isAlly ? allyContainer : enemyContainer;
             if (characterViewPrefab == null || parent == null) return null;
             var view = characterPool.Rent(characterViewPrefab, parent);
-            view.Bind(unit, Release, clock);
+            view.Bind(unit, Release, clock, backgroundView);
             // 구독 해제는 뷰의 Unbind가 한다(반환·전체 정리 공통).
             view.OnAttackEffectRequested += HandleAttackEffectRequested;
             characterViews[unit] = view;
@@ -133,7 +133,7 @@ namespace Game.Core
         private void SpawnProtected(IDamageable unit)
         {
             if (protectedViewPrefab == null || allyContainer == null) return;
-            protectedPool.Rent(protectedViewPrefab, allyContainer).Bind(unit);
+            protectedPool.Rent(protectedViewPrefab, allyContainer).Bind(unit, backgroundView);
         }
 
         /// <summary>뷰 하나를 풀로 돌려보낸다(배틀 테스트 배치 취소 등). 이미 반환된 뷰는 무시한다.</summary>

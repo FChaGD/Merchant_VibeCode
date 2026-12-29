@@ -41,6 +41,8 @@ namespace Game.Core
         // 그림 높이(설계 123 §3 - 판정 크기와 무관하게 그림만 1m) / 그림 위 끝과 게이지 사이 여백.
         private const float ArtHeightMeters = 1f;
         private const float GaugeGapAboveArt = 0.07f;
+        // 발밑 그림자 가로 - 머리(약 0.7m)보다 넓어야 몸에 가려지지 않는다(Docs/설계/169번 §4).
+        private const float FootShadowWidth = 0.9f;
 
         private static readonly Color FlashColor = Color.white;
         // 사망 시점에 진영 색(파랑/빨강)을 덮어쓰는 색 - 도주와 시각적으로 구분하기 위한 것(§11).
@@ -87,6 +89,9 @@ namespace Game.Core
         public event Action<AttackEffectRequest> OnAttackEffectRequested;
         // 몸 중심에서 발(그림 아래 끝)까지의 거리 - 앞뒤 순서를 발 기준으로 정한다(Docs/설계/165번 §5).
         private float footOffset;
+        private IGroundShade groundShade;
+        private float appliedShade;
+        private BattleFootShadow footShadow;
 
         private void Awake()
         {
@@ -95,11 +100,13 @@ namespace Game.Core
 
         /// <param name="onFinished">사망·도주 페이드가 끝났을 때 - 풀 반환. null이면 예전처럼 스스로 파괴한다.</param>
         /// <param name="clock">이번 전투의 틱 진행. null이면 보간 없이 현재 위치를 그린다.</param>
-        public void Bind(IBattleCombatant unit, Action<BattleCharacterUnitView> onFinished, IBattleTickReader clock = null)
+        /// <param name="groundShade">발밑 구름 그늘. null이면 항상 밝다.</param>
+        public void Bind(IBattleCombatant unit, Action<BattleCharacterUnitView> onFinished, IBattleTickReader clock = null, IGroundShade groundShade = null)
         {
             if (bodyRenderer == null) bodyRenderer = GetComponent<SpriteRenderer>();
             this.unit = unit;
             this.clock = clock;
+            this.groundShade = groundShade;
             this.onFinished = onFinished;
             // unit.Icon = 유닛 시각 정의의 그림 대체 도형(설계 130 - 직업·적 타입별 흰 도형). 없으면(라이브러리 미배선) 단색 사각형.
             // 흰색 스프라이트라 아래 진영 틴트가 그대로 곱해져 도형과 무관하게 색 구분은 유지된다. 그림이 있으면 BindBodyVisual이 몸을 숨긴다.
@@ -111,6 +118,7 @@ namespace Game.Core
             gaugeView?.Bind(unit);
             BindBodyVisual(unit);
             UpdateSortingOrder();
+            UpdateShade();
 
             unit.OnDamaged += HandleDamaged;
             unit.OnAttacked += HandleAttacked;
@@ -134,6 +142,7 @@ namespace Game.Core
             }
             unit = null;
             clock = null;
+            groundShade = null;
             onFinished = null;
             OnAttackEffectRequested = null;
             StopAllCoroutines();
@@ -144,6 +153,7 @@ namespace Game.Core
             LastAttackSide = UnitFacingSide.Right;
             LastAttackFlipped = false;
             SetFlash(0f);
+            SetShade(0f);
             body?.Hide();
             body = null;
             gaugeView?.ResetVerticalOffset();
@@ -156,6 +166,7 @@ namespace Game.Core
             if (unit == null || !unit.IsAlive) return;
             transform.position = ToWorld(DrawnPosition);
             UpdateSortingOrder();
+            UpdateShade();
             gaugeView?.Tick();
             if (usesArt) TickAnimation();
         }
@@ -172,8 +183,10 @@ namespace Game.Core
 
             // 그림에는 진영 색을 곱하지 않는다(기획 122 5-1) - 곱하면 그림이 뭉개진다.
             baseColor = useArt ? Color.white : factionColor;
-            BodyColor = baseColor;
             footOffset = (useArt ? ArtHeightMeters : transform.localScale.y) * 0.5f;
+            footShadow ??= new BattleFootShadow(transform);
+            footShadow.Place(footOffset, FootShadowWidth);
+            BodyColor = baseColor;
 
             if (!useArt)
             {
@@ -304,6 +317,20 @@ namespace Game.Core
 
         private void SetFlash(float amount) => body?.SetFlash(amount);
 
+        // 그늘은 단계로 끊겨 있어 경계를 넘을 때만 파츠에 값을 넣는다. 그림 없는 유닛(대체 도형)은 그늘을 받지 않는다.
+        private void UpdateShade()
+        {
+            if (groundShade == null || !usesArt) return;
+            var shade = groundShade.ShadeAt(new Vector2(transform.position.x, transform.position.y - footOffset));
+            if (shade != appliedShade) SetShade(shade);
+        }
+
+        private void SetShade(float amount)
+        {
+            appliedShade = amount;
+            body?.SetShade(amount);
+        }
+
         // 지금 본체 색 - 그림이 있으면 몸체(파츠면 모든 파츠), 없으면 루트 도형.
         private Color BodyColor
         {
@@ -312,6 +339,7 @@ namespace Game.Core
             {
                 if (usesArt) body.Color = value;
                 else bodyRenderer.color = value;
+                footShadow.SetBodyAlpha(value.a);
             }
         }
 
@@ -327,6 +355,7 @@ namespace Game.Core
             var order = BattleSortingOrder.FromFootY(transform.position.y - footOffset);
             if (usesArt) body.SetSortingOrder(order);
             else bodyRenderer.sortingOrder = order;
+            footShadow.SetBodyOrder(order);
         }
 
         internal static Vector3 ToWorld(Vector2 position) => new(position.x, position.y, 0f);

@@ -12,6 +12,7 @@ namespace Game.Core
     internal sealed class PartsArtBody : IUnitArtBody
     {
         private static readonly int FlashPropertyId = Shader.PropertyToID("_Flash");
+        private static readonly int ShadePropertyId = Shader.PropertyToID("_Shade");
 
         private readonly GameObject instance;
         private readonly Animator animator;
@@ -30,7 +31,7 @@ namespace Game.Core
         private Mesh compositeMesh;
         private bool compositeShown;
         private bool frozen;
-        // 멈춘 자세를 합친 뒤 깜빡임 값이 바뀜 - 도주 직전 피격의 흰색이 합친 그림에 굳어 남지 않게 다시 합친다.
+        // 멈춘 자세를 합친 뒤 깜빡임·그늘 값이 바뀜 - 도주 직전 피격의 흰색이 합친 그림에 굳어 남지 않게 다시 합친다.
         private bool flashChanged;
 
         public PartsArtBody(GameObject instance)
@@ -71,13 +72,16 @@ namespace Game.Core
             instance.transform.localScale = scale;
         }
 
-        public void SetFlash(float amount)
+        public void SetFlash(float amount) => SetFloat(FlashPropertyId, amount);
+        public void SetShade(float amount) => SetFloat(ShadePropertyId, amount);
+
+        private void SetFloat(int propertyId, float amount)
         {
             flashChanged = true;
             foreach (var part in renderers)
             {
                 part.GetPropertyBlock(flashBlock);
-                flashBlock.SetFloat(FlashPropertyId, amount);
+                flashBlock.SetFloat(propertyId, amount);
                 part.SetPropertyBlock(flashBlock);
             }
         }

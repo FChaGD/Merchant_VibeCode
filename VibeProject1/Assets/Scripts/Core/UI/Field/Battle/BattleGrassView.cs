@@ -88,6 +88,13 @@ namespace Game.Core
             grassSet.ApplyTrailTo(target, trailTiles);
         }
 
+        /// <summary>깐 풀과 바닥에 구름 그늘을 연결한다. 풀을 깐 뒤에 부른다 - 풀 세트가 비어 있으면 구름도 끈다.</summary>
+        internal void ConfigureClouds(BattleCloudShadow clouds, BattleFloorLayout layout, Vector2 fieldMin, Material floorMaterial)
+        {
+            var hasGrass = rowRoot != null && rowRoot.gameObject.activeSelf;
+            clouds.Configure(hasGrass ? grassSet.Clouds : null, layout, hasGrass ? grassSet.WindDirection(layout) : Vector2.zero, fieldMin, floorMaterial, hasGrass ? materialInstance : null);
+        }
+
         public void Hide()
         {
             if (rowRoot != null) rowRoot.gameObject.SetActive(false);

@@ -25,14 +25,21 @@ namespace Game.Core
 
         private IDamageable unit;
         private Color baseColor;
+        private IGroundShade groundShade;
+        private Vector2 foot;
+        private float shade;
+        private BattleFootShadow footShadow;
 
         /// <summary>주변 풀을 누르는 범위. 잔해도 자리에 남으므로 파괴된 뒤에도 같다.</summary>
         public GrassPusher GrassPusher => new(transform.position, transform.localScale.x * 0.5f);
 
-        public void Bind(IDamageable unit)
+        /// <param name="groundShade">발밑 구름 그늘. null이면 항상 밝다.</param>
+        public void Bind(IDamageable unit, IGroundShade groundShade = null)
         {
             if (bodyRenderer == null) bodyRenderer = GetComponent<SpriteRenderer>();
             this.unit = unit;
+            this.groundShade = groundShade;
+            shade = 0f;
 
             if (unit.Icon != null)
             {
@@ -53,6 +60,12 @@ namespace Game.Core
             transform.localScale = Vector3.one * bodySize;
             // 고정 배치라 Update에서 매 프레임 갱신할 필요 없이 최초 1회만 계산한다.
             bodyRenderer.sortingOrder = BattleSortingOrder.FromFootY(unit.Position.y - bodySize * 0.5f);
+            footShadow ??= new BattleFootShadow(transform);
+            footShadow.Place(bodySize * 0.5f, bodySize);
+            footShadow.SetBodyOrder(bodyRenderer.sortingOrder);
+            footShadow.SetBodyAlpha(1f);
+            foot = new Vector2(unit.Position.x, unit.Position.y - bodySize * 0.5f);
+            Update();
             gaugeView?.Bind(unit);
 
             unit.OnDamaged += HandleDamaged;
@@ -68,6 +81,7 @@ namespace Game.Core
                 unit.OnDied -= HandleDestroyed;
             }
             unit = null;
+            groundShade = null;
             StopAllCoroutines();
             gaugeView?.Unbind();
         }
@@ -79,15 +93,33 @@ namespace Game.Core
             StartCoroutine(FlashWhite());
         }
 
+        // 캐릭터와 달리 전용 셰이더가 없어 색에 곱한다. 피격 흰색일 때는 두었다가 깜빡임이 끝난 뒤 맞춘다.
+        private void Update()
+        {
+            if (groundShade == null || bodyRenderer.color == FlashColor) return;
+            var next = groundShade.ShadeAt(foot);
+            if (next == shade) return;
+            shade = next;
+            bodyRenderer.color = Shaded(unit.IsAlive ? baseColor : WreckColor);
+        }
+
+        // 바닥·유닛 셰이더는 선형 공간에서 곱한다 - 같은 진하기로 보이게 맞춘다.
+        private Color Shaded(Color color)
+        {
+            var linear = color.linear * (1f - shade);
+            linear.a = color.a;
+            return linear.gamma;
+        }
+
         private void HandleDestroyed() => ShowWreck();
 
         // 복원 시점에 살아 있을 때만 원래 색으로 - 마지막 일격의 흰색 플래시가 잔해 색을 덮어쓰지 않게 한다.
-        private IEnumerator FlashWhite() => BattleHitFlash.Run(bodyRenderer, FlashColor, baseColor, HitFlashSeconds, () => unit.IsAlive);
+        private IEnumerator FlashWhite() => BattleHitFlash.Run(bodyRenderer, FlashColor, Shaded(baseColor), HitFlashSeconds, () => unit.IsAlive);
 
         // 잔해는 체력이 없어 게이지를 숨긴다(설계 79번 §3.4). 뷰는 전투 정리(BattleViewPresenter) 때 다른 뷰와 함께 풀로 반환된다.
         private void ShowWreck()
         {
-            bodyRenderer.color = WreckColor;
+            bodyRenderer.color = Shaded(WreckColor);
             gaugeView?.SetAlpha(0f);
         }
     }
