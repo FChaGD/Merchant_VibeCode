@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -106,12 +107,39 @@ namespace Game.Core
         {
             var parent = isAlly ? allyContainer : enemyContainer;
             if (characterViewPrefab == null || parent == null) return null;
-            var view = characterPool.Rent(characterViewPrefab, parent);
+            var rig = unit.Art.Rig;
+            var view = characterPool.Rent(characterViewPrefab, parent, rig != null && BattleOptimization.ViewPrewarm ? free => free.HasRig(rig) : null);
             view.Bind(unit, Release, clock, backgroundView);
             // 구독 해제는 뷰의 Unbind가 한다(반환·전체 정리 공통).
             view.OnAttackEffectRequested += HandleAttackEffectRequested;
             characterViews[unit] = view;
             return view;
+        }
+
+        /// <summary>예상 유닛의 뷰를 미리 만들어 풀에 넣는 단계들(Docs/설계/172번 §8). 로딩이 한 프레임에 하나씩 실행한다.</summary>
+        public IEnumerable<Action> CreatePrewarmSteps(IExpectedBattleUnitReader expectedUnits)
+        {
+            if (!BattleOptimization.ViewPrewarm || expectedUnits == null || characterViewPrefab == null || allyContainer == null) yield break;
+            var expected = new List<IReadOnlyList<UnitCombatArt>>();
+            yield return () => expectedUnits.CollectExpectedUnits(expected);
+
+            var prepared = new List<BattleCharacterUnitView>();
+            for (var i = 0; i < expected.Count; i++)
+            {
+                var arts = expected[i];
+                yield return () =>
+                {
+                    var view = characterPool.Rent(characterViewPrefab, allyContainer);
+                    prepared.Add(view);
+                    // 준비 중인 뷰가 풀 자국이나 화면에 잡히지 않게 끈다. 바로 반환하면 다음 단계가 같은 뷰를 다시 꺼낸다.
+                    view.gameObject.SetActive(false);
+                    foreach (var art in arts) view.Prewarm(art.Rig);
+                };
+            }
+            yield return () =>
+            {
+                foreach (var view in prepared) characterPool.Return(view);
+            };
         }
 
         /// <summary>풀을 누르는 것 - 서 있는 유닛과 마차·시설(잔해 포함). 쓰러지거나 도주한 유닛은 빠져 자국이 복원된다(Docs/설계/168번 §5).</summary>
@@ -164,7 +192,7 @@ namespace Game.Core
 
             while (activeReinforcementViews.Count < pending.Count)
             {
-                activeReinforcementViews.Add(Object.Instantiate(pendingReinforcementViewPrefab, allyContainer));
+                activeReinforcementViews.Add(UnityEngine.Object.Instantiate(pendingReinforcementViewPrefab, allyContainer));
             }
 
             for (var i = 0; i < activeReinforcementViews.Count; i++)

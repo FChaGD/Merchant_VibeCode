@@ -74,9 +74,14 @@ namespace Game.Core.Tests
             view = go.AddComponent<BattleCharacterUnitView>();
         }
 
+        private readonly bool depthSorting = BattleOptimization.DepthSorting;
+        private readonly bool viewPrewarm = BattleOptimization.ViewPrewarm;
+
         [TearDown]
         public void TearDown()
         {
+            BattleOptimization.DepthSorting = depthSorting;
+            BattleOptimization.ViewPrewarm = viewPrewarm;
             UnityEngine.Object.DestroyImmediate(go);
             foreach (var o in created) if (o != null) UnityEngine.Object.DestroyImmediate(o);
             created.Clear();
@@ -196,6 +201,37 @@ namespace Game.Core.Tests
             Assert.AreEqual(BattleSortingOrder.WorldOverlay, effect.GetComponentInParent<UnityEngine.Rendering.SortingGroup>().sortingOrder);
         }
 
+        private sealed class ExpectedUnits : IExpectedBattleUnitReader
+        {
+            public readonly List<IReadOnlyList<UnitCombatArt>> Items = new();
+            public void CollectExpectedUnits(List<IReadOnlyList<UnitCombatArt>> into) => into.AddRange(Items);
+        }
+
+        // 로딩에서 만든 그림(Docs/설계/172번 §8) - 순서가 달라도 같은 그림을 가진 뷰를 골라 전투 시작 때 새로 만들지 않는다.
+        [Test]
+        public void Prewarm_ThenSpawn_CreatesNoNewRigs([Values] bool enabled)
+        {
+            AttachArt();
+            var ally = new GameObject("Ally");
+            created.Add(ally);
+            var rigs = new[] { new GameObject("RigA", typeof(Animator)), new GameObject("RigB", typeof(Animator)) };
+            created.AddRange(rigs);
+            var controller = MakeController(1f);
+            var presenter = new BattleViewPresenter();
+            presenter.RebindViews(ally.transform, ally.transform, view, null, null, null, null);
+            var expected = new ExpectedUnits();
+            foreach (var rig in rigs) expected.Items.Add(new[] { new UnitCombatArt(controller, default, rig) });
+            BattleOptimization.ViewPrewarm = enabled;
+
+            foreach (var step in presenter.CreatePrewarmSteps(expected)) step();
+            Assert.AreEqual(enabled ? 2 : 0, ally.GetComponentsInChildren<BattleCharacterUnitView>(true).Length);
+            Assert.AreEqual(0, ally.GetComponentsInChildren<BattleCharacterUnitView>(false).Length, "준비한 뷰는 꺼져 있다");
+
+            foreach (var rig in rigs) presenter.SpawnCharacter(new FakeUnit(true, 100f) { AnimatorController = controller, ArtRig = rig }, isAlly: true);
+            Assert.AreEqual(2, ally.GetComponentsInChildren<BattleCharacterUnitView>(false).Length);
+            Assert.AreEqual(2, ally.GetComponentsInChildren<Transform>(true).Count(t => t.name.StartsWith("Rig")), "그림은 유닛마다 하나");
+        }
+
         // 풀이 눕는 대상(Docs/설계/168번 §5) - 쓰러진 유닛은 빠지고 남은 자국은 복원된다.
         [Test]
         public void GrassPushers_FollowFeet_AndExcludeDeadUnits()
@@ -270,8 +306,9 @@ namespace Game.Core.Tests
 
         // 발밑 그림자(Docs/설계/169번 §4) - 체력 비율로 커진 루트에서도 같은 크기로 발에 놓이고, 다시 쓸 때 하나만 있다.
         [Test]
-        public void FootShadow_StaysAtFoot_SameSize_BehindBody()
+        public void FootShadow_StaysAtFoot_SameSize_BehindBody([Values] bool byDepth)
         {
+            BattleOptimization.DepthSorting = byDepth;
             AttachArt();
             Vector3 size = default;
             foreach (var maxHp in new[] { 70f, 150f })
@@ -280,8 +317,11 @@ namespace Game.Core.Tests
                 var shadow = view.transform.Find("FootShadow").GetComponent<SpriteRenderer>();
                 if (size != default) Assert.AreEqual(size.x, shadow.transform.lossyScale.x, 1e-4f);
                 size = shadow.transform.lossyScale;
-                Assert.IsTrue(shadow.bounds.Contains(new Vector3(2f, 0.5f, 0f)), "발 위치를 덮는다");
-                Assert.AreEqual(BattleSortingOrder.FromFootY(0.5f) - 1, shadow.sortingOrder);
+                Assert.IsTrue(shadow.bounds.Contains(new Vector3(2f, 0.5f, shadow.transform.position.z)), "발 위치를 덮는다");
+                var (order, z) = BattleSortingOrder.At(0.5f, byDepth);
+                Assert.AreEqual(byDepth ? order : order - 1, shadow.sortingOrder);
+                Assert.AreEqual(z, view.transform.position.z, 1e-6f);
+                Assert.AreEqual(byDepth ? z + BattleSortingOrder.DepthStep : 0f, shadow.transform.position.z, 1e-6f);
                 Assert.Greater(shadow.color.a, 0f);
                 view.Unbind();
             }
@@ -289,12 +329,15 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void ProtectedView_SortsByBottomEdge()
+        public void ProtectedView_SortsByBottomEdge([Values] bool byDepth)
         {
+            BattleOptimization.DepthSorting = byDepth;
             var wagonGo = new GameObject("Wagon", typeof(SpriteRenderer));
             created.Add(wagonGo);
             wagonGo.AddComponent<BattleProtectedUnitView>().Bind(new BattleProtectedUnit(new Vector2(0f, 1f), 100f, null, 0.8f, default));
-            Assert.AreEqual(BattleSortingOrder.FromFootY(0.2f), wagonGo.GetComponent<SpriteRenderer>().sortingOrder);
+            var (order, z) = BattleSortingOrder.At(0.2f, byDepth);
+            Assert.AreEqual(order, wagonGo.GetComponent<SpriteRenderer>().sortingOrder);
+            Assert.AreEqual(z, wagonGo.transform.position.z, 1e-6f);
         }
 
         [Test]
@@ -851,15 +894,17 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void Parts_SortingOrder_OnSortingGroup()
+        public void Parts_SortingOrder_OnSortingGroup([Values] bool byDepth)
         {
+            BattleOptimization.DepthSorting = byDepth;
             var (art, _) = AttachArt();
             var unit = PartsUnit(MakeRig());
             unit.Position = new Vector2(0f, 2f);
 
             view.Bind(unit, null);
 
-            Assert.AreEqual(-150, PartsInstance(art).GetComponent<UnityEngine.Rendering.SortingGroup>().sortingOrder);
+            Assert.AreEqual(byDepth ? 0 : -150, PartsInstance(art).GetComponent<UnityEngine.Rendering.SortingGroup>().sortingOrder);
+            Assert.AreEqual(byDepth ? BattleSortingOrder.At(1.5f, true).Z : 0f, PartsInstance(art).transform.position.z, 1e-6f);
         }
 
         [Test]

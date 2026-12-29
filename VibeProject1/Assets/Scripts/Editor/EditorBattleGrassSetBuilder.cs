@@ -12,6 +12,7 @@ namespace Game.Core.Editor
         private const string AssetPath = "Assets/Prefabs/ScriptableObejct/BattleGrassSet.asset";
         private const string MaterialPath = "Assets/Materials/BattleGrass.mat";
         private const string ShaderPath = "Assets/Shaders/BattleGrass.shader";
+        private const string TrailShaderPath = "Assets/Shaders/BattleGrassTrail.shader";
 
         public static void Wire(BattleGrassView view)
         {
@@ -32,6 +33,7 @@ namespace Game.Core.Editor
             var so = new SerializedObject(grassSet);
             so.FindProperty("clumps").objectReferenceValue = UIArtAssets.LoadBattleGrassClumps();
             so.FindProperty("material").objectReferenceValue = EnsureMaterial();
+            so.FindProperty("trailShader").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Shader>(TrailShaderPath);
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(grassSet);
             AssetDatabase.SaveAssetIfDirty(grassSet);

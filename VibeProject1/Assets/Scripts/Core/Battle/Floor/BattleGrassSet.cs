@@ -40,6 +40,8 @@ namespace Game.Core
 
         [SerializeField] private Texture2DArray clumps;
         [SerializeField] private Material material;
+        [Tooltip("눌린 자국을 그래픽카드에서 갱신하는 셰이더. 비면 CPU 방식을 쓴다")]
+        [SerializeField] private Shader trailShader;
 
         [Header("간격(2m 칸 하나 기준)")]
         [Tooltip("가로줄 수 - 많을수록 유닛과의 앞뒤가 정확해지고 그리기 횟수가 늘어난다")]
@@ -117,6 +119,7 @@ namespace Game.Core
 
         public BattleCloudSettings Clouds => clouds;
         public Material Material => material;
+        public Shader TrailShader => trailShader;
         public int RowsPerTile => Mathf.Max(1, rowsPerTile);
         public int ClumpsPerTile => Mathf.Max(1, clumpsPerTile);
         /// <summary>포인트 풀까지 포함한 최대 높이 - 화면 밖 판정이 일반 풀 높이만 보면 화면 아래 끝에서 꽃이 갑자기 사라진다.</summary>

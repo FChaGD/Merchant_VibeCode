@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Core::Game.Core.BattleGrassSet
   clumps: {fileID: 18700000, guid: 262d9909fbd93d9499545250c603db3a, type: 3}
   material: {fileID: 2100000, guid: 65444d25f6f28ea40ac715c2be452b9b, type: 2}
+  trailShader: {fileID: 4800000, guid: 3c918a82afc71024fa855bd0aeeda89c, type: 3}
   rowsPerTile: 16
   clumpsPerTile: 5
   minHeight: 0.2

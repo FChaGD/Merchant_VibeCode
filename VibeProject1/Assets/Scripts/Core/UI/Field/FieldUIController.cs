@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -122,6 +124,9 @@ namespace Game.Core
             // sessionState.Begin()은 여기서 바로 부르지 않는다 - 화면이 완전히 드러난 뒤(HandleSceneRevealed)에
             // 시작해야 "전투 시작" 준비(=상행 진행 시작)가 페이드 아웃 완료 이후로 미뤄진다(사용자 확정).
         }
+
+        public IEnumerable<Action> CreateBattleViewPrewarmSteps(IExpectedBattleUnitReader expectedUnits)
+            => viewPresenter != null ? viewPresenter.CreatePrewarmSteps(expectedUnits) : Array.Empty<Action>();
 
         private void HandleSceneRevealed(ContentSceneId sceneId)
         {
@@ -271,7 +276,7 @@ namespace Game.Core
 
             // 전투 유닛(캐릭터/보호목표) 스프라이트의 루트도 Canvas 밖 씬 루트에 독립적으로 있어
             // (Docs/설계/13번 §2) UIElementMarker가 아니라 BattleWorldRoot 마커로 조회한다.
-            battleWorldRoot = Object.FindFirstObjectByType<BattleWorldRoot>(FindObjectsInactive.Include);
+            battleWorldRoot = UnityEngine.Object.FindFirstObjectByType<BattleWorldRoot>(FindObjectsInactive.Include);
             if (battleWorldRoot == null)
             {
                 WarnMissing(nameof(BattleWorldRoot));

@@ -35,7 +35,14 @@ namespace Game.Core
         }
 
         /// <summary>주인 몸체 바로 뒤. 발보다 앞에 난 풀은 그림자를 가린다.</summary>
-        public void SetBodyOrder(int bodyOrder) => renderer.sortingOrder = bodyOrder - 1;
+        /// <param name="byDepth">앞뒤를 z로 정하는 방식이면 순서 값은 몸체와 같고, 자식이라 z만 조금 뒤로 민다.</param>
+        public void SetBodyOrder(int bodyOrder, bool byDepth)
+        {
+            renderer.sortingOrder = byDepth ? bodyOrder : bodyOrder - 1;
+            var position = renderer.transform.localPosition;
+            position.z = byDepth ? BattleSortingOrder.DepthStep / renderer.transform.parent.localScale.z : 0f;
+            renderer.transform.localPosition = position;
+        }
 
         /// <summary>주인이 사라지는 정도(1 = 온전함)를 따라간다.</summary>
         public void SetBodyAlpha(float alpha) => renderer.color = new Color(0f, 0f, 0f, Opacity * alpha);

@@ -12,6 +12,8 @@ namespace Game.Core
     {
         // 유닛 발과 순서 값이 같을 때 유닛이 앞에 오도록 카메라에서 아주 조금 멀리 둔다 - 순서가 같으면 앞뒤가 정해지지 않아 깜빡일 수 있다.
         private const float DepthBehindUnits = 0.01f;
+        // 카메라 거리로 앞뒤를 정할 때(Docs/설계/172번 §6) - 발 높이 0.5cm만큼만 민다. 더 밀면 옆 줄의 앞뒤까지 바뀐다.
+        private const float RowDepthBias = BattleSortingOrder.DepthStep * 0.5f;
         private static readonly int SplatId = Shader.PropertyToID("_Splat");
         private static readonly int EdgeNoiseId = Shader.PropertyToID("_EdgeNoise");
         private static readonly int OriginId = Shader.PropertyToID("_Origin");
@@ -26,8 +28,7 @@ namespace Game.Core
         private readonly List<MeshRenderer> rows = new();
         private readonly List<GrassPusher> pushers = new();
         private IGrassPusherSource pusherSource;
-        // 향후 최적화에서 GPU 방식으로 바꿀 자리는 이 생성 한 곳이다(Docs/설계/168번 §2.1).
-        private readonly IBattleGrassTrailMap trailMap = new CpuBattleGrassTrailMap();
+        private IBattleGrassTrailMap trailMap;
         private Transform rowRoot;
         private Mesh mesh;
         private Material materialInstance;
@@ -46,6 +47,15 @@ namespace Game.Core
             EnsureRoot();
             rowRoot.gameObject.SetActive(false);
             EnsureRows(BattleGrassGeometry.RowCount(tilesPerAxis, grassSet.RowsPerTile));
+        }
+
+        // 자국 지도의 방식을 고르는 곳은 여기뿐이다(Docs/설계/172번 §7). 방식 전환은 다음 전투 배치부터 적용된다.
+        private void EnsureTrailMap()
+        {
+            var usesGpu = BattleOptimization.GpuTrail && GpuBattleGrassTrailMap.IsSupported(grassSet.TrailShader);
+            if (trailMap != null && trailMap is GpuBattleGrassTrailMap == usesGpu) return;
+            trailMap?.Dispose();
+            trailMap = usesGpu ? new GpuBattleGrassTrailMap(grassSet.TrailShader) : new CpuBattleGrassTrailMap();
         }
 
         private void EnsureRows(int count)
@@ -69,6 +79,7 @@ namespace Game.Core
             ApplyMaterial(layout, half);
             // 같은 바닥을 다시 깔 때도 비운다 - 배치가 새로 시작된다.
             var origin = transform.position;
+            EnsureTrailMap();
             trailMap.Reset(new Vector2(origin.x - half, origin.y - half), half * 2f, grassSet.PushReach, grassSet.RecoverSeconds);
             trailTiles = tilesPerAxis;
             ApplyTrail(materialInstance);
@@ -76,15 +87,19 @@ namespace Game.Core
 
             var rowCount = BattleGrassGeometry.RowCount(tilesPerAxis, grassSet.RowsPerTile);
             EnsureRows(rowCount);
+            var byDepth = BattleOptimization.DepthSorting;
             for (var i = 0; i < rows.Count; i++)
             {
                 var used = i < rowCount;
                 rows[i].gameObject.SetActive(used);
                 if (!used) continue;
                 var y = BattleGrassGeometry.RowRootY(i, tilesPerAxis, grassSet.RowsPerTile);
-                rows[i].transform.localPosition = new Vector3(-half, y, DepthBehindUnits);
+                var (order, z) = BattleSortingOrder.At(y, byDepth);
+                rows[i].transform.localPosition = new Vector3(-half, y, 0f);
+                var world = rows[i].transform.position;
+                rows[i].transform.position = new Vector3(world.x, world.y, z + (byDepth ? RowDepthBias : DepthBehindUnits));
                 // 줄 가운데 기준 - 앞뒤 오차가 세로 흩뜨림만큼 생긴다. 줄 간격을 넓히면 발보다 뒤에 있는 풀이 허리까지 덮는다.
-                rows[i].sortingOrder = BattleSortingOrder.FromFootY(y);
+                rows[i].sortingOrder = order;
             }
             rowRoot.gameObject.SetActive(true);
         }
@@ -135,7 +150,7 @@ namespace Game.Core
         {
             if (mesh != null) Destroy(mesh);
             if (materialInstance != null) Destroy(materialInstance);
-            trailMap.Dispose();
+            trailMap?.Dispose();
         }
 
         private void EnsureRoot()

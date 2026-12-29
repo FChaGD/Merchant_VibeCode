@@ -17,11 +17,15 @@ namespace Game.Core
 
         // 이번 Field 씬의 바닥 뷰 - 로딩 작업은 Bootstrap 초기화 때 한 번 등록되므로 실행할 때 이 값을 읽는다.
         private BattleBackgroundGridView battleFloorView;
+        // 유닛 그림 준비(Docs/설계/172번 §8)도 같은 이유로 실행 시점의 값을 읽는다.
+        private IFieldUIController battleViewHost;
+        private IExpectedBattleUnitReader expectedUnits;
 
         // 첫 전투 시작 때 끊기지 않게 전투 화면을 미리 준비한다(Docs/설계/170번).
         public IEnumerable<ISceneLoadingTask> GetLoadingTasks()
         {
-            yield return BattleViewLoadingTask.Create(() => battleFloorView);
+            yield return BattleViewLoadingTask.Create(() => battleFloorView,
+                () => battleViewHost != null ? battleViewHost.CreateBattleViewPrewarmSteps(expectedUnits) : Array.Empty<Action>());
         }
 
         // 회수 적재 패널(plain C#, 설계 79번 §7)은 Field 로드마다 이번 씬의 화면 요소로 새로 만든다 - 저장소(Bootstrap 상주) 이벤트를
@@ -130,6 +134,8 @@ namespace Game.Core
             registrar.TryResolve<ITripArrivalSink>(out var arrivalSink); // 퀘스트 최종 도착 판정(설계 107번 §6.2) - 없으면 신호 없이 도착
             var lifecycle = new FieldTripLifecycle(tripSignals?.Milestones, tripEndProcessor, fieldActivityRepository, currentLocationRepository, destinationAssigner, arrivalSink);
 
+            battleViewHost = fieldUIController;
+            registrar.TryResolve(out expectedUnits);
             fieldUIController.RegisterFieldUI(sceneUIRoot, uiManager, sessionState, encounterManager, battleController, battleResultSource, defeatConsequenceSource, battleSimulationEvents, gameManager, sceneRevealSignal, lifecycle, currentLocationRepository, fieldActivityRepository, tripItinerary, worldMap, aftermathApplier, cargoSettlement, repairMode, cargoRecoveryPanel, dayRout, tripSignals, legDifficulty);
             BindQuestRewardCleanup(registrar, uiManager, fieldUIController, tripSignals);
             BindMovementViewHider(registrar, sceneUIRoot, fieldUIController.MovementViewRoot);

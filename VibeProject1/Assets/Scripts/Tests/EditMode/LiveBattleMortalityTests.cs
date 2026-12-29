@@ -91,7 +91,14 @@ namespace Game.Core.Tests
             resolver.Items[typeof(ICaravanRosterProvider)] = roster;
             resolver.Items[typeof(IUnitConditionRepository)] = conditions;
             resolver.Items[typeof(ICharacterMortalityReader)] = mortality;
-            host.AddComponent<BattleManager>().ResolveDependencies(resolver);
+            var manager = host.AddComponent<BattleManager>();
+            manager.ResolveDependencies(resolver);
+            // 로딩의 유닛 그림 준비(Docs/설계/172번 §8)는 배치된 아군과 적 최대 인원을 받아야 한다.
+            var expected = new List<IReadOnlyList<UnitCombatArt>>();
+            manager.CollectExpectedUnits(expected);
+            var maxEnemies = 0;
+            foreach (var entry in Load<EnemyEncounterCompositionTableAsset>(TableAssetPaths.EnemyEncounterCompositionTable).Entries) maxEnemies = Mathf.Max(maxEnemies, entry.CountMax);
+            Assert.AreEqual(2 + maxEnemies, expected.Count);
 
             BattleSimulationLoop simulation = null;
             BattleResult? result = null;

@@ -59,10 +59,13 @@ namespace Game.Core
             var bodySize = unit is BattleProtectedUnit protectedUnit ? protectedUnit.HalfSize * 2f : ProtectedUnitTuning.BodySize;
             transform.localScale = Vector3.one * bodySize;
             // 고정 배치라 Update에서 매 프레임 갱신할 필요 없이 최초 1회만 계산한다.
-            bodyRenderer.sortingOrder = BattleSortingOrder.FromFootY(unit.Position.y - bodySize * 0.5f);
+            var byDepth = BattleOptimization.DepthSorting;
+            var (order, z) = BattleSortingOrder.At(unit.Position.y - bodySize * 0.5f, byDepth);
+            bodyRenderer.sortingOrder = order;
+            transform.position = new Vector3(unit.Position.x, unit.Position.y, z);
             footShadow ??= new BattleFootShadow(transform);
             footShadow.Place(bodySize * 0.5f, bodySize);
-            footShadow.SetBodyOrder(bodyRenderer.sortingOrder);
+            footShadow.SetBodyOrder(order, byDepth);
             footShadow.SetBodyAlpha(1f);
             foot = new Vector2(unit.Position.x, unit.Position.y - bodySize * 0.5f);
             Update();

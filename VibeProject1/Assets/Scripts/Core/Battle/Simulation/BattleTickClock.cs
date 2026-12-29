@@ -13,16 +13,22 @@ namespace Game.Core
         public const float TickSeconds = 1f / 60f;
         // 넘는 시간은 버린다 - 계산이 밀려 다음 프레임의 틱이 계속 늘어나는 것을 막는다. 고배속에서는 전투가 배속보다 느려진다(설계 162 §6.1).
         public const int MaxTicksPerFrame = 20;
+        // 1배속의 상한 - 15fps까지는 전투가 실제 속도로 흐르고, 그보다 느리면 화면이 더 끊기는 대신 전투가 느려진다(설계 172 §5).
+        public const int NormalTicksPerFrame = 4;
 
         private float accumulated;
 
         public int TickCount { get; private set; }
+        /// <summary>한 프레임에 돌릴 틱의 상한. 배속만큼 늘린다 - 디버그 배속에서 전투만 느려지지 않게.</summary>
+        public static int LimitFor(float timeScale) =>
+            BattleOptimization.TickLimit ? Mathf.Clamp(Mathf.CeilToInt(NormalTicksPerFrame * timeScale), NormalTicksPerFrame, MaxTicksPerFrame) : MaxTicksPerFrame;
+
         public float Alpha => Mathf.Clamp01(accumulated / TickSeconds);
 
         /// <summary>프레임 경과 시간만큼 틱을 돌린다. tick이 false를 돌려주면(전투 정지·교체) 이번 프레임의 남은 틱을 돌리지 않는다.</summary>
-        public void Run(float elapsed, Func<bool> tick)
+        public void Run(float elapsed, Func<bool> tick, int maxTicks = MaxTicksPerFrame)
         {
-            accumulated = Mathf.Min(accumulated + elapsed, MaxTicksPerFrame * TickSeconds);
+            accumulated = Mathf.Min(accumulated + elapsed, maxTicks * TickSeconds);
             while (accumulated >= TickSeconds)
             {
                 accumulated -= TickSeconds;

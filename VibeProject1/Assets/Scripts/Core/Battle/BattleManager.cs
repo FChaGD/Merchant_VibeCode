@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Game.Core
 {
-    public class BattleManager : MonoBehaviour, IBattleController, IBattleResultSource, IDefeatConsequenceSource, IBattleSimulationEvents, IManagedComponent
+    public class BattleManager : MonoBehaviour, IBattleController, IBattleResultSource, IDefeatConsequenceSource, IBattleSimulationEvents, IExpectedBattleUnitReader, IManagedComponent
     {
         public event Action<BattleResult> OnBattleEnded;
         public event Action<BattleSimulationLoop> OnSimulationBuilt;
@@ -21,6 +21,7 @@ namespace Game.Core
             registrar.Register<IBattleResultSource>(this);
             registrar.Register<IDefeatConsequenceSource>(this);
             registrar.Register<IBattleSimulationEvents>(this);
+            registrar.Register<IExpectedBattleUnitReader>(this);
         }
 
         public void ResolveDependencies(IDependencyResolver registrar)
@@ -139,6 +140,12 @@ namespace Game.Core
         public void StopSimulation() => pausableSimulation?.StopSimulation();
 
         public DefeatConsequence ResolveDefeatConsequence() => consequenceRule.Resolve();
+
+        // 예상 목록을 모르는 규칙(배틀 테스트 등)이면 비워 둔다 - 로딩이 유닛 준비만 건너뛴다.
+        public void CollectExpectedUnits(List<IReadOnlyList<UnitCombatArt>> into)
+        {
+            if (resultRule is IExpectedBattleUnitReader reader) reader.CollectExpectedUnits(into);
+        }
 
         private void EndBattle(BattleResult result)
         {

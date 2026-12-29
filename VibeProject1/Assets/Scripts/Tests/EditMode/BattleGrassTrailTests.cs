@@ -146,5 +146,59 @@ namespace Game.Core.Tests
             Assert.AreEqual(0, map.ActiveCellCount);
             foreach (var value in ((Texture2D)map.Texture).GetPixelData<sbyte>(0)) Assert.AreEqual(0, value);
         }
+
+        // 그래픽카드 방식(Docs/설계/172번 §7)은 셰이더라 규칙을 따로 적어 두었다 - 같은 움직임에서 CPU 방식과 같은 자국이 나와야 한다.
+        [Test]
+        public void GpuMap_MatchesCpuMap([Values(1, 2, 3)] int seed)
+        {
+            var shader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/BattleGrassTrail.shader");
+            Assert.IsNotNull(shader);
+            if (!GpuBattleGrassTrailMap.IsSupported(shader)) Assert.Ignore("이 장치는 그래픽카드 방식을 쓰지 않는다.");
+            var random = new System.Random(seed);
+            var gpu = new GpuBattleGrassTrailMap(shader);
+            var pushers = new List<GrassPusher> { new(new Vector2(1.5f, 1f), 0.6f) };
+            for (var i = 0; i < 12; i++) pushers.Add(Foot((float)random.NextDouble() * 9f - 4.5f, (float)random.NextDouble() * 9f - 4.5f));
+            var headings = new float[pushers.Count];
+            try
+            {
+                gpu.Reset(new Vector2(-4f, -4f), 8f, 0.5f, 1.5f);
+                var pressed = 0;
+                for (var step = 0; step < 240; step++)
+                {
+                    for (var i = 1; i < pushers.Count; i++)
+                    {
+                        headings[i] += ((float)random.NextDouble() - 0.5f) * 0.6f;
+                        pushers[i] = Foot(pushers[i].Position.x + Mathf.Cos(headings[i]) * 0.04f, pushers[i].Position.y + Mathf.Sin(headings[i]) * 0.04f);
+                    }
+                    map.Advance(pushers, Step);
+                    gpu.Advance(pushers, Step);
+                    if (step % 40 == 39) pressed += CountPressed_AssertSame(gpu, step);
+                }
+                Assert.Greater(pressed, 300, "자국이 충분히 있어야 의미 있는 비교다");
+            }
+            finally
+            {
+                gpu.Dispose();
+            }
+        }
+
+        private int CountPressed_AssertSame(GpuBattleGrassTrailMap gpu, int step)
+        {
+            var read = new Texture2D(CellsPerSide, CellsPerSide, TextureFormat.RGBAFloat, false);
+            RenderTexture.active = (RenderTexture)gpu.Texture;
+            read.ReadPixels(new Rect(0, 0, CellsPerSide, CellsPerSide), 0, 0);
+            RenderTexture.active = null;
+            var actual = read.GetPixelData<Vector4>(0);
+            var expected = ((Texture2D)map.Texture).GetPixelData<sbyte>(0);
+            var pressed = 0;
+            for (var i = 0; i < actual.Length; i++)
+            {
+                for (var channel = 0; channel < 3; channel++)
+                    Assert.AreEqual(expected[i * 4 + channel] / 127f, actual[i][channel], 0.02f, $"{step}번째, 칸 {i % CellsPerSide},{i / CellsPerSide}, 채널 {channel}");
+                if (expected[i * 4 + 2] > 0) pressed++;
+            }
+            Object.DestroyImmediate(read);
+            return pressed;
+        }
     }
 }

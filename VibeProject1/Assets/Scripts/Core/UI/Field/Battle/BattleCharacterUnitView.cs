@@ -89,6 +89,9 @@ namespace Game.Core
         public event Action<AttackEffectRequest> OnAttackEffectRequested;
         // 몸 중심에서 발(그림 아래 끝)까지의 거리 - 앞뒤 순서를 발 기준으로 정한다(Docs/설계/165번 §5).
         private float footOffset;
+        private bool sortsByDepth;
+        // 카메라 거리 방식에서는 순서 값이 바뀌지 않는다 - 바인딩 뒤 한 번만 넣는다.
+        private int? sortingOrder;
         private IGroundShade groundShade;
         private float appliedShade;
         private BattleFootShadow footShadow;
@@ -108,6 +111,7 @@ namespace Game.Core
             this.clock = clock;
             this.groundShade = groundShade;
             this.onFinished = onFinished;
+            sortsByDepth = BattleOptimization.DepthSorting;
             // unit.Icon = 유닛 시각 정의의 그림 대체 도형(설계 130 - 직업·적 타입별 흰 도형). 없으면(라이브러리 미배선) 단색 사각형.
             // 흰색 스프라이트라 아래 진영 틴트가 그대로 곱해져 도형과 무관하게 색 구분은 유지된다. 그림이 있으면 BindBodyVisual이 몸을 숨긴다.
             bodyRenderer.sprite = unit.Icon != null ? unit.Icon : BattlePlaceholderSprite.WhiteSquare;
@@ -117,6 +121,7 @@ namespace Game.Core
             transform.localScale = Vector3.one * (BaseBodySize * Mathf.Clamp(unit.MaxHp / 100f, 0.7f, 1.5f));
             gaugeView?.Bind(unit);
             BindBodyVisual(unit);
+            sortingOrder = null;
             UpdateSortingOrder();
             UpdateShade();
 
@@ -126,6 +131,16 @@ namespace Game.Core
             unit.OnAttackCanceled += HandleAttackCanceled;
             unit.OnDied += HandleDied;
             unit.OnFled += HandleFled;
+        }
+
+        /// <summary>이 파츠 그림을 이미 만들어 두었는지 - 풀이 이런 뷰를 먼저 골라 같은 그림을 두 번 만들지 않게 한다.</summary>
+        public bool HasRig(GameObject rig) => partsBodies.ContainsKey(rig);
+
+        /// <summary>첫 전투가 끊기지 않게 파츠 그림을 미리 만든다(Docs/설계/172번 §8). 바인딩하지 않은 뷰에만 쓴다.</summary>
+        public void Prewarm(GameObject rig)
+        {
+            if (rig == null || artRenderer == null || artAnimator == null || partsBodies.ContainsKey(rig)) return;
+            PartsBodyOf(rig).Hide();
         }
 
         /// <summary>풀 반환 직전 - 유닛 이벤트 해제, 진행 중 연출(깜빡임·찌르기·투사체·페이드) 정지. 이후 늦게 오는 이벤트에 반응하지 않는다.</summary>
@@ -164,7 +179,7 @@ namespace Game.Core
         private void Update()
         {
             if (unit == null || !unit.IsAlive) return;
-            transform.position = ToWorld(DrawnPosition);
+            MoveTo(DrawnPosition);
             UpdateSortingOrder();
             UpdateShade();
             gaugeView?.Tick();
@@ -352,11 +367,18 @@ namespace Game.Core
 
         private void UpdateSortingOrder()
         {
-            var order = BattleSortingOrder.FromFootY(transform.position.y - footOffset);
+            var position = transform.position;
+            var (order, z) = BattleSortingOrder.At(position.y - footOffset, sortsByDepth);
+            if (position.z != z) transform.position = new Vector3(position.x, position.y, z);
+            if (order == sortingOrder) return;
+            sortingOrder = order;
             if (usesArt) body.SetSortingOrder(order);
             else bodyRenderer.sortingOrder = order;
-            footShadow.SetBodyOrder(order);
+            footShadow.SetBodyOrder(order, sortsByDepth);
         }
+
+        // z는 앞뒤 순서라 그대로 둔다(UpdateSortingOrder).
+        private void MoveTo(Vector2 position) => transform.position = new Vector3(position.x, position.y, transform.position.z);
 
         internal static Vector3 ToWorld(Vector2 position) => new(position.x, position.y, 0f);
 
@@ -430,14 +452,14 @@ namespace Game.Core
             while (t < half)
             {
                 t += Time.deltaTime;
-                transform.position = Vector3.Lerp(origin, peak, t / half);
+                MoveTo(Vector3.Lerp(origin, peak, t / half));
                 yield return null;
             }
             t = 0f;
             while (t < half)
             {
                 t += Time.deltaTime;
-                transform.position = Vector3.Lerp(peak, origin, t / half);
+                MoveTo(Vector3.Lerp(peak, origin, t / half));
                 yield return null;
             }
         }

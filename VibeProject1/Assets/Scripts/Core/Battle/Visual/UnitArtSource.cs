@@ -37,15 +37,22 @@ namespace Game.Core
 
         public string PickArtKind(string unitKind)
         {
+            var candidates = ArtKindsOf(unitKind);
+            return candidates.Count == 1 ? candidates[0] : candidates[roll(candidates.Count)];
+        }
+
+        public IReadOnlyList<string> ArtKindsOf(string unitKind)
+        {
             var entry = FindEntry(unitKind);
-            if (entry == null || entry.VariantKinds.Count == 0) return unitKind;
+            if (entry == null || entry.VariantKinds.Count == 0) return new[] { unitKind };
 
             // 그림이 없는 후보는 뺀다 - 뽑히면 그 유닛만 대체 도형으로 나온다.
             var candidates = new List<string>(entry.VariantKinds.Count + 1);
             if (entry.ControllerFor(Mode) != null) candidates.Add(unitKind);
             foreach (var kind in entry.VariantKinds)
                 if (FindEntry(kind)?.ControllerFor(Mode) != null) candidates.Add(kind);
-            return candidates.Count == 0 ? unitKind : candidates[roll(candidates.Count)];
+            if (candidates.Count == 0) candidates.Add(unitKind);
+            return candidates;
         }
 
         public UnitCombatArt Find(string unitKind)

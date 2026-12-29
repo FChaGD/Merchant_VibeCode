@@ -30,9 +30,12 @@ namespace Game.Core.Tests
             SetField(set, "pushStrength", 0f); // 화면 밖 판정 폭 시험이 바람 값만 보게 한다
         }
 
+        private readonly bool depthSorting = BattleOptimization.DepthSorting;
+
         [TearDown]
         public void TearDown()
         {
+            BattleOptimization.DepthSorting = depthSorting;
             Object.DestroyImmediate(go);
             Object.DestroyImmediate(set);
             Object.DestroyImmediate(clumps);
@@ -112,18 +115,23 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void Configure_FrontRows_RootsStayNearFoot()
+        public void Configure_FrontRows_RootsStayNearFoot([Values] bool byDepth)
         {
+            BattleOptimization.DepthSorting = byDepth;
             var view = MakeView(true);
             view.Configure(null, 4);
 
             const float footY = 0.3f;
+            var hasFront = false;
             foreach (var row in ActiveRows())
             {
-                if (row.sortingOrder <= BattleSortingOrder.FromFootY(footY)) continue;
+                var (order, z) = BattleSortingOrder.At(footY, byDepth);
+                if (byDepth ? row.transform.position.z >= z : row.sortingOrder <= order) continue;
+                hasFront = true;
                 // 유닛 앞에 그려지는 풀의 뿌리는 발보다 최대 0.0625m까지만 위에 있다 - 넓어지면 풀이 허리까지 덮는다.
                 Assert.LessOrEqual(row.transform.position.y + set.VerticalJitter, footY + 0.0625f + 0.01f);
             }
+            Assert.IsTrue(hasFront);
         }
 
         [Test]
@@ -148,7 +156,7 @@ namespace Game.Core.Tests
             {
                 Assert.AreSame(rows[0].sharedMaterial, row.sharedMaterial);
                 Assert.AreSame(rows[0].GetComponent<MeshFilter>().sharedMesh, row.GetComponent<MeshFilter>().sharedMesh);
-                Assert.Greater(row.transform.position.z, 0f);
+                Assert.Greater(row.transform.position.z, BattleSortingOrder.At(row.transform.position.y, BattleOptimization.DepthSorting).Z);
             }
         }
 

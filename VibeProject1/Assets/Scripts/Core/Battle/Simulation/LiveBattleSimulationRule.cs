@@ -11,7 +11,7 @@ namespace Game.Core
     /// (BattleManager 무변경). 승패 조건: 적 전멸(사망+도주)=Victory, 모든 마차 파괴 또는 전투 가능 아군
     /// (캐릭터+시설) 없음=Defeat(Docs/기획/시스템/73번).
     /// </summary>
-    public class LiveBattleSimulationRule : MonoBehaviour, IBattleResultRule, IRequiresFormationReader, IRequiresCaravanRoster, IRequiresTacticsReader, IRequiresUnitConditionRepository, IRequiresFieldFormationActivityRepository, IRequiresTradeGoodsReader, IRequiresCaravanAssetDurability, IRequiresUnitVisualReader, IRequiresCharacterMortality, IBattleSimulationEvents, IPausableBattleSimulation, IObstacleFieldDebugSource
+    public class LiveBattleSimulationRule : MonoBehaviour, IBattleResultRule, IRequiresFormationReader, IRequiresCaravanRoster, IRequiresTacticsReader, IRequiresUnitConditionRepository, IRequiresFieldFormationActivityRepository, IRequiresTradeGoodsReader, IRequiresCaravanAssetDurability, IRequiresUnitVisualReader, IRequiresCharacterMortality, IBattleSimulationEvents, IPausableBattleSimulation, IObstacleFieldDebugSource, IExpectedBattleUnitReader
     {
         // 직업→역할군 매핑 - 실제 데이터(직업별 항목)는 에디터에서 에셋을 만들어 채운다
         // (Docs/설계/12번 §2.1). 비어있으면 UnitTacticsProfileResolver가 경고 후 기본값으로 대체한다.
@@ -149,14 +149,14 @@ namespace Game.Core
         // 결과 정리 마무리에서 이동 뷰로 전환할 때(FinishStep). 다음 전투는 Evaluate가 새 루프를 만든다.
         public void StopSimulation() => simulation = null;
 
-        private void Update() => AdvanceFrame(Time.deltaTime);
+        private void Update() => AdvanceFrame(Time.deltaTime, BattleTickClock.LimitFor(Time.timeScale));
 
         /// <summary>화면 한 프레임 - 경과 시간만큼 고정 틱을 돌린다(설계 162 §5.2). 테스트가 프레임 간격을 정해 부른다.</summary>
-        internal void AdvanceFrame(float elapsed)
+        internal void AdvanceFrame(float elapsed, int maxTicks = BattleTickClock.MaxTicksPerFrame)
         {
             if (simulation == null || paused) return;
 
-            simulation.Clock.Run(elapsed, runTick ??= RunTick);
+            simulation.Clock.Run(elapsed, runTick ??= RunTick, maxTicks);
             if (simulation != null && !resultReported) NotifyPendingReinforcements();
         }
 
@@ -452,6 +452,30 @@ namespace Game.Core
                 spawnCenter, isAlly: false, enemyStats, damageFormula, enemyMorale, enemyWaveCoordinator, spatialQuery, fleeTravelDistance,
                 icon: ArtSource.ArtPlaceholderOf(enemyStats.EnemyType), obstacleNavigator: midBattleObstacleNavigator,
                 art: art, attackTiming: ArtSource.ReadTiming(artKind, art.Controller), projectileLauncher: midBattleProjectiles, crowd: midBattleCrowd);
+        }
+
+        public void CollectExpectedUnits(List<IReadOnlyList<UnitCombatArt>> into)
+        {
+            if (formationReader != null && formationReader.TryLoadCurrent(out var layout))
+            {
+                for (var slotIndex = 0; slotIndex < layout.SlotCount; slotIndex++)
+                {
+                    var unitId = layout.GetUnitId(slotIndex);
+                    if (unitId == null || FindRosterUnit(unitId) is not IMercenaryUnit { Kind: FormationUnitKind.Character } mercenary) continue;
+                    if (unitConditionRepository != null && unitConditionRepository.IsDead(unitId)) continue;
+                    into.Add(new[] { ArtSource.Find(mercenary.Class) });
+                }
+            }
+
+            if (enemyEncounterCompositionTable == null) return;
+            var enemyArts = new List<UnitCombatArt>();
+            var enemyCount = 0;
+            foreach (var entry in enemyEncounterCompositionTable.Entries)
+            {
+                enemyCount = Mathf.Max(enemyCount, entry.CountMax);
+                foreach (var kind in ArtSource.ArtKindsOf(entry.EnemyType)) enemyArts.Add(ArtSource.Find(kind));
+            }
+            for (var i = 0; i < enemyCount; i++) into.Add(enemyArts);
         }
 
         // 칸(열·행)을 함께 돌려준다 - 장애물 묶음을 칸 8방향 이웃으로 판정한다(설계 72번 §3.2).

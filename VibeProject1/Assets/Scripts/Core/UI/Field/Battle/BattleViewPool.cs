@@ -12,14 +12,15 @@ namespace Game.Core
     internal sealed class ComponentPool<T> where T : Component
     {
         private readonly List<T> active = new();
-        private readonly Stack<T> free = new();
+        private readonly List<T> free = new();
 
         public IReadOnlyList<T> Active => active;
 
-        public T Rent(T prefab, Transform parent)
+        /// <param name="preferred">먼저 고를 인스턴스의 조건. 맞는 것이 없으면 아무거나 꺼낸다.</param>
+        public T Rent(T prefab, Transform parent, Predicate<T> preferred = null)
         {
             T item = null;
-            while (free.Count > 0 && item == null) item = free.Pop();
+            while (free.Count > 0 && item == null) item = TakeFree(preferred);
             if (item == null) item = UnityEngine.Object.Instantiate(prefab, parent);
             else item.transform.SetParent(parent, false);
 
@@ -28,12 +29,30 @@ namespace Game.Core
             return item;
         }
 
+        // 마지막에 돌아온 것부터 본다.
+        private T TakeFree(Predicate<T> preferred)
+        {
+            var index = free.Count - 1;
+            if (preferred != null)
+            {
+                for (var i = index; i >= 0; i--)
+                {
+                    if (free[i] == null || !preferred(free[i])) continue;
+                    index = i;
+                    break;
+                }
+            }
+            var item = free[index];
+            free.RemoveAt(index);
+            return item;
+        }
+
         /// <summary>대여 중이 아닌 인스턴스는 무시한다 - 같은 뷰를 두 번 반환해도 두 번 대여되지 않는다.</summary>
         public void Return(T item)
         {
             if (item == null || !active.Remove(item)) return;
             item.gameObject.SetActive(false);
-            free.Push(item);
+            free.Add(item);
         }
 
         public void ReturnAll(Action<T> beforeReturn)
@@ -45,7 +64,7 @@ namespace Game.Core
                 if (item == null) continue;
                 beforeReturn?.Invoke(item);
                 item.gameObject.SetActive(false);
-                free.Push(item);
+                free.Add(item);
             }
         }
     }

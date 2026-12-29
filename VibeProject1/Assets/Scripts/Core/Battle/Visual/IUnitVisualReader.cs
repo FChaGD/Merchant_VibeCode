@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Game.Core
@@ -20,6 +21,9 @@ namespace Game.Core
         /// 결과는 Find·ReadTiming에만 쓴다 - 아이콘·대체 도형·능력치는 원래 종류 이름으로 조회한다. 후보가 없는 종류는 받은 이름 그대로.
         /// </summary>
         string PickArtKind(string unitKind);
+
+        /// <summary>PickArtKind가 고를 수 있는 외형 이름 전부 - 로딩에서 그림을 미리 만들 때 쓴다.</summary>
+        IReadOnlyList<string> ArtKindsOf(string unitKind);
 
         /// <summary>그림 자리용 - 그림(있으면)과 대체 도형을 함께.</summary>
         UnitArtVisual ArtOf(string unitKind);

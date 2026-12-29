@@ -270,7 +270,7 @@ namespace Game.Core
         private void Update()
         {
             if (simulation == null || paused) return;
-            simulation.Clock.Run(Time.deltaTime, runTick ??= RunTick);
+            simulation.Clock.Run(Time.deltaTime, runTick ??= RunTick, BattleTickClock.LimitFor(Time.timeScale));
         }
 
         // 고정 틱 하나(설계 162 §5.2, 실제 전투 규칙과 같은 구조). 결과 확정 뒤에도 리셋·다음 전투(이 씬에는 이동 뷰가 없다)까지 돈다 -
