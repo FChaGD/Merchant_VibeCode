@@ -32,6 +32,7 @@ Shader "Game/BattleFloorSplat"
         [NoScaleOffset] _CloudMap ("Cloud Rank", 2D) = "white" {}
         _Cloud ("Cloud (칸당 uv, 어둡기, 어두움 문턱, 중간 문턱)", Vector) = (0, 0, 0, 0)
         _CloudOffset ("Cloud Offset (uv)", Vector) = (0, 0, 0, 0)
+        _CloudAxis ("Cloud Axes (x축 xy, y축 zw)", Vector) = (1, 0, 0, 1)
         _TrailEdge ("Trail Edge Width", Float) = 0.15
         [Toggle(_FLOOR_SINGLE)] _FloorSingle ("Single Texture Mode", Float) = 0
     }
@@ -85,6 +86,7 @@ Shader "Game/BattleFloorSplat"
                 float _TrailEdge;
                 float4 _Cloud;
                 float4 _CloudOffset;
+                float4 _CloudAxis;
                 float _FloorSingle;
             CBUFFER_END
 
@@ -128,7 +130,7 @@ Shader "Game/BattleFloorSplat"
                 float2 dy = ddy(cell);
 
                 // 구름 그늘은 흙까지 덮는다. 경계는 화면 1픽셀 폭으로만 잇는다.
-                float cloud = SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, (cell - _Origin.xy) * _Cloud.x + _CloudOffset.xy, 0).r;
+                float cloud = SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, CloudUv(cell - _Origin.xy, _Cloud.x, _CloudAxis, _CloudOffset.xy), 0).r;
                 float lit = 1.0 - CloudShade(cloud, _Cloud.zw, max(fwidth(cloud), 1e-5)) * _Cloud.y;
 
             #if defined(_FLOOR_SINGLE)

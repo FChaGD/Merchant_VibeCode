@@ -26,7 +26,7 @@ Shader "Game/BattleGrass"
         _ToneCut ("Tone Cuts (어두운 쪽, 밝은 쪽, 윤곽 흔들기)", Vector) = (-1, 2, 0, 0)
         _WindLean ("Wind Lean (방향 xy, 세기)", Vector) = (1, 0, 0, 0)
         _WindShape ("Wind Shape (앞뒤 기울기, 흔들림 세기, 흔들림 회/초, 초당 장 수)", Vector) = (0, 0, 0, 0)
-        _WindScale ("Wind Noise Scale (큰 물결, 작은 물결)", Vector) = (0.05, 0.1, 0, 0)
+        _WindScale ("Wind Noise Scale (큰 물결, 작은 물결, 반짝임 비교 시간)", Vector) = (0.05, 0.1, 0, 0)
         _WindFlow ("Wind Noise Flow per Second (큰 xy, 작은 zw)", Vector) = (0, 0, 0, 0)
         _WindTime ("Wind Time (s)", Float) = 0
         _Glint ("Wind Glint (밝기, 반짝이는 포기 비율, 눕는 속도 문턱, 문턱 폭)", Vector) = (0, 0, 0, 1)
@@ -35,6 +35,7 @@ Shader "Game/BattleGrass"
         [NoScaleOffset] _CloudMap ("Cloud Rank", 2D) = "white" {}
         _Cloud ("Cloud (칸당 uv, 어둡기, 어두움 문턱, 중간 문턱)", Vector) = (0, 0, 0, 0)
         _CloudOffset ("Cloud Offset (uv)", Vector) = (0, 0, 0, 0)
+        _CloudAxis ("Cloud Axes (x축 xy, y축 zw)", Vector) = (1, 0, 0, 1)
         _TrailEdge ("Trail Edge Width", Float) = 0.15
         _TrailKeep ("Pressed Min Height Ratio (풀, 꽃)", Vector) = (0.5, 0.6, 0, 0)
     }
@@ -91,6 +92,7 @@ Shader "Game/BattleGrass"
                 float _TrailEdge;
                 float4 _Cloud;
                 float4 _CloudOffset;
+                float4 _CloudAxis;
                 float4 _TrailKeep;
             CBUFFER_END
 
@@ -116,7 +118,7 @@ Shader "Game/BattleGrass"
             // 바람에 막 눕는 포기의 반짝임(Docs/설계/169번 §5). 센 곳 전체가 아니라 세지는 순간만, 그중 일부 포기만 - 넓은 면이 밝아지면 구름처럼 보인다.
             float WindGlint(float2 root, float random, float time, float gust)
             {
-                float rise = gust - WindGust(root, time - 0.25);
+                float rise = gust - WindGust(root, time - _WindScale.z);
                 return _Glint.x * step(frac(random * 89.7), _Glint.y) * saturate((rise - _Glint.z) / _Glint.w);
             }
 
@@ -199,7 +201,7 @@ Shader "Game/BattleGrass"
                 o.tint.rgb = isFlower ? 1.0 : PatchTone(PatchValue(splat.r, noise.g, _ToneCut.z), _ToneDark.rgb, _ToneLight.rgb, _ToneCut.xy, 1e-5);
                 o.tint.rgb *= 1.0 - press * _Trail.w;
                 // 구름 그늘도 뿌리 위치로 한 단계만 - 그늘 경계가 풀잎 윤곽이 된다.
-                float cloud = SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, (cell - _Origin.xy) * _Cloud.x + _CloudOffset.xy, 0).r;
+                float cloud = SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, CloudUv(cell - _Origin.xy, _Cloud.x, _CloudAxis, _CloudOffset.xy), 0).r;
                 float shade = CloudShade(cloud, _Cloud.zw, 1e-5);
                 o.tint.rgb *= 1.0 - shade * _Cloud.y;
                 // 햇빛을 받아 반짝이는 것이라 그늘·눌린 풀·꽃은 빠진다.

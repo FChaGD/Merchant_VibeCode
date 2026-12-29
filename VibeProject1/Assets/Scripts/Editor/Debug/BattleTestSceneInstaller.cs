@@ -84,6 +84,10 @@ namespace Game.Core.Editor.DebugTools
             var floorMapManager = EditorUIBuilder.GetOrCreateManager<BattleFloorMapManager>(managersRoot.transform, nameof(BattleFloorMapManager));
             EditorBattleFloorSetBuilder.WireMapManager(floorMapManager);
 
+            // Field 진입과 같은 로딩 절차(설계 170 §11) - 진행기·커튼·로딩바 모두 Bootstrap과 같은 것을 쓴다.
+            var sceneLoadingCoordinator = EditorUIBuilder.GetOrCreateManager<SceneLoadingCoordinator>(managersRoot.transform, nameof(SceneLoadingCoordinator));
+            var loadingScreen = EditorLoadingScreenBuilder.Build(managersRoot.transform);
+
             var tacticsRepository = EditorUIBuilder.GetOrCreateManager<InMemoryTacticsRepository>(managersRoot.transform, "InMemoryTacticsRepository");
             EditorTableWiring.WireRoleGroupCatalog(tacticsRepository);
             EditorTableWiring.WirePartyPolicyCatalog(tacticsRepository);
@@ -123,10 +127,12 @@ namespace Game.Core.Editor.DebugTools
             EditorTableWiring.WireTacticsStringTables(tacticsPanel);
             var battleTestController = EditorUIBuilder.GetOrAddComponent<BattleTestController>(panelHost.gameObject);
             WireBattleTestController(battleTestController, startButton, pauseButton, resetButton, tacticsButton, battleWorldRoot, cameraView, paletteView, resultPopupView, unitInfoPanelView, unitPickerView, spawnPointPanelView, battleTestSimulation);
+            WireLoadingScreen(battleTestController, loadingScreen);
 
             SyncManagedComponents(dependencyManager, new MonoBehaviour[]
             {
                 unitVisualCatalogProvider,
+                sceneLoadingCoordinator,
                 floorMapManager,
                 battleManager,
                 tacticsRepository,
@@ -771,6 +777,14 @@ namespace Game.Core.Editor.DebugTools
             so.FindProperty("unitPickerView").objectReferenceValue = unitPickerView;
             so.FindProperty("spawnPointPanelView").objectReferenceValue = spawnPointPanelView;
             so.FindProperty("battleTestSimulation").objectReferenceValue = simulationRule;
+            so.ApplyModifiedProperties();
+        }
+
+        private static void WireLoadingScreen(BattleTestController controller, (SceneTransitionCurtainView curtain, SceneLoadingBarView loadingBar) screen)
+        {
+            var so = new SerializedObject(controller);
+            so.FindProperty("curtain").objectReferenceValue = screen.curtain;
+            so.FindProperty("loadingBar").objectReferenceValue = screen.loadingBar;
             so.ApplyModifiedProperties();
         }
 

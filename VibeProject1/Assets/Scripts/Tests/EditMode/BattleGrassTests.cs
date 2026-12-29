@@ -1,3 +1,4 @@
+using System.Linq;
 using Game.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -282,6 +283,33 @@ namespace Game.Core.Tests
             Assert.AreEqual(set.MaxHeight, set.MaxScreenHeight, 1e-5f);
         }
 
+        // 바람 속도는 전투마다 정해지고, 느려도 반짝임 모양이 같게 비교 거리를 유지한다.
+        [Test]
+        public void WindSpeed_StaysInRange_AndKeepsGlintDistance()
+        {
+            var random = new System.Random(7);
+            var values = Enumerable.Range(0, 500).Select(_ => BattleGrassWind.Fraction(random.Next(), random.Next(32), random.Next(32))).ToArray();
+            Assert.GreaterOrEqual(values.Min(), 0f);
+            Assert.LessOrEqual(values.Max(), 1f);
+            Assert.Less(values.Min(), 0.05f);
+            Assert.Greater(values.Max(), 0.95f);
+            Assert.AreEqual(BattleGrassWind.Fraction(77, 3, 5), BattleGrassWind.Fraction(77, 3, 5));
+
+            var applied = ApplySet(11);
+            foreach (var speed in new[] { 1.5f, 2.25f, 3f })
+            {
+                SetField(set, "minWindSpeed", speed);
+                SetField(set, "maxWindSpeed", speed);
+                set.ApplyWindTo(applied, null);
+                Assert.AreEqual(speed, set.WindSpeed(null), 1e-5f);
+                Assert.AreEqual(0.75f, applied.GetVector("_WindScale").z * speed, 1e-4f);
+            }
+            SetField(set, "minWindSpeed", 0f);
+            SetField(set, "maxWindSpeed", 0f);
+            set.ApplyWindTo(applied, null);
+            Assert.AreEqual(0f, applied.GetVector("_WindScale").z);
+        }
+
         // 바람 밝기(Docs/설계/169번 §5) - 바람을 끄면 함께 꺼진다.
         [Test]
         public void WindGlint_PassesTuning_AndStopsWithoutWind()
@@ -298,6 +326,33 @@ namespace Game.Core.Tests
             SetField(set, "windStrength", 0f);
             set.ApplyWindTo(applied, null);
             Assert.AreEqual(0f, applied.GetVector("_Glint").x);
+        }
+
+        // 로딩 때 준비(Docs/설계/170번 §5) - 전투 전에는 보이지 않고, 깔 때 새 줄을 만들지 않으며, 깔린 풀은 건드리지 않는다.
+        [Test]
+        public void Prewarm_StaysHidden_AndIsReusedByConfigure()
+        {
+            var view = MakeView(true);
+            view.Prewarm(6);
+            Assert.IsEmpty(ActiveRows());
+            var made = go.GetComponentsInChildren<MeshRenderer>(true).Length;
+            view.Configure(null, 4);
+            Assert.AreEqual(4 * set.RowsPerTile, ActiveRows().Length);
+            view.Prewarm(6);
+            Assert.AreEqual(4 * set.RowsPerTile, ActiveRows().Length);
+            Assert.AreEqual(made, go.GetComponentsInChildren<MeshRenderer>(true).Length);
+        }
+
+        [Test]
+        public void SteppedLoadingTask_RunsEveryStep_EvenAfterException()
+        {
+            var ran = 0;
+            LogAssert.Expect(LogType.Exception, new Regex("InvalidOperationException"));
+            var routine = new SteppedSceneLoadingTask("준비", new System.Action[] { () => throw new System.InvalidOperationException(), () => ran++, () => ran++ }).Run();
+            var frames = 0;
+            while (routine.MoveNext()) frames++;
+            Assert.AreEqual(2, ran);
+            Assert.AreEqual(3, frames, "한 프레임에 한 단계");
         }
 
         [Test]

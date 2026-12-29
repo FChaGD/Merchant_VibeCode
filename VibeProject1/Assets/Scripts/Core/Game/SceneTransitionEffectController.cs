@@ -35,7 +35,7 @@ namespace Game.Core
         public bool IsTransitionActive { get; private set; }
         private readonly SceneTransitionActivityState activity = new();
 
-        private const float FadeOutDurationSeconds = 2f; // 사용자 확정값 - 슬라이드와 같은 EaseInCubic 곡선 사용
+        internal const float FadeOutDurationSeconds = 2f; // 사용자 확정값 - 슬라이드와 같은 EaseInCubic 곡선 사용
 
         private ISceneLoader sceneLoader;
         private ISceneLoadingSequence loadingSequence;

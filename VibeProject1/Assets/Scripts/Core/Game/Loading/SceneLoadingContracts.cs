@@ -82,4 +82,34 @@ namespace Game.Core
             yield break;
         }
     }
+
+    /// <summary>한 프레임에 한 단계씩 실행하는 작업 - 합치면 로딩바가 멈춰 보일 만큼 긴 준비를 나눈다. 예외가 나도 다음 단계로 넘어간다(ActionSceneLoadingTask와 같은 규칙).</summary>
+    public sealed class SteppedSceneLoadingTask : ISceneLoadingTask
+    {
+        private readonly IReadOnlyList<Action> steps;
+
+        public string Label { get; }
+
+        public SteppedSceneLoadingTask(string label, IReadOnlyList<Action> steps)
+        {
+            Label = label;
+            this.steps = steps;
+        }
+
+        public IEnumerator Run()
+        {
+            foreach (var step in steps)
+            {
+                try
+                {
+                    step();
+                }
+                catch (Exception exception)
+                {
+                    UnityEngine.Debug.LogException(exception);
+                }
+                yield return null;
+            }
+        }
+    }
 }

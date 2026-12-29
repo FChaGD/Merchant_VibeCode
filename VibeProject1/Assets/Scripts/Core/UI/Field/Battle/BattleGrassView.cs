@@ -39,6 +39,20 @@ namespace Game.Core
         /// <summary>풀을 누를 유닛·마차 목록의 제공자. 없으면 반응 없이 바람만 분다.</summary>
         public void SetPusherSource(IGrassPusherSource source) => pusherSource = source;
 
+        /// <summary>풀 줄을 미리 만들어 숨겨 둔다. 이미 풀이 깔려 있거나 풀 세트가 비어 있으면 아무것도 하지 않는다(경고는 까는 시점에 낸다).</summary>
+        public void Prewarm(int tilesPerAxis)
+        {
+            if (grassSet == null || !grassSet.IsUsable || (rowRoot != null && rowRoot.gameObject.activeSelf)) return;
+            EnsureRoot();
+            rowRoot.gameObject.SetActive(false);
+            EnsureRows(BattleGrassGeometry.RowCount(tilesPerAxis, grassSet.RowsPerTile));
+        }
+
+        private void EnsureRows(int count)
+        {
+            while (rows.Count < count) rows.Add(CreateRow(rows.Count));
+        }
+
         /// <param name="layout">이번 전투의 바닥 배치. null이면 흙·얼룩 없는 풀밭(배치 맵 연결 누락).</param>
         public void Configure(BattleFloorLayout layout, int tilesPerAxis)
         {
@@ -61,7 +75,7 @@ namespace Game.Core
             RebuildMesh(BattleGrassGeometry.ClumpsPerRow(tilesPerAxis, grassSet.ClumpsPerTile), half * 2f);
 
             var rowCount = BattleGrassGeometry.RowCount(tilesPerAxis, grassSet.RowsPerTile);
-            while (rows.Count < rowCount) rows.Add(CreateRow(rows.Count));
+            EnsureRows(rowCount);
             for (var i = 0; i < rows.Count; i++)
             {
                 var used = i < rowCount;

@@ -27,7 +27,9 @@ namespace Game.Core
         private static readonly int TrailEdgeId = Shader.PropertyToID("_TrailEdge");
         private static readonly int WindFlowId = Shader.PropertyToID("_WindFlow");
         private static readonly int GlintId = Shader.PropertyToID("_Glint");
-        // 0.25초 동안 바람이 이만큼 세지면 반짝이기 시작하고, 폭만큼 더 세지면 최대가 된다(Docs/설계/169번 §5).
+        // 물결이 이 거리(m)를 지나는 동안의 변화로 반짝임을 판정한다 - 시간으로 재면 바람이 느릴수록 반짝임이 약해진다.
+        private const float GlintLookbackMeters = 0.75f;
+        // 그 사이 바람이 이만큼 세지면 반짝이기 시작하고, 폭만큼 더 세지면 최대가 된다(Docs/설계/169번 §5).
         private const float GlintRiseStart = 0.05f;
         private const float GlintRiseWidth = 0.15f;
         // 경계 노이즈 B 채널 한 장에 들어 있는 물결 수 - 인스펙터의 물결 크기(m)를 텍스처 배율로 바꿀 때 쓴다. 노이즈 그림을 바꾸면 다시 잰다.
@@ -75,8 +77,10 @@ namespace Game.Core
         [SerializeField, Min(0.5f)] private float bigWaveSize = 8f;
         [Tooltip("작은 물결 크기(m) - 큰 물결의 약수에 가까우면 무늬가 되풀이되어 보인다")]
         [SerializeField, Min(0.5f)] private float smallWaveSize = 3.7f;
-        [Tooltip("물결이 지나가는 속도(m/초)")]
-        [SerializeField, Min(0f)] private float windSpeed = 3f;
+        [Tooltip("물결(잎 끝 반짝임)이 지나가는 가장 느린 속도(m/초) - 전투마다 바닥 배치에 따라 두 값 사이에서 정해진다")]
+        [SerializeField, Min(0f)] private float minWindSpeed = 1.5f;
+        [Tooltip("물결이 지나가는 가장 빠른 속도(m/초)")]
+        [SerializeField, Min(0f)] private float maxWindSpeed = 2.25f;
         [Tooltip("앞뒤로 부는 바람에 풀이 화면 위아래로 기우는 정도. 0이면 옆으로만 눕는다")]
         [SerializeField, Range(0f, 1f)] private float depthLean = 0.5f;
         [Tooltip("바람이 잔잔해도 풀 끝이 오가는 거리 ÷ 풀 높이. 0이면 끈다")]
@@ -170,6 +174,10 @@ namespace Game.Core
             return windAngles[layout != null ? BattleGrassWind.DirectionIndex(layout.Map.Seed, layout.OriginX, layout.OriginY, windAngles.Length) : 0];
         }
 
+        /// <summary>이번 배치의 바람 속도(m/초). 배치가 없으면(null) 두 값의 가운데.</summary>
+        public float WindSpeed(BattleFloorLayout layout)
+            => Mathf.Lerp(minWindSpeed, maxWindSpeed, layout != null ? BattleGrassWind.Fraction(layout.Map.Seed + 5, layout.OriginX, layout.OriginY) : 0.5f);
+
         /// <summary>이번 배치의 바람을 넣는다. 배치가 없으면(null) 목록의 첫 방향.</summary>
         public void ApplyWindTo(Material target, BattleFloorLayout layout)
         {
@@ -179,9 +187,10 @@ namespace Game.Core
             target.SetVector(GlintId, new Vector4(windStrength > 0f ? glintStrength : 0f, glintShare, GlintRiseStart, GlintRiseWidth));
             target.SetVector(WindShapeId, new Vector4(depthLean, swayStrength, swaySpeed, windFrames));
 
+            var windSpeed = WindSpeed(layout);
             var bigScale = 1f / (Mathf.Max(0.5f, bigWaveSize) * WavesPerNoiseTile);
             var smallScale = 1f / (Mathf.Max(0.5f, smallWaveSize) * WavesPerNoiseTile);
-            target.SetVector(WindScaleId, new Vector4(bigScale, smallScale, 0f, 0f));
+            target.SetVector(WindScaleId, new Vector4(bigScale, smallScale, windSpeed > 0f ? GlintLookbackMeters / windSpeed : 0f, 0f));
             var big = direction * (windSpeed * bigScale);
             var small = BattleGrassWind.Direction(angle + SmallWaveTurnDegrees) * (windSpeed * SmallWaveSpeedRatio * smallScale);
             target.SetVector(WindFlowId, new Vector4(big.x, big.y, small.x, small.y));

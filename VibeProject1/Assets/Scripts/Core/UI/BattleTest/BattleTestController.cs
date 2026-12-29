@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -35,6 +36,10 @@ namespace Game.Core
         // 직접 연결한다(ManagerHierarchyInstaller의 WireFieldBattleViewPrefabs와 같은 패턴).
         [SerializeField] private BattleTestSimulationRule battleTestSimulation;
 
+        // Field 진입과 같은 로딩 화면(Docs/설계/170번 §11).
+        [SerializeField] private SceneTransitionCurtainView curtain;
+        [SerializeField] private SceneLoadingBarView loadingBar;
+
         private readonly BattleViewPresenter viewPresenter = new();
 
         private IDependencyResolver registrar;
@@ -66,6 +71,12 @@ namespace Game.Core
             {
                 floorSource = new BattleTestFloorLayoutSource(layoutSource);
                 backgroundView.SetLayoutSource(floorSource);
+            }
+
+            // Field와 같은 준비 작업을 Field 이름으로 등록한다 - 바닥 맵 매니저도 Field 작업으로 등록하므로 한 목록으로 실행된다.
+            if (registrar.TryResolve<ISceneLoadingTaskRegistry>(out var loadingTasks))
+            {
+                loadingTasks.Register(ContentSceneId.Field, BattleViewLoadingTask.Create(() => backgroundView));
             }
         }
 
@@ -109,7 +120,33 @@ namespace Game.Core
             // 요구사항: 바닥 배경 타일이 전투 시작 전(세팅 단계)부터 보여야 한다 - 원래
             // BattleBackgroundGridView.ConfigureField는 BattleViewPresenter.Present()(전투 시작 시)에만
             // 호출돼, 그전까지는 타일 풀 자체가 비어 있었다(비활성화가 아니라 아예 생성 전).
-            ConfigureFloor();
+            // 준비 작업보다 먼저 깔면 바닥 맵·구름·풀이 로딩 밖에서 만들어져 Field와 조건이 달라진다.
+            PlayFieldLoading(ConfigureFloor);
+        }
+
+        // Field 진입의 로딩 절차를 이 씬 안에서 되풀이한다 - 씬 전환이 없어 불러오기는 이미 끝난 것으로 친다. 커튼이 입력도 막아
+        // 준비가 끝나기 전에는 배치나 전투 시작을 할 수 없다.
+        private void PlayFieldLoading(Action onReady)
+        {
+            if (curtain == null || loadingBar == null || !registrar.TryResolve<ISceneLoadingSequence>(out var loading)
+                || !registrar.TryResolve<ISceneLoadingProgressReader>(out var progress))
+            {
+                Debug.LogWarning($"{nameof(BattleTestController)}: 로딩 화면이 연결되지 않아 준비 없이 시작한다(Build Battle Test Scene 재실행 확인).", this);
+                onReady();
+                return;
+            }
+
+            loading.Begin(ContentSceneId.Field.ToString(), hasPreviousScene: false);
+            loadingBar.Bind(progress);
+            curtain.Show();
+            loadingBar.Show();
+            loading.CompleteCurrent();
+            loading.RunRemaining(() =>
+            {
+                onReady();
+                loadingBar.Hide();
+                curtain.FadeOut(this, SceneTransitionEffectController.FadeOutDurationSeconds, onComplete: null);
+            });
         }
 
         private void ConfigureFloor()

@@ -59,13 +59,21 @@ namespace Game.Core
         {
             if (mesh != null) Destroy(mesh);
             if (materialInstance != null) Destroy(materialInstance);
-            clouds.Dispose();
         }
 
         // 유닛 뷰(실행 순서 100)가 그늘을 읽기 전에 구름을 옮긴다. 시간 규칙은 바람과 같다(메뉴에서만 멈춤).
         private void Update() => clouds.Advance(GameTime.UnscaledDelta);
 
         public float ShadeAt(Vector2 worldPosition) => clouds.ShadeAt(worldPosition);
+
+        /// <summary>필드 로딩 때 시간이 걸리는 것(풀 줄)을 최대 전장 크기로 만들어 숨겨 둔다(Docs/설계/170번 §5). 바닥 배치는 꺼내지 않는다 - 상행용 배치 순서가 소모된다.</summary>
+        public void Prewarm()
+        {
+            // 필드 이동 중에는 전투 루트가 꺼져 있어 Awake가 아직 돌지 않았을 수 있다.
+            if (grassView == null) grassView = GetComponent<BattleGrassView>();
+            EnsureMeshObject();
+            if (grassView != null) grassView.Prewarm(BattleFloorGeometry.MaxTilesPerAxis);
+        }
 
         /// <summary>
         /// 전투 시작마다 전투 표시(BattleViewPresenter)가, 배틀 테스트는 세팅 단계에 호출한다 - 스폰 링 전체를 감싸는 정사각형 바닥을 다시 깐다.

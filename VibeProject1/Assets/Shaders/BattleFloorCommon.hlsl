@@ -32,6 +32,13 @@ float3 PatchTone(float v, float3 dark, float3 light, float2 cut, float width)
 // 노이즈 폭(0.12)은 문턱(0.2)보다 작아야 한다 - 크면 눌리지 않은 곳에 얼룩이 생긴다.
 float PressMark(float strength, float noise, float edge) { return smoothstep(0.2, 0.2 + max(edge, 1e-3), strength + noise * 0.12); }
 
+// 칸 좌표 → 구름 무늬 좌표. axis = 무늬를 돌리거나 뒤집는 축 두 개(Docs/설계/170번 §4). C# BattleCloudShadow.ToPattern과 같은 변환.
+float2 CloudUv(float2 cells, float uvPerCell, float4 axis, float2 offset)
+{
+    float2 p = cells * uvPerCell;
+    return float2(dot(p, axis.xy), dot(p, axis.zw)) + offset;
+}
+
 // 구름 그늘의 진하기(0 밝음, 0.5 중간, 1 어두움, Docs/설계/169번 §3). v는 무늬의 순위라 문턱값이 곧 덮는 비율이다. C# BattleCloudShadow.ShadeAt과 같은 판정.
 // cut = (이보다 작으면 어두움, 이보다 작으면 중간), width = 경계 폭.
 float CloudShade(float v, float2 cut, float width) { return dot(saturate((cut - v) / width + 0.5), 0.5); }

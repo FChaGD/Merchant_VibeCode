@@ -24,7 +24,7 @@ namespace Game.Core.Tests
         [TearDown]
         public void TearDown()
         {
-            clouds.Dispose();
+            BattleCloudLibrary.Release();
             Object.DestroyImmediate(floor);
             Object.DestroyImmediate(grass);
         }
@@ -98,6 +98,39 @@ namespace Game.Core.Tests
             clouds.Configure(null, null, Vector2.zero, Vector2.zero, floor, null);
             Assert.AreEqual(0f, floor.GetVector("_Cloud").y);
             Assert.AreEqual(0f, clouds.ShadeAt(Vector2.zero));
+        }
+
+        [Test]
+        public void Library_SheetsDiffer_AndBuildOnlyRequested()
+        {
+            BattleCloudLibrary.Release();
+            BattleCloudLibrary.Texture(2);
+            Assert.AreEqual(new[] { false, false, true, false }, Enumerable.Range(0, BattleCloudLibrary.Count).Select(BattleCloudLibrary.IsReady).ToArray());
+            Assert.AreSame(BattleCloudLibrary.Texture(2), BattleCloudLibrary.Texture(2));
+            for (var i = 0; i < BattleCloudLibrary.Count; i++)
+            {
+                Assert.AreEqual(0.3f, BattleCloudLibrary.Ranks(i).Count(rank => rank / 255f < 0.3f) / (float)BattleCloudLibrary.Ranks(i).Length, 0.01f);
+                for (var j = 0; j < i; j++) CollectionAssert.AreNotEqual(BattleCloudLibrary.Ranks(i), BattleCloudLibrary.Ranks(j));
+            }
+        }
+
+        // 무늬를 돌려도 구름은 바람 방향으로 흘러야 한다.
+        [Test]
+        public void Orientation_KeepsWindDirection()
+        {
+            var seen = new System.Collections.Generic.HashSet<float>();
+            for (var orientation = 0; orientation < 8; orientation++)
+            {
+                clouds.Configure(Settings(), null, Vector2.right, Vector2.zero, floor, grass);
+                Set(clouds, "orientation", orientation);
+                Set(clouds, "velocity", (Vector2)clouds.GetType().GetMethod("ToPattern", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(clouds, new object[] { Vector2.right }) * (1.5f / 96f));
+                Set(clouds, "travelled", Vector2.zero);
+                var before = Enumerable.Range(0, 200).Select(i => clouds.ShadeAt(new Vector2(i * 0.4f, 5f))).ToArray();
+                clouds.Advance(4f);
+                Assert.Greater(Enumerable.Range(0, 200).Count(i => clouds.ShadeAt(new Vector2(i * 0.4f + 6f, 5f)) == before[i]), 195, "회전 " + orientation);
+                seen.Add(before.Select((v, i) => v * (i + 1)).Sum());
+            }
+            Assert.AreEqual(8, seen.Count, "8가지가 서로 다른 모습이어야 한다");
         }
 
         [Test]

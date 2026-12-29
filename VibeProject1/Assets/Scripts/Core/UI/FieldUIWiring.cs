@@ -10,9 +10,19 @@ namespace Game.Core
     /// 인터페이스(IBattleController 등)를 아는 곳을 UIManager에서 이 클래스로 옮겨, 공통 UI 프레임워크가
     /// 특정 씬의 구체 도메인을 몰라도 되게 한다(DIP, Docs/Refactor/2026-08-26-공통.md 3단계 수정안).
     /// </summary>
-    public class FieldUIWiring : MonoBehaviour, IContentSceneUIWiring
+    public class FieldUIWiring : MonoBehaviour, IContentSceneUIWiring, ISceneLoadingTaskSource
     {
         public ContentSceneId SceneId => ContentSceneId.Field;
+        public ContentSceneId LoadingScene => ContentSceneId.Field;
+
+        // 이번 Field 씬의 바닥 뷰 - 로딩 작업은 Bootstrap 초기화 때 한 번 등록되므로 실행할 때 이 값을 읽는다.
+        private BattleBackgroundGridView battleFloorView;
+
+        // 첫 전투 시작 때 끊기지 않게 전투 화면을 미리 준비한다(Docs/설계/170번).
+        public IEnumerable<ISceneLoadingTask> GetLoadingTasks()
+        {
+            yield return BattleViewLoadingTask.Create(() => battleFloorView);
+        }
 
         // 회수 적재 패널(plain C#, 설계 79번 §7)은 Field 로드마다 이번 씬의 화면 요소로 새로 만든다 - 저장소(Bootstrap 상주) 이벤트를
         // 구독하므로 이전 패널은 Dispose한다(HubUIWiring의 시설 화면과 같은 방식).
@@ -262,10 +272,11 @@ namespace Game.Core
 
         // 전투 바닥 배치 맵 창구 연결(Docs/설계/120번 §5.2) - 바닥 뷰는 Field 씬 소속이라 로드마다 새로 연결한다. 매니저가 없으면(Bootstrap 미재빌드)
         // 뷰는 단일 그림 바닥으로 물러난다.
-        private static void BindBattleFloor(IDependencyResolver registrar)
+        private void BindBattleFloor(IDependencyResolver registrar)
         {
             var battleWorldRoot = FindFirstObjectByType<BattleWorldRoot>(FindObjectsInactive.Include);
             var floorView = battleWorldRoot != null ? battleWorldRoot.GetComponent<BattleBackgroundGridView>() : null;
+            battleFloorView = floorView;
             if (floorView == null) return; // 없음 경고는 FieldUIController가 이미 낸다.
             registrar.TryResolve<IBattleFloorLayoutSource>(out var layoutSource);
             floorView.SetLayoutSource(layoutSource);

@@ -13,10 +13,20 @@ namespace Game.Core
         {
             unchecked
             {
+                return (int)(Hash(seed, originX, originY) % (uint)count);
+            }
+        }
+
+        /// <summary>같은 배치면 항상 같은 0~1 값.</summary>
+        public static float Fraction(int seed, int originX, int originY) => (Hash(seed, originX, originY) & 0xFFFF) / 65535f;
+
+        private static uint Hash(int seed, int originX, int originY)
+        {
+            unchecked
+            {
                 var h = (uint)seed * 374761393u + (uint)originX * 668265263u + (uint)originY * 2246822519u;
                 h = (h ^ (h >> 13)) * 1274126177u;
-                h ^= h >> 16;
-                return (int)(h % (uint)count);
+                return h ^ (h >> 16);
             }
         }
 

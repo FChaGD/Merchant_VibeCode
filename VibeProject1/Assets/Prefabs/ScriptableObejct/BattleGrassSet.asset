@@ -39,7 +39,8 @@ MonoBehaviour:
   windStrength: 0.7
   bigWaveSize: 8
   smallWaveSize: 3.7
-  windSpeed: 3
+  minWindSpeed: 1.5
+  maxWindSpeed: 2.25
   depthLean: 0.5
   swayStrength: 0.06
   swaySpeed: 0.5
