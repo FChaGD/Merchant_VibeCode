@@ -5,8 +5,8 @@ Shader "Game/BattleGrass"
     Properties
     {
         [NoScaleOffset] _ClumpArr ("Clumps", 2DArray) = "" {}
-        [NoScaleOffset] _Splat ("Splat (B 흙)", 2D) = "black" {}
-        [NoScaleOffset] _EdgeNoise ("Edge Noise (R 흙)", 2D) = "gray" {}
+        [NoScaleOffset] _Splat ("Splat (R 얼룩, B 흙)", 2D) = "black" {}
+        [NoScaleOffset] _EdgeNoise ("Edge Noise (R 흙, G 얼룩)", 2D) = "gray" {}
         _KindCount ("Layers (일반, 넓은 잎·키 큰 풀, 꽃)", Vector) = (4, 2, 5, 0)
         _KindRatio ("Ratio (넓은 잎·키 큰 풀, 꽃)", Vector) = (0.02, 0.01, 0, 0)
         _PointHeightRange ("Point Height Min, Max (m)", Vector) = (0.22, 0.3, 0, 0)
@@ -21,6 +21,9 @@ Shader "Game/BattleGrass"
         _Seed ("Map Seed", Float) = 0
         _DirtAmp ("Dirt Edge Noise", Float) = 0.6
         _NoiseRange ("Noise Range", Float) = 1
+        _ToneDark ("Dark Tone (linear)", Vector) = (1, 1, 1, 1)
+        _ToneLight ("Light Tone (linear)", Vector) = (1, 1, 1, 1)
+        _ToneCut ("Tone Cuts (어두운 쪽, 밝은 쪽, 윤곽 흔들기)", Vector) = (-1, 2, 0, 0)
     }
 
     SubShader
@@ -60,10 +63,13 @@ Shader "Game/BattleGrass"
                 float _Seed;
                 float _DirtAmp;
                 float _NoiseRange;
+                float4 _ToneDark;
+                float4 _ToneLight;
+                float4 _ToneCut;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; nointerpolation half3 tint : TEXCOORD1; };
 
             Varyings Vert(Attributes input)
             {
@@ -93,26 +99,28 @@ Shader "Game/BattleGrass"
                 float2 root = _FloorMin.xy + (local + 0.5) / _Grid.xy * _Grid.z + jitter;
 
                 float2 cell = (root - _FloorMin.xy) / _Grid.z + _Origin.xy;
-                float dirt = SAMPLE_TEXTURE2D_LOD(_Splat, sampler_Splat, (cell + 0.5) / _MapVerts, 0).b;
-                float noise = (SAMPLE_TEXTURE2D_LOD(_EdgeNoise, sampler_EdgeNoise, cell, 0).r - 0.5) * 2.0 * _NoiseRange;
+                float4 splat = SAMPLE_TEXTURE2D_LOD(_Splat, sampler_Splat, (cell + 0.5) / _MapVerts, 0);
+                float2 noise = (SAMPLE_TEXTURE2D_LOD(_EdgeNoise, sampler_EdgeNoise, cell, 0).rg - 0.5) * 2.0 * _NoiseRange;
 
                 float height = lerp(heightRange.x, heightRange.y, Hash(id, salt + 12u));
                 float width = height * _ClumpAspect;
                 float3 world = float3(root.x + (corner.x - 0.5) * width, root.y + corner.y * height, rowOrigin.z);
                 o.positionCS = TransformWorldToHClip(world);
                 // 뿌리가 흙 위면 네 꼭짓점을 화면 밖 한 점으로 모아 그리지 않는다.
-                if (DirtSigned(dirt, noise, _DirtAmp) > 0) o.positionCS = float4(2, 2, 2, 1);
+                if (DirtSigned(splat.b, noise.r, _DirtAmp) > 0) o.positionCS = float4(2, 2, 2, 1);
 
                 float flip = Hash(id, salt + 13u) < 0.5 ? corner.x : 1.0 - corner.x;
                 float variant = firstLayer + min(floor(Hash(id, salt + 14u) * layerCount), layerCount - 1.0);
                 o.uv = float3(flip, corner.y, variant);
+                // 뿌리 위치로 포기 전체의 색을 하나로 정한다 - 색 경계가 풀잎 윤곽이 된다. 꽃은 자리마다 달라 보이지 않게 원래 색.
+                o.tint = isFlower ? 1.0 : PatchTone(PatchValue(splat.r, noise.g, _ToneCut.z), _ToneDark.rgb, _ToneLight.rgb, _ToneCut.xy, 1e-5);
                 return o;
             }
 
             half4 Frag(Varyings i) : SV_Target
             {
                 half4 c = SAMPLE_TEXTURE2D_ARRAY(_ClumpArr, sampler_ClumpArr, i.uv.xy, i.uv.z);
-                return half4(c.rgb * c.a, c.a);
+                return half4(c.rgb * i.tint * c.a, c.a);
             }
             ENDHLSL
         }

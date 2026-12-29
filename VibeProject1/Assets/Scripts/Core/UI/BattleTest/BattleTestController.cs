@@ -39,6 +39,7 @@ namespace Game.Core
 
         private IDependencyResolver registrar;
         private IBattleController battleController;
+        private BattleTestFloorLayoutSource floorSource;
         private IPanelNavigator uiManager;
 
         public void RegisterSelf(IDependencyRegistrar registrar)
@@ -59,6 +60,13 @@ namespace Game.Core
             viewPresenter.RebindViews(allyContainer, enemyContainer, characterViewPrefab, protectedViewPrefab, null, cameraView, backgroundView);
 
             registrar.Resolve<IBattleResultSource>().OnBattleEnded += HandleBattleEnded;
+
+            // 실제 전투와 같은 배치 맵(기획 164 §4-6). 없으면 바닥 뷰가 단일 그림으로 물러난다.
+            if (registrar.TryResolve<IBattleFloorLayoutSource>(out var layoutSource))
+            {
+                floorSource = new BattleTestFloorLayoutSource(layoutSource);
+                backgroundView.SetLayoutSource(floorSource);
+            }
         }
 
         private void Start()
@@ -96,14 +104,16 @@ namespace Game.Core
             // 다시 정확하게 잡아준다. BattleTest 프리셋 - 요구사항: 이 씬은 전장 정사각형 밖으로도
             // 자유롭게 드래그팬할 수 있어야 한다(Field 씬은 프리셋을 안 바꿔 기존 제약 그대로).
             cameraView.ApplyPreset(CameraPreset.BattleTest);
-            var extent = battleTestSimulation.FieldLayout.Extent;
-            cameraView.ConfigureFieldBounds(battleTestSimulation.FieldLayout.ComputeFieldRadius(extent));
+            cameraView.ConfigureFieldBounds(battleTestSimulation.FieldLayout.ComputeFieldRadius(battleTestSimulation.FieldLayout.Extent));
 
             // 요구사항: 바닥 배경 타일이 전투 시작 전(세팅 단계)부터 보여야 한다 - 원래
             // BattleBackgroundGridView.ConfigureField는 BattleViewPresenter.Present()(전투 시작 시)에만
             // 호출돼, 그전까지는 타일 풀 자체가 비어 있었다(비활성화가 아니라 아예 생성 전).
-            backgroundView.ConfigureField(battleTestSimulation.FieldLayout.ComputeSpawnRadius(extent));
+            ConfigureFloor();
         }
+
+        private void ConfigureFloor()
+            => backgroundView.ConfigureField(battleTestSimulation.FieldLayout.ComputeSpawnRadius(battleTestSimulation.FieldLayout.Extent));
 
         // BattleViewPresenter는 OnSimulationBuilt(Evaluate() 1회)에만 반응해 유닛 뷰를 스폰하므로,
         // 팔레트로 추가된 유닛(세팅 단계 미리보기 포함)은 이 컨트롤러가 직접 뷰를 만들어줘야 눈에
@@ -164,6 +174,9 @@ namespace Game.Core
             unitInfoPanelView.Hide();
             spawnPointPanelView.Hide();
             ClearSpawnedViews();
+            // 리셋마다 다른 바닥으로 - 전투 시작 때가 아니라 지금 바꿔야 배치 중 보던 바닥에서 그대로 싸운다.
+            floorSource?.Release();
+            ConfigureFloor();
         }
 
         // 적 구성 편집 패널의 "적용"이 로스터를 통째로 다시 채우기 직전에 발행된다 - 아군 미리보기는

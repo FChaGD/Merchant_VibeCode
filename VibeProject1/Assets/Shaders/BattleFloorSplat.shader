@@ -6,10 +6,10 @@ Shader "Game/BattleFloorSplat"
 {
     Properties
     {
-        [NoScaleOffset] _Splat ("Splat (B 흙)", 2D) = "black" {}
+        [NoScaleOffset] _Splat ("Splat (R 얼룩, B 흙)", 2D) = "black" {}
         [NoScaleOffset] _GrassArr ("Grass", 2DArray) = "" {}
         [NoScaleOffset] _DirtArr ("Dirt", 2DArray) = "" {}
-        [NoScaleOffset] _EdgeNoise ("Edge Noise (R 흙)", 2D) = "gray" {}
+        [NoScaleOffset] _EdgeNoise ("Edge Noise (R 흙, G 얼룩)", 2D) = "gray" {}
         [NoScaleOffset] _MainTex ("Single Mode Texture", 2D) = "white" {}
         _MainTex_Rect ("Single Mode UV Rect (xy 최소, zw 크기)", Vector) = (0, 0, 1, 1)
         _BaseColor ("Single Mode Tint", Color) = (1, 1, 1, 1)
@@ -23,6 +23,10 @@ Shader "Game/BattleFloorSplat"
         _DirtWidth ("Dirt Edge Width (칸)", Float) = 0.01171875
         _DirtRim ("Dirt Rim Darkness", Float) = 0.25
         _NoiseRange ("Noise Range", Float) = 1
+        _ToneDark ("Dark Tone (linear)", Vector) = (1, 1, 1, 1)
+        _ToneLight ("Light Tone (linear)", Vector) = (1, 1, 1, 1)
+        _ToneCut ("Tone Cuts (어두운 쪽, 밝은 쪽, 윤곽 흔들기)", Vector) = (-1, 2, 0, 0)
+        _GrassBrightness ("Grass Brightness (linear)", Float) = 1
         [Toggle(_FLOOR_SINGLE)] _FloorSingle ("Single Texture Mode", Float) = 0
     }
 
@@ -65,6 +69,10 @@ Shader "Game/BattleFloorSplat"
                 float _DirtWidth;
                 float _DirtRim;
                 float _NoiseRange;
+                float4 _ToneDark;
+                float4 _ToneLight;
+                float4 _ToneCut;
+                float _GrassBrightness;
                 float _FloorSingle;
             CBUFFER_END
 
@@ -113,13 +121,16 @@ Shader "Game/BattleFloorSplat"
                 return half4(single * _BaseColor.rgb, 1);
             #else
                 float4 splat = SAMPLE_TEXTURE2D_LOD(_Splat, sampler_Splat, (cell + 0.5) / _MapVerts, 0);
-                float noise = (SAMPLE_TEXTURE2D_GRAD(_EdgeNoise, sampler_EdgeNoise, cell, dx, dy).r - 0.5) * 2.0 * _NoiseRange;
+                float2 noise = (SAMPLE_TEXTURE2D_GRAD(_EdgeNoise, sampler_EdgeNoise, cell, dx, dy).rg - 0.5) * 2.0 * _NoiseRange;
 
                 float3 col;
                 HEX_SAMPLE(_GrassArr, _Counts.x, cell, dx, dy, Salt(0u), col);
+                // 풀과 같은 식으로 얼룩 색을 정한다. 경계는 화면 1픽셀 폭으로만 잇는다 - 계단 현상 방지.
+                float patch = PatchValue(splat.r, noise.g, _ToneCut.z);
+                col *= PatchTone(patch, _ToneDark.rgb, _ToneLight.rgb, _ToneCut.xy, max(fwidth(patch), 1e-5)) * _GrassBrightness;
 
                 // 흙: 또렷한 곡선 + 경계 안쪽 어두운 테두리. 균열 구조를 지키려고 일반 반복, 변형은 칸 해시(흙 3종은 가장자리가 같아 이음매 없음).
-                float sd = DirtSigned(splat.b, noise, _DirtAmp);
+                float sd = DirtSigned(splat.b, noise.r, _DirtAmp);
                 float aDirt = saturate(sd / _DirtWidth + 0.5);
                 [branch] if (_Counts.y > 0.5 && aDirt > 0.001)
                 {

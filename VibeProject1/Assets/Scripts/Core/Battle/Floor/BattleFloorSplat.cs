@@ -18,7 +18,7 @@ namespace Game.Core
                 for (var vx = 0; vx < n; vx++)
                 {
                     pixels[vy * n + vx] = new Color32(
-                        0,
+                        map.GetTone(vx, vy),
                         0,
                         map.IsDirt(vx, vy) ? (byte)255 : (byte)0,
                         255);

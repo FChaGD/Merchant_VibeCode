@@ -19,6 +19,13 @@ namespace Game.Core
         private static readonly int DirtAmpId = Shader.PropertyToID("_DirtAmp");
         private static readonly int DirtWidthId = Shader.PropertyToID("_DirtWidth");
         private static readonly int DirtRimId = Shader.PropertyToID("_DirtRim");
+        private static readonly int ToneDarkId = Shader.PropertyToID("_ToneDark");
+        private static readonly int ToneLightId = Shader.PropertyToID("_ToneLight");
+        private static readonly int ToneCutId = Shader.PropertyToID("_ToneCut");
+        private static readonly int GrassBrightnessId = Shader.PropertyToID("_GrassBrightness");
+        // 얼룩 값(0~1)이 절대 넘지 못하는 기준 - 해당 색을 끈다.
+        private const float NeverDark = -1f;
+        private const float NeverLight = 2f;
 
         [Header("텍스처")]
         [SerializeField] private Texture2DArray grass;
@@ -46,11 +53,29 @@ namespace Game.Core
         [SerializeField] private float dirtEdgeWidth = 3f / 256f;
         [SerializeField, Range(0f, 1f)] private float dirtRimDarkness = 0.25f;
 
+        [Header("풀밭 색 얼룩(Docs/설계/167번 §5) - 색·비율·밝기는 다음 전투, 노이즈는 다음 상행부터")]
+        [Tooltip("어두운 초록 - 기본색에 곱하는 값(R, G, B)")]
+        [SerializeField] private Vector3 darkTone = new(0.84f, 0.90f, 0.97f);
+        [Tooltip("밝은 초록 - 기본색에 곱하는 값(R, G, B)")]
+        [SerializeField] private Vector3 lightTone = new(1.13f, 1.07f, 0.90f);
+        [SerializeField, Range(0f, 1f)] private float darkRatio = 0.3f;
+        [SerializeField, Range(0f, 1f)] private float lightRatio = 0.3f;
+        [Tooltip("얼룩 윤곽을 흔드는 세기 - 0이면 2m 간격으로 꺾인 직선이 드러난다")]
+        [SerializeField, Range(0f, 0.3f)] private float toneEdgeNoise = 0.08f;
+        [Tooltip("바닥 잔디 그림에만 곱하는 밝기 - 서 있는 풀잎과 밝기를 맞춘다")]
+        [SerializeField, Min(0f)] private float floorBrightness = 1.08f;
+        [Tooltip("큰 노이즈 크기(칸) - 얼룩 덩어리 크기")]
+        [SerializeField] private float toneClusterTiles = 7f;
+        [Tooltip("작은 노이즈 크기(칸) - 얼룩 윤곽의 굴곡")]
+        [SerializeField] private float toneDetailTiles = 2.7f;
+        [SerializeField, Range(0f, 1f)] private float toneDetailStrength = 0.28f;
+
         public Material Material => material;
 
         public bool IsUsable => grass != null && grass.depth > 0 && material != null;
 
-        public BattleFloorGenerationSettings Settings => new(Depth(dirt), dirtRatio, clusterTiles, detailTiles, detailStrength);
+        public BattleFloorGenerationSettings Settings => new(Depth(dirt), dirtRatio, clusterTiles, detailTiles, detailStrength,
+            toneClusterTiles, toneDetailTiles, toneDetailStrength);
 
         /// <summary>텍스처·장 수·조정 값을 머티리얼(뷰의 복사본)에 넣는다. 매 전투 호출 - Play 중 인스펙터 조정이 다음 전투에 반영된다.</summary>
         public void ApplyTo(Material target)
@@ -64,14 +89,32 @@ namespace Game.Core
             target.SetFloat(DirtAmpId, dirtEdgeNoise);
             target.SetFloat(DirtWidthId, Mathf.Max(1e-4f, dirtEdgeWidth));
             target.SetFloat(DirtRimId, dirtRimDarkness);
+            target.SetFloat(GrassBrightnessId, ToLinear(floorBrightness));
+            ApplyTonesTo(target);
         }
 
-        /// <summary>풀이 바닥과 같은 흙 경계를 쓰도록 경계 노이즈와 세기만 넣는다(Docs/설계/165번 §4).</summary>
-        public void ApplyDirtEdgeTo(Material target)
+        /// <summary>풀이 바닥과 같은 흙 경계·색 얼룩을 쓰도록 공용 값만 넣는다(Docs/설계/165번 §4, 167번 §5).</summary>
+        public void ApplySharedTo(Material target)
         {
             if (edgeNoise != null) target.SetTexture(EdgeNoiseId, edgeNoise);
             target.SetFloat(DirtAmpId, dirtEdgeNoise);
+            ApplyTonesTo(target);
         }
+
+        /// <summary>배치 맵이 없을 때 얼룩을 끈다 - 빈 스플랫의 0은 "가장 어두운 쪽"으로 읽혀 풀밭 전체가 어두워진다.</summary>
+        public static void DisableTonesOn(Material target) => target.SetVector(ToneCutId, new Vector4(NeverDark, NeverLight, 0f, 0f));
+
+        private void ApplyTonesTo(Material target)
+        {
+            target.SetVector(ToneDarkId, ToLinear(darkTone));
+            target.SetVector(ToneLightId, ToLinear(lightTone));
+            var light = Mathf.Min(lightRatio, 1f - darkRatio);
+            target.SetVector(ToneCutId, new Vector4(darkRatio > 0f ? darkRatio : NeverDark, light > 0f ? 1f - light : NeverLight, toneEdgeNoise, 0f));
+        }
+
+        // 인스펙터 값은 그림 색(감마)에 곱하는 배율인데 셰이더는 선형 값에 곱한다 - 변환하지 않으면 색 차이가 의도의 절반 이하로 줄어든다.
+        private static float ToLinear(float gammaScale) => Mathf.Pow(Mathf.Max(0f, gammaScale), 2.2f);
+        private static Vector4 ToLinear(Vector3 gammaScale) => new(ToLinear(gammaScale.x), ToLinear(gammaScale.y), ToLinear(gammaScale.z), 1f);
 
         private static int Depth(Texture2DArray array) => array != null ? array.depth : 0;
     }

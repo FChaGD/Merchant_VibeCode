@@ -17,4 +17,15 @@ float EdgeValue(float w, float noise, float amp) { return w + noise * amp * 4.0 
 // 0보다 크면 흙. noise는 경계 노이즈 R을 [-1, 1]로 편 값.
 float DirtSigned(float splatDirt, float noise, float amp) { return EdgeValue(splatDirt, noise, amp) - 0.5; }
 
+// 2m 간격 꼭짓점 값을 그대로 보간하면 얼룩 윤곽이 직선으로 꺾인다 - 경계 노이즈로 흔든다. noise는 경계 노이즈 G를 [-1, 1]로 편 값.
+float PatchValue(float splatTone, float noise, float amp) { return splatTone + noise * amp; }
+
+// 얼룩 값(0~1) → 기본색에 곱할 색(Docs/설계/167번 §4). cut = (이보다 작으면 어두운 색, 이보다 크면 밝은 색), width = 경계 폭.
+float3 PatchTone(float v, float3 dark, float3 light, float2 cut, float width)
+{
+    float d = saturate((cut.x - v) / width + 0.5);
+    float l = saturate((v - cut.y) / width + 0.5);
+    return 1.0 + (dark - 1.0) * d + (light - 1.0) * l;
+}
+
 #endif

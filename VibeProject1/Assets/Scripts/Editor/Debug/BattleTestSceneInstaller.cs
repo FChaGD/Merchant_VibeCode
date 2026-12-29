@@ -80,6 +80,10 @@ namespace Game.Core.Editor.DebugTools
             catalogSo.FindProperty("library").objectReferenceValue = Game.Core.Editor.Art.UnitVisualDefaultsFiller.Fill();
             catalogSo.ApplyModifiedPropertiesWithoutUndo();
 
+            // 상행 전투와 같은 바닥 배치 맵(기획 164 §4-6) - 상행 계획이 없는 씬이라 기본 장 수로 만들어진다.
+            var floorMapManager = EditorUIBuilder.GetOrCreateManager<BattleFloorMapManager>(managersRoot.transform, nameof(BattleFloorMapManager));
+            EditorBattleFloorSetBuilder.WireMapManager(floorMapManager);
+
             var tacticsRepository = EditorUIBuilder.GetOrCreateManager<InMemoryTacticsRepository>(managersRoot.transform, "InMemoryTacticsRepository");
             EditorTableWiring.WireRoleGroupCatalog(tacticsRepository);
             EditorTableWiring.WirePartyPolicyCatalog(tacticsRepository);
@@ -123,6 +127,7 @@ namespace Game.Core.Editor.DebugTools
             SyncManagedComponents(dependencyManager, new MonoBehaviour[]
             {
                 unitVisualCatalogProvider,
+                floorMapManager,
                 battleManager,
                 tacticsRepository,
                 panelHost,
@@ -133,14 +138,14 @@ namespace Game.Core.Editor.DebugTools
             Debug.Log($"'{SceneName}' 씬 생성/동기화 완료. 씬을 저장(Ctrl+S)한 뒤 Play를 누르면 바로 유닛 팔레트로 세팅→전투 시작을 반복할 수 있다.");
         }
 
-        // 배틀 테스트 바닥 = 풀무늬 없는 잔디 바탕 반복(기획 164 §4-6, 풀은 BattleGrassView가 세운다) - 이 씬에는 배치 맵 매니저가 없어 바닥 뷰가 단일 그림 모드로 깐다.
+        // 배치 맵을 받지 못했을 때의 단일 그림 바닥 - 평소에는 배치 맵 매니저가 준 배치로 깐다(기획 164 §4-6).
         private static void ApplyBattleTestFloor(BattleWorldRoot battleWorldRoot)
         {
             var view = battleWorldRoot.GetComponent<BattleBackgroundGridView>();
             if (view == null) return;
             var so = new SerializedObject(view);
             so.FindProperty("tileSprite").objectReferenceValue = EditorBattleFloorSetBuilder.LoadFallbackSprite();
-            // 셰이더 단일 그림 모드(Docs/설계/121번 §5.7) - 이 씬에는 바닥 세트가 없어 머티리얼을 뷰에 직접 연결한다.
+            // 셰이더 단일 그림 모드(Docs/설계/121번 §5.7).
             so.FindProperty("floorMaterial").objectReferenceValue = EditorBattleFloorSetBuilder.EnsureMaterial();
             so.ApplyModifiedPropertiesWithoutUndo();
         }

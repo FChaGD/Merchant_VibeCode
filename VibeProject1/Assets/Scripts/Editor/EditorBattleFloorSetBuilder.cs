@@ -15,6 +15,14 @@ namespace Game.Core.Editor
         private const string MaterialPath = "Assets/Materials/BattleFloorSplat.mat";
         private const string ShaderPath = "Assets/Shaders/BattleFloorSplat.shader";
 
+        /// <summary>배치 맵 매니저에 바닥 세트를 연결한다(Bootstrap·배틀 테스트 공용).</summary>
+        public static void WireMapManager(BattleFloorMapManager manager)
+        {
+            var so = new SerializedObject(manager);
+            so.FindProperty("floorSet").objectReferenceValue = EnsureAsset();
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         public static BattleFloorSet EnsureAsset()
         {
             var floorSet = AssetDatabase.LoadAssetAtPath<BattleFloorSet>(AssetPath);

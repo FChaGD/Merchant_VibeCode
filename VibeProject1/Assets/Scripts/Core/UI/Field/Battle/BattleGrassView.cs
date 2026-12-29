@@ -28,7 +28,7 @@ namespace Game.Core
         private int meshClumps;
         private bool warnedUnusable;
 
-        /// <param name="layout">이번 전투의 바닥 배치. null이면 흙 없는 풀밭(배틀 테스트 씬).</param>
+        /// <param name="layout">이번 전투의 바닥 배치. null이면 흙·얼룩 없는 풀밭(배치 맵 연결 누락).</param>
         public void Configure(BattleFloorLayout layout, int tilesPerAxis)
         {
             if (grassSet == null || !grassSet.IsUsable)
@@ -89,8 +89,15 @@ namespace Game.Core
             materialInstance.SetVector(OriginId, layout != null ? new Vector4(layout.OriginX, layout.OriginY, 0f, 0f) : Vector4.zero);
             materialInstance.SetFloat(MapVertsId, layout != null ? layout.Map.VertexCount : 1f);
             materialInstance.SetFloat(SeedId, layout != null ? layout.Map.Seed & 0xFFFF : 0f);
-            if (layout != null) layout.FloorSet.ApplyDirtEdgeTo(materialInstance);
-            else materialInstance.SetTexture(EdgeNoiseId, Texture2D.grayTexture);
+            if (layout != null)
+            {
+                layout.FloorSet.ApplySharedTo(materialInstance);
+            }
+            else
+            {
+                materialInstance.SetTexture(EdgeNoiseId, Texture2D.grayTexture);
+                BattleFloorSet.DisableTonesOn(materialInstance);
+            }
         }
 
         private MeshRenderer CreateRow(int index)

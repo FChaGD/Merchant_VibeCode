@@ -113,23 +113,26 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void Configure_WithoutLayoutAfterDirtLayout_ClearsDirt()
+        public void Configure_WithoutLayoutAfterDirtLayout_ClearsDirtAndTones()
         {
             Object.DestroyImmediate(material);
             material = new Material(Shader.Find("Game/BattleGrass"));
             var floorSet = ScriptableObject.CreateInstance<BattleFloorSet>();
             var splat = new Texture2D(5, 5);
-            var layout = new BattleFloorLayout(floorSet, new BattleFloorMap(4, new byte[25], 7), splat, 1, 2, 4);
+            var layout = new BattleFloorLayout(floorSet, new BattleFloorMap(4, new byte[25], new byte[25], 7), splat, 1, 2, 4);
             var view = MakeView(true);
 
             view.Configure(layout, 4);
             var used = ActiveRows()[0].sharedMaterial;
             Assert.AreSame(splat, used.GetTexture("_Splat"));
             Assert.AreEqual(7f, used.GetFloat("_Seed"));
+            Assert.AreEqual(0.3f, used.GetVector("_ToneCut").x, 1e-4f);
             view.Configure(null, 4);
             Assert.AreSame(Texture2D.blackTexture, used.GetTexture("_Splat"));
             Assert.AreEqual(0f, used.GetFloat("_Seed"));
             Assert.AreEqual(Vector4.zero, used.GetVector("_Origin"));
+            Assert.Less(used.GetVector("_ToneCut").x, 0f, "빈 스플랫의 0이 어두운 색으로 읽히면 안 된다");
+            Assert.Greater(used.GetVector("_ToneCut").y, 1f);
 
             Object.DestroyImmediate(floorSet);
             Object.DestroyImmediate(splat);

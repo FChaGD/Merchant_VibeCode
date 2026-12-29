@@ -11,19 +11,27 @@ namespace Game.Core
         public float ClusterTiles { get; }
         public float DetailTiles { get; }
         public float DetailStrength { get; }
+        public float ToneClusterTiles { get; }
+        public float ToneDetailTiles { get; }
+        public float ToneDetailStrength { get; }
 
-        public BattleFloorGenerationSettings(int dirtCount, float dirtRatio, float clusterTiles, float detailTiles, float detailStrength)
+        public BattleFloorGenerationSettings(int dirtCount, float dirtRatio, float clusterTiles, float detailTiles, float detailStrength,
+            float toneClusterTiles, float toneDetailTiles, float toneDetailStrength)
         {
             DirtCount = dirtCount;
             DirtRatio = dirtRatio;
             ClusterTiles = clusterTiles;
             DetailTiles = detailTiles;
             DetailStrength = detailStrength;
+            ToneClusterTiles = toneClusterTiles;
+            ToneDetailTiles = toneDetailTiles;
+            ToneDetailStrength = toneDetailStrength;
         }
     }
 
     /// <summary>
-    /// 노이즈 → 꼭짓점 재질 판정(Docs/설계/121번 §4.2). 흙이 아닌 곳은 모두 같은 풀밭이다(기획 164 §4-1).
+    /// 노이즈 → 꼭짓점 재질 판정(Docs/설계/121번 §4.2). 흙이 아닌 곳은 모두 같은 풀밭이고(기획 164 §4-1),
+    /// 색만 얼룩 값으로 나뉜다. 얼룩 값은 흙 자리에도 채운다 - 비우면 흙 경계의 풀이 이웃과 다른 색이 된다(Docs/설계/167번 §3).
     /// 경계 모양과 그림 변형은 셰이더가 정한다.
     /// 비율 경계는 노이즈 값이 아니라 맵 안 표본의 분위수로 자른다 - 펄린 값 분포가 고르지 않아 값으로 자르면 비율이 어긋난다.
     /// 흙 그림이 0장이면 흙을 만들지 않는다 - 셰이더가 빈 배열을 읽지 않게.
@@ -40,15 +48,19 @@ namespace Game.Core
 
             var vertexCount = size + 1;
             var count = vertexCount * vertexCount;
-            var dirtNoise = new NoiseField(settings, random);
+            var dirtNoise = new NoiseField(settings.ClusterTiles, settings.DetailTiles, settings.DetailStrength, random);
             var seed = random.Next();
+            // 흙·시드보다 뒤에 뽑는다 - 얼룩을 바꿔도 흙 배치는 그대로다.
+            var toneNoise = new NoiseField(settings.ToneClusterTiles, settings.ToneDetailTiles, settings.ToneDetailStrength, random);
 
             var dirtValues = new float[count];
+            var toneValues = new float[count];
             for (var y = 0; y < vertexCount; y++)
             {
                 for (var x = 0; x < vertexCount; x++)
                 {
                     dirtValues[y * vertexCount + x] = dirtNoise.Sample(x, y);
+                    toneValues[y * vertexCount + x] = toneNoise.Sample(x, y);
                 }
             }
 
@@ -62,7 +74,19 @@ namespace Game.Core
                 if (dirtRatio > 0f && dirtValues[i] < dirtCut) flags[i] = BattleFloorMap.DirtBit;
             }
 
-            return new BattleFloorMap(size, flags, seed);
+            return new BattleFloorMap(size, flags, ToRanks(toneValues), seed);
+        }
+
+        // 값 → 표본 안 순위(0~255). 노이즈 값 분포가 고르지 않아도 "아래 30%"가 항상 30%가 된다.
+        private static byte[] ToRanks(float[] values)
+        {
+            var order = new int[values.Length];
+            for (var i = 0; i < order.Length; i++) order[i] = i;
+            Array.Sort((float[])values.Clone(), order);
+            var ranks = new byte[values.Length];
+            var last = Mathf.Max(1, values.Length - 1);
+            for (var rank = 0; rank < order.Length; rank++) ranks[order[rank]] = (byte)Mathf.RoundToInt(rank * 255f / last);
+            return ranks;
         }
 
         // 표본 중 하위 ratio 위치의 값. ratio 1이면 최댓값보다 큰 값을 돌려 전부 포함시킨다.
@@ -81,15 +105,15 @@ namespace Game.Core
             private readonly float clusterX, clusterY, detailX, detailY;
             private readonly float clusterTiles, detailTiles, detailStrength;
 
-            public NoiseField(BattleFloorGenerationSettings s, System.Random random)
+            public NoiseField(float cluster, float detail, float strength, System.Random random)
             {
                 clusterX = (float)random.NextDouble() * OffsetRange;
                 clusterY = (float)random.NextDouble() * OffsetRange;
                 detailX = (float)random.NextDouble() * OffsetRange;
                 detailY = (float)random.NextDouble() * OffsetRange;
-                clusterTiles = Mathf.Max(0.5f, s.ClusterTiles);
-                detailTiles = Mathf.Max(0.5f, s.DetailTiles);
-                detailStrength = Mathf.Clamp01(s.DetailStrength);
+                clusterTiles = Mathf.Max(0.5f, cluster);
+                detailTiles = Mathf.Max(0.5f, detail);
+                detailStrength = Mathf.Clamp01(strength);
             }
 
             public float Sample(float x, float y)
