@@ -106,24 +106,27 @@ Shader "Game/BattleGrass"
                 return smoothstep(0.38, 0.62, a * 0.6 + b * 0.4);
             }
 
-            // 바람에 막 눕는 포기의 반짝임(Docs/설계/169번 §5). 센 곳 전체가 아니라 세지는 순간만, 그중 일부 포기만 - 넓은 면이 밝아지면 구름처럼 보인다.
-            float WindGlint(float2 root, float random)
+            // 포기가 지금 보여줄 바람 시각 - 초당 장 수로 끊고, 포기마다 바뀌는 순간을 어긋나게 한다(Docs/설계/168번 §4). 기울기와 반짝임이 같은 시각을 써야 한다.
+            float WindFrameTime(float random)
             {
                 float frameOffset = frac(random * 113.3);
-                float time = _WindShape.w > 0.0 ? (floor(_WindTime * _WindShape.w + frameOffset) - frameOffset) / _WindShape.w : _WindTime;
-                float rise = WindGust(root, time) - WindGust(root, time - 0.25);
+                return _WindShape.w > 0.0 ? (floor(_WindTime * _WindShape.w + frameOffset) - frameOffset) / _WindShape.w : _WindTime;
+            }
+
+            // 바람에 막 눕는 포기의 반짝임(Docs/설계/169번 §5). 센 곳 전체가 아니라 세지는 순간만, 그중 일부 포기만 - 넓은 면이 밝아지면 구름처럼 보인다.
+            float WindGlint(float2 root, float random, float time, float gust)
+            {
+                float rise = gust - WindGust(root, time - 0.25);
                 return _Glint.x * step(frac(random * 89.7), _Glint.y) * saturate((rise - _Glint.z) / _Glint.w);
             }
 
             // 포기의 기울기(화면 가로, 앞뒤. 위쪽이 +) - 바람과 상시 흔들림(Docs/설계/168번 §4).
             // 시드당 무작위 값 16자리를 다 써서, 포기별 박자·빠르기·끊기는 순간은 높이 무작위 값에 서로 다른 큰 수를 곱한 소수부로 얻는다.
-            float2 WindLean(float2 root, float random)
+            float2 WindLean(float random, float time, float gust)
             {
-                float frameOffset = frac(random * 113.3);
-                float time = _WindShape.w > 0.0 ? (floor(_WindTime * _WindShape.w + frameOffset) - frameOffset) / _WindShape.w : _WindTime;
                 float rate = 0.8 + 0.4 * frac(random * 37.9);
                 float sway = sin(TWO_PI * (time * _WindShape.z * rate + frac(random * 61.7))) * _WindShape.y;
-                return _WindLean.xy * (WindGust(root, time) * _WindLean.z + sway);
+                return _WindLean.xy * (gust * _WindLean.z + sway);
             }
 
             // 지나간 자국을 바람과 섞는다(Docs/설계/168번 §5) - 세게 눌린 풀일수록 바람에 흔들리지 않는다. 저프레임을 타지 않아 유닛과 어긋나 보이지 않는다.
@@ -176,7 +179,9 @@ Shader "Game/BattleGrass"
                 float width = height * _ClumpAspect;
                 // 뿌리는 고정하고 끝만 민다. 세기는 풀 높이 대비라 키 큰 풀이 더 많이 움직인다.
                 float3 trail = SAMPLE_TEXTURE2D_LOD(_TrailMap, sampler_TrailMap, (cell - _Origin.xy) * _Trail.x, 0).rgb;
-                float2 tip = LeanTip(PressLean(trail, WindLean(root, random)));
+                float windTime = WindFrameTime(random);
+                float gust = WindGust(root, windTime);
+                float2 tip = LeanTip(PressLean(trail, WindLean(random, windTime, gust)));
                 // 기울기만으로는 안쪽으로 누운 풀의 화면 높이가 거의 그대로라 눌린 자리가 드러나지 않는다 - 높이를 따로 낮춘다.
                 float press = PressMark(trail.b, noise.g, _TrailEdge);
                 // 기울기와 겹치면 앞쪽 풀이 1픽셀까지 줄어 사라져 보인다 - 눌린 만큼 최소 높이를 보장한다.
@@ -198,7 +203,7 @@ Shader "Game/BattleGrass"
                 float shade = CloudShade(cloud, _Cloud.zw, 1e-5);
                 o.tint.rgb *= 1.0 - shade * _Cloud.y;
                 // 햇빛을 받아 반짝이는 것이라 그늘·눌린 풀·꽃은 빠진다.
-                o.tint.a = isFlower ? 0.0 : WindGlint(root, random) * (1.0 - shade) * (1.0 - press);
+                o.tint.a = isFlower ? 0.0 : WindGlint(root, random, windTime, gust) * (1.0 - shade) * (1.0 - press);
                 return o;
             }
 

@@ -18,7 +18,8 @@ namespace Game.Core
 
         private Material floor;
         private Material grass;
-        private byte[] ranks;
+        // 항상 같은 그림이라 한 번만 만든다 - 바닥 뷰는 상행마다 새로 생겨서, 뷰마다 만들면 매번 첫 전투 시작이 끊긴다.
+        private static byte[] ranks;
         private Texture2D texture;
         private Vector2 fieldMin;
         private Vector2 startOffset;

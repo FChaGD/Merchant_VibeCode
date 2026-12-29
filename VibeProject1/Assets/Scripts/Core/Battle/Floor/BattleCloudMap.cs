@@ -17,15 +17,10 @@ namespace Game.Core
         {
             var raw = new float[Size * Size];
             var order = new int[raw.Length];
-            for (var y = 0; y < Size; y++)
-            {
-                for (var x = 0; x < Size; x++)
-                {
-                    var i = y * Size + x;
-                    raw[i] = Noise(x, y, CloudsPerTile, seed) + 0.35f * Noise(x, y, CloudsPerTile * 2, seed + 1) + 0.12f * Noise(x, y, CloudsPerTile * 4, seed + 2);
-                    order[i] = i;
-                }
-            }
+            AddNoise(raw, CloudsPerTile, 1f, seed);
+            AddNoise(raw, CloudsPerTile * 2, 0.35f, seed + 1);
+            AddNoise(raw, CloudsPerTile * 4, 0.12f, seed + 2);
+            for (var i = 0; i < order.Length; i++) order[i] = i;
             Array.Sort(raw, order);
             var ranks = new byte[raw.Length];
             for (var i = 0; i < order.Length; i++) ranks[order[i]] = (byte)(i * 256L / order.Length);
@@ -47,25 +42,39 @@ namespace Game.Core
         private static float At(byte[] ranks, int x, int y) => ranks[(y & (Size - 1)) * Size + (x & (Size - 1))];
 
         // 주기 격자 위의 기울기 노이즈 - 격자 번호를 주기로 감아 가장자리가 이어진다.
-        private static float Noise(int x, int y, int period, int seed)
+        // 격자점 방향은 미리 구해 둔다 - 픽셀마다 삼각함수를 부르면 첫 전투 시작이 눈에 띄게 끊긴다.
+        private static void AddNoise(float[] target, int period, float weight, int seed)
         {
-            var px = (x + 0.5f) * period / Size;
-            var py = (y + 0.5f) * period / Size;
-            var ix = Mathf.FloorToInt(px);
-            var iy = Mathf.FloorToInt(py);
-            var fx = px - ix;
-            var fy = py - iy;
-            var bottom = Mathf.Lerp(Corner(ix, iy, fx, fy, period, seed), Corner(ix + 1, iy, fx - 1f, fy, period, seed), Fade(fx));
-            var top = Mathf.Lerp(Corner(ix, iy + 1, fx, fy - 1f, period, seed), Corner(ix + 1, iy + 1, fx - 1f, fy - 1f, period, seed), Fade(fx));
-            return Mathf.Lerp(bottom, top, Fade(fy));
+            var gradients = new Vector2[period * period];
+            for (var i = 0; i < gradients.Length; i++)
+            {
+                var angle = BattleGrassWind.DirectionIndex(seed, i % period, i / period, 360) * Mathf.Deg2Rad;
+                gradients[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            }
+            for (var y = 0; y < Size; y++)
+            {
+                var py = (y + 0.5f) * period / Size;
+                var iy = (int)py;
+                var fy = py - iy;
+                var row = iy * period;
+                var nextRow = (iy + 1) % period * period;
+                var fadeY = Fade(fy);
+                for (var x = 0; x < Size; x++)
+                {
+                    var px = (x + 0.5f) * period / Size;
+                    var ix = (int)px;
+                    var fx = px - ix;
+                    var nextX = (ix + 1) % period;
+                    var fadeX = Fade(fx);
+                    var bottom = Mix(Dot(gradients[row + ix], fx, fy), Dot(gradients[row + nextX], fx - 1f, fy), fadeX);
+                    var top = Mix(Dot(gradients[nextRow + ix], fx, fy - 1f), Dot(gradients[nextRow + nextX], fx - 1f, fy - 1f), fadeX);
+                    target[y * Size + x] += weight * Mix(bottom, top, fadeY);
+                }
+            }
         }
 
-        private static float Corner(int ix, int iy, float dx, float dy, int period, int seed)
-        {
-            var angle = BattleGrassWind.DirectionIndex(seed, ix % period, iy % period, 360) * Mathf.Deg2Rad;
-            return Mathf.Cos(angle) * dx + Mathf.Sin(angle) * dy;
-        }
-
+        private static float Dot(in Vector2 gradient, float x, float y) => gradient.x * x + gradient.y * y;
+        private static float Mix(float a, float b, float t) => a + (b - a) * t;
         private static float Fade(float t) => t * t * t * (t * (t * 6f - 15f) + 10f);
     }
 }
