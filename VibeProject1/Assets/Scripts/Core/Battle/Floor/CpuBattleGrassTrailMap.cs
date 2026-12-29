@@ -12,9 +12,9 @@ namespace Game.Core
     {
         private const float CellSize = 0.25f;
         private const int Channels = 4;
-        // 풀이 눌리는 빠르기(세기/초)와 눕는 방향이 도는 빠르기(라디안/초). 바로 바꾸면 발이 지나가는 순간 풀이 반대로 튄다.
+        // 풀이 눌리는 빠르기(세기/초)와 눕는 방향이 도는 빠르기(도/초). 바로 바꾸면 발이 지나가는 순간 풀이 반대로 튄다.
         private const float PressSpeed = 8f;
-        private const float TurnSpeed = 10f;
+        private const float TurnSpeed = 570f;
         private const float MinDistance = 1e-3f;
 
         private readonly List<int> activeCells = new();
@@ -129,8 +129,11 @@ namespace Game.Core
             var strength = target.magnitude;
             var now = current.magnitude;
             if (now < MinDistance) return target * (Mathf.Min(strength, PressSpeed * deltaTime) / strength);
-            Vector2 direction = Vector3.RotateTowards(current / now, target / strength, TurnSpeed * deltaTime, 0f);
-            return direction.normalized * Mathf.MoveTowards(now, strength, PressSpeed * deltaTime);
+            // 평면 각도로 돌린다 - Vector3.RotateTowards는 정반대 방향이면 화면 밖 축으로 돌아 평면에서는 방향이 바뀌지 않는다.
+            var from = Mathf.Atan2(current.y, current.x) * Mathf.Rad2Deg;
+            var to = Mathf.Atan2(target.y, target.x) * Mathf.Rad2Deg;
+            var angle = Mathf.MoveTowardsAngle(from, to, TurnSpeed * deltaTime) * Mathf.Deg2Rad;
+            return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * Mathf.MoveTowards(now, strength, PressSpeed * deltaTime);
         }
 
         // 발 정중앙은 바깥이 없다 - 이미 누운 방향을 유지하고, 없으면 화면 앞쪽으로 눕혀 유닛을 가리지 않게 한다.

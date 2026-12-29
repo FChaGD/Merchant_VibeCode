@@ -111,6 +111,16 @@ namespace Game.Core.Tests
             Assert.Greater(At(0.1f, 0.1f).magnitude, 0.6f);
         }
 
+        // 발이 칸 중심과 같은 높이로 지나가면 눕는 방향이 정확히 180도 바뀐다 - 회전 축을 못 정해 멈추면 안 된다.
+        [Test]
+        public void ExactlyOppositePush_StillTurnsGrass()
+        {
+            Run(0.5f, Foot(0f, 0.125f));
+            Assert.Greater(At(0.1f, 0.1f).x, 0.5f);
+            Run(1f, Foot(0.25f, 0.125f));
+            Assert.Less(At(0.1f, 0.1f).x, -0.5f);
+        }
+
         [Test]
         public void OutsideOrAtFieldEdge_DoesNotThrow()
         {

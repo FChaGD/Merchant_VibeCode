@@ -63,6 +63,9 @@ namespace Game.Core.Tests
             var floor = new Material(Shader.Find("Game/BattleFloorSplat"));
             var grass = new Material(Shader.Find("Game/BattleGrass"));
             SetField(set, "material", grass);
+            SetField(set, "pressEdge", 0.33f);
+            SetField(set, "pressMinHeight", 0.41f);
+            SetField(set, "pressMinFlowerHeight", 0.62f);
             try
             {
                 view.Configure(null, 13);
@@ -71,6 +74,9 @@ namespace Game.Core.Tests
                 Assert.AreSame(used.GetTexture("_TrailMap"), floor.GetTexture("_TrailMap"));
                 Assert.AreEqual(used.GetVector("_Trail"), floor.GetVector("_Trail"));
                 Assert.AreEqual(1f / 13f, floor.GetVector("_Trail").x, 1e-5f);
+                Assert.AreEqual(0.33f, floor.GetFloat("_TrailEdge"), 1e-5f);
+                Assert.AreEqual(0.33f, used.GetFloat("_TrailEdge"), 1e-5f);
+                Assert.AreEqual(new Vector4(0.41f, 0.62f, 0f, 0f), used.GetVector("_TrailKeep"));
                 view.Hide();
                 view.ApplyTrailTo(floor);
                 Assert.AreSame(Texture2D.blackTexture, floor.GetTexture("_TrailMap"));
