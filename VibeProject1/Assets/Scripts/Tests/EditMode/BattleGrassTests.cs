@@ -225,7 +225,7 @@ namespace Game.Core.Tests
             var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<BattleGrassSet>("Assets/Prefabs/ScriptableObejct/BattleGrassSet.asset");
             var target = new Material(Shader.Find("Game/BattleGrass"));
             asset.ApplyTo(target);
-            Assert.AreEqual(new Vector4(4f, 2f, 5f, 0f), target.GetVector("_KindCount"), "일반 4 · 넓은 잎·키 큰 풀 2 · 꽃 5");
+            Assert.AreEqual(new Vector4(6f, 5f, 5f, 0f), target.GetVector("_KindCount"), "일반 6 · 넓은 잎·키 큰 풀 5 · 꽃 5");
             Object.DestroyImmediate(target);
         }
 

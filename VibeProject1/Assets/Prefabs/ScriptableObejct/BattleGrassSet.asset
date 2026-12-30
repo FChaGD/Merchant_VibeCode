@@ -26,7 +26,7 @@ MonoBehaviour:
   flowerRatio: 0.01
   pointMinHeight: 0.35
   pointMaxHeight: 0.48
-  leafCount: 2
+  leafCount: 5
   flowerCount: 5
   windAngles:
   - -25
