@@ -46,7 +46,7 @@ MonoBehaviour:
   swayStrength: 0.06
   swaySpeed: 0.5
   windFrames: 12
-  glintStrength: 1.8
+  glintStrength: 1.4
   glintShare: 0.7
   pushReach: 0.7
   pushStrength: 0.8

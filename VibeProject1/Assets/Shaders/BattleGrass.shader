@@ -97,7 +97,7 @@ Shader "Game/BattleGrass"
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; nointerpolation half4 tint : TEXCOORD1; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; nointerpolation half4 tint : TEXCOORD1; nointerpolation half3 leafTone : TEXCOORD2; };
 
             // 바람 세기(0~1, Docs/설계/168번 §3). 크기·속도·방향이 조금씩 다른 물결 두 장을 겹쳐 같은 무늬가 되풀이되지 않게 한다.
             // 두 장을 섞은 값은 0.5 근처에 몰려 있어, 그 구간을 0~1로 펴야 잔잔한 곳과 센 곳이 나뉜다.
@@ -197,8 +197,11 @@ Shader "Game/BattleGrass"
                 float flip = Hash(id, salt + 13u) < 0.5 ? corner.x : 1.0 - corner.x;
                 float variant = firstLayer + min(floor(Hash(id, salt + 14u) * layerCount), layerCount - 1.0);
                 o.uv = float3(flip, corner.y, variant);
-                // 뿌리 위치로 포기 전체의 색을 하나로 정한다 - 색 경계가 풀잎 윤곽이 된다. 꽃은 자리마다 달라 보이지 않게 원래 색.
-                o.tint.rgb = isFlower ? 1.0 : PatchTone(PatchValue(splat.r, noise.g, _ToneCut.z), _ToneDark.rgb, _ToneLight.rgb, _ToneCut.xy, 1e-5);
+                // 뿌리 위치로 포기 전체의 색을 하나로 정한다 - 색 경계가 풀잎 윤곽이 된다.
+                // 꽃잎은 자리마다 달라 보이지 않게 원래 색이고, 꽃 밑의 풀과 줄기만 주변 풀과 같은 색을 받는다(기획 173 §13).
+                half3 tone = PatchTone(PatchValue(splat.r, noise.g, _ToneCut.z), _ToneDark.rgb, _ToneLight.rgb, _ToneCut.xy, 1e-5);
+                o.tint.rgb = isFlower ? 1.0 : tone;
+                o.leafTone = isFlower ? tone : 1.0;
                 o.tint.rgb *= 1.0 - press * _Trail.w;
                 // 구름 그늘도 뿌리 위치로 한 단계만 - 그늘 경계가 풀잎 윤곽이 된다.
                 float cloud = SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, CloudUv(cell - _Origin.xy, _Cloud.x, _CloudAxis, _CloudOffset.xy), 0).r;
@@ -213,6 +216,9 @@ Shader "Game/BattleGrass"
             {
                 half4 c = SAMPLE_TEXTURE2D_ARRAY(_ClumpArr, sampler_ClumpArr, i.uv.xy, i.uv.z);
                 half3 col = c.rgb * i.tint.rgb * (1.0 + i.tint.a * smoothstep(0.35, 0.8, i.uv.y)); // 잎 끝만
+                // 초록이 가장 센 픽셀만 풀·줄기로 본다. 일반 풀과 넓은 잎은 leafTone이 1이라 그대로다.
+                half leaf = saturate((c.g - max(c.r, c.b)) / max(c.g, 1e-4) * 4.0);
+                col *= lerp(1.0, i.leafTone, leaf);
                 return half4(col * c.a, c.a);
             }
             ENDHLSL
