@@ -33,12 +33,14 @@ namespace Game.Core.Tests
                 .SelectMany(s => s.Entries.Select(e => $"{s.Name}/{e.Title}")).ToList();
         }
 
-        private JournalEntry Ifine()
+        private JournalEntry Ifine() => Entry(JournalTab.Info, "ifine");
+
+        private JournalEntry Entry(JournalTab tab, string id)
         {
             var registry = EncounterConditionRegistry.CreateDefault();
             var context = EncounterConditionContextFactory.CreateGlobal(default, history);
-            return JournalResolver.Resolve(table, JournalTab.Info, c => registry.EvaluateAll(EncounterConditionParser.Parse(c), context), Array.Empty<JournalKeyword>())
-                .SelectMany(s => s.Entries).First(e => e.Id == "ifine");
+            return JournalResolver.Resolve(table, tab, c => registry.EvaluateAll(EncounterConditionParser.Parse(c), context), Array.Empty<JournalKeyword>())
+                .SelectMany(s => s.Entries).First(e => e.Id == id);
         }
 
         [Test]
@@ -78,23 +80,31 @@ namespace Game.Core.Tests
             history.RecordCompleted("S1_Move35");
             history.SetFlag("met_ifine", true);
             CollectionAssert.AreEqual(new[] { "캐릭터/의문의 여자" }, Read(JournalTab.Info));
+            Assert.That(Ifine().Flavor, Does.Not.Contain("해쳐선"), "기억 속 그 여자인지는 첫날 밤 전까지 알 수 없다(기획 158 §3.5)");
             history.RecordCompleted("S1_Ifine");
             CollectionAssert.AreEqual(new[] { "캐릭터/이피네" }, Read(JournalTab.Info));
 
             history.RecordCompleted("S1_Move90");
             history.RecordCompleted("S1_KwFirstVillage");
             history.RecordCompleted("S1_TalkRandom1");
-            CollectionAssert.AreEqual(new[] { "기본 지식/이동", "기본 지식/습격", "기본 지식/대화" }, Read(JournalTab.Knowledge), "검문 전에는 첫 마을이 지식으로 옮겨지지 않는다");
+            CollectionAssert.AreEqual(new[] { "기본 지식/이동", "기본 지식/습격", "기본 지식/대화" }, Read(JournalTab.Knowledge), "종족은 검문에서 처음 듣는다");
             Assert.IsEmpty(Ifine().Body);
 
             history.RecordCompleted("S1_Checkpoint");
-            CollectionAssert.AreEqual(new[] { "기본 지식/이동", "기본 지식/습격", "기본 지식/대화", "기본 지식/검문", "상식/첫 마을" }, Read(JournalTab.Knowledge));
+            CollectionAssert.AreEqual(new[] { "기본 지식/이동", "기본 지식/습격", "기본 지식/대화", "기본 지식/검문", "상식/인간종", "상식/취혈종", "상식/용인족" }, Read(JournalTab.Knowledge));
             CollectionAssert.AreEqual(new[] { "캐릭터/이피네", "지역/현재 위치" }, Read(JournalTab.Info));
             Assert.AreEqual(1, Ifine().Body.Count);
+            Assert.AreEqual(2, Entry(JournalTab.Info, "region_first").Body.Count, "들은 마을 이야기가 지역에 남는다");
 
             history.RecordCompleted("S3_VillageEnter");
             Assert.That(Read(JournalTab.Knowledge), Does.Contain("기본 지식/숙소"));
             Assert.AreEqual(2, Ifine().Body.Count);
+
+            Assert.That(Read(JournalTab.Knowledge), Has.None.EqualTo("상식/Dr"));
+            history.RecordCompleted("S3_InnBargain");
+            Assert.That(Read(JournalTab.Knowledge), Does.Contain("상식/Dr"));
+            history.RecordCompleted("S3_NightResolve");
+            Assert.AreEqual(3, Ifine().Body.Count);
         }
 
         [Test]
@@ -102,7 +112,7 @@ namespace Game.Core.Tests
         {
             history.SetFlag("met_ifine", true);
             foreach (var id in new[] { "S1_Ifine", "S1_Move90", "S1_Checkpoint" }) history.RecordCompleted(id);
-            Assert.That(Read(JournalTab.Knowledge), Has.None.Contains("첫 마을"));
+            Assert.AreEqual(1, Entry(JournalTab.Info, "region_first").Body.Count);
             Assert.IsEmpty(Ifine().Body);
         }
 

@@ -50,9 +50,18 @@ MonoBehaviour:
     - Id: inn
       Category: basic
       Order: 5
-    - Id: first_village
+    - Id: dinyal
       Category: common
       Order: 1
+    - Id: human
+      Category: common
+      Order: 2
+    - Id: vampire
+      Category: common
+      Order: 3
+    - Id: dragonkin
+      Category: common
+      Order: 4
     - Id: ifine
       Category: person
       Order: 1
@@ -130,22 +139,56 @@ MonoBehaviour:
         \uACBD\uC6B0\uAC00 \uC544\uB2C8\uB77C\uBA74 \uB9C8\uC744\uC5D0\uB294 \uB300\uAC1C
         \uC219\uC18C\uAC00 \uC788\uB2E4. \uBA38\uBB38 \uB9CC\uD07C \uC2DC\uAC04\uACFC
         \uB3C8\uC774 \uB4E4\uC9C0\uB9CC, \uADF8\uB9CC\uD07C \uD68C\uBCF5\uD55C\uB2E4."
-    - Id: first_village.title
-      Entry: first_village
+    - Id: dinyal.title
+      Entry: dinyal
       Kind: 0
       Order: 1
-      Condition: seen:S1_KwFirstVillage; seen:S1_Checkpoint
-      Text: "\uCCAB \uB9C8\uC744"
-    - Id: first_village.body
-      Entry: first_village
+      Condition: seen:S3_InnBargain
+      Text: Dr
+    - Id: dinyal.body
+      Entry: dinyal
       Kind: 2
       Order: 1
       Condition: 
-      Text: "\uC8FC\uBBFC \uB300\uBD80\uBD84\uC774 \uC778\uAC04\uC885\uC774\uBA70
-        \uD654\uC804\uBBFC\uACFC \uC0AC\uB0E5\uAFBC, \uC5ED\uCC38\uAFBC\uC774 \uC0AC\uB294
-        \uD3C9\uBC94\uD55C \uCD0C\uB77D. \uC5B5\uC138\uACE0 \uBC30\uD0C0\uC801\uC774\uC9C0\uB9CC
-        \uC2EC\uC131\uC774 \uB098\uC05C \uC0AC\uB78C\uB4E4\uC740 \uC544\uB2C8\uB77C\uACE0
-        \uD55C\uB2E4."
+      Text: "\uBC18\uC9DD\uC774\uACE0 \uBE5B\uB098\uB294, \uAC00\uCE58 \uC788\uB294
+        \uBB3C\uAC74."
+    - Id: human.title
+      Entry: human
+      Kind: 0
+      Order: 1
+      Condition: seen:S1_Checkpoint
+      Text: "\uC778\uAC04\uC885"
+    - Id: human.body
+      Entry: human
+      Kind: 2
+      Order: 1
+      Condition: 
+      Text: "\uB450 \uBC1C\uB85C \uAC77\uACE0 \uB9D0\uC744 \uB098\uB204\uBA70, \uB9C8\uC744\uC744
+        \uC774\uB8E8\uC5B4 \uD568\uAED8 \uC0B4\uC544\uAC00\uB294 \uC0AC\uB78C\uB4E4."
+    - Id: vampire.title
+      Entry: vampire
+      Kind: 0
+      Order: 1
+      Condition: seen:S1_Checkpoint
+      Text: "\uCDE8\uD608\uC885"
+    - Id: vampire.body
+      Entry: vampire
+      Kind: 2
+      Order: 1
+      Condition: 
+      Text: "\uC815\uBCF4 \uC5C6\uC74C"
+    - Id: dragonkin.title
+      Entry: dragonkin
+      Kind: 0
+      Order: 1
+      Condition: seen:S1_Checkpoint
+      Text: "\uC6A9\uC778\uC871"
+    - Id: dragonkin.body
+      Entry: dragonkin
+      Kind: 2
+      Order: 1
+      Condition: 
+      Text: "\uC815\uBCF4 \uC5C6\uC74C"
     - Id: ifine.title.unknown
       Entry: ifine
       Kind: 0
@@ -164,7 +207,7 @@ MonoBehaviour:
       Order: 1
       Condition: flag:met_ifine
       Text: "\uC5B4\uB450\uC6B4 \uC232\uAE38\uC744 \uC11C\uB458\uB7EC \uAC77\uB358
-        \uC5EC\uC790. \uADF8 \uC5EC\uC790\uB97C, \uD574\uCCD0\uC120 \uC548 \uB41C\uB2E4."
+        \uC5EC\uC790. \uB204\uAD6C\uC778\uC9C0\uB294 \uC54C \uC218 \uC5C6\uB2E4."
     - Id: ifine.flavor.name
       Entry: ifine
       Kind: 1
@@ -187,6 +230,13 @@ MonoBehaviour:
       Order: 2
       Condition: seen:S3_VillageEnter
       Text: "\uC601\uC138\uD55C \uB9C8\uC744 \uCD9C\uC2E0\uC774\uB77C\uACE0 \uD55C\uB2E4."
+    - Id: ifine.body.certain
+      Entry: ifine
+      Kind: 2
+      Order: 3
+      Condition: seen:S3_NightResolve
+      Text: "\uD574\uCCD0\uC120 \uC548 \uB418\uB294 '\uADF8 \uC5EC\uC790'\uB77C\uB294
+        \uD655\uC2E0\uC774 \uB4E0\uB2E4."
     - Id: region_first.title
       Entry: region_first
       Kind: 0
@@ -201,6 +251,16 @@ MonoBehaviour:
       Text: "\uC774 \uC9C0\uC5ED\uC758 \uB9C8\uC744\uC740 \uAC80\uBB38\uC744 \uD53C\uD560
         \uC218 \uC5C6\uB2E4. \uC0AC\uC815\uC774 \uB2E4\uB978 \uACF3\uC774\uB77C\uBA74
         \uB610 \uB2E4\uB97C\uC9C0\uB3C4 \uBAA8\uB978\uB2E4."
+    - Id: region_first.village
+      Entry: region_first
+      Kind: 2
+      Order: 2
+      Condition: seen:S1_KwFirstVillage
+      Text: "\uCC98\uC74C \uB4E4\uB978 \uB9C8\uC744\uC740 \uC8FC\uBBFC \uB300\uBD80\uBD84\uC774
+        \uC778\uAC04\uC885\uC774\uBA70 \uD654\uC804\uBBFC\uACFC \uC0AC\uB0E5\uAFBC,
+        \uC5ED\uCC38\uAFBC\uC774 \uC0AC\uB294 \uD3C9\uBC94\uD55C \uCD0C\uB77D\uC774\uB2E4.
+        \uC5B5\uC138\uACE0 \uBC30\uD0C0\uC801\uC774\uC9C0\uB9CC \uC2EC\uC131\uC774
+        \uB098\uC05C \uC0AC\uB78C\uB4E4\uC740 \uC544\uB2C8\uB77C\uACE0 \uD55C\uB2E4."
     - Id: keyword.forest_reason
       Entry: keyword:forest_reason
       Kind: 2
