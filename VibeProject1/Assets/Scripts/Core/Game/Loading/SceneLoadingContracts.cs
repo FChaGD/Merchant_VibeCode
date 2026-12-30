@@ -99,18 +99,34 @@ namespace Game.Core
 
         public IEnumerator Run()
         {
-            foreach (var step in steps)
+            using var remaining = steps.GetEnumerator();
+            while (TryRunNext(remaining)) yield return null;
+        }
+
+        // 지연 목록은 다음 단계를 꺼낼 때도 코드가 돈다 - 거기서 난 예외를 놓치면 코루틴이 끊겨 검은 화면에 멈춘다. 목록이 깨진 것이라 작업을 끝낸다.
+        private static bool TryRunNext(IEnumerator<Action> remaining)
+        {
+            Action step;
+            try
             {
-                try
-                {
-                    step();
-                }
-                catch (Exception exception)
-                {
-                    UnityEngine.Debug.LogException(exception);
-                }
-                yield return null;
+                if (!remaining.MoveNext()) return false;
+                step = remaining.Current;
             }
+            catch (Exception exception)
+            {
+                UnityEngine.Debug.LogException(exception);
+                return false;
+            }
+
+            try
+            {
+                step();
+            }
+            catch (Exception exception)
+            {
+                UnityEngine.Debug.LogException(exception);
+            }
+            return true;
         }
     }
 }

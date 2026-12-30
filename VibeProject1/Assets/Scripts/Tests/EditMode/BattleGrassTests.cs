@@ -363,6 +363,50 @@ namespace Game.Core.Tests
             Assert.AreEqual(3, frames, "한 프레임에 한 단계");
         }
 
+        // 다음 단계를 꺼내다 실패해도 로딩이 멈추면 안 된다(Docs/설계/170번 §8).
+        [Test]
+        public void SteppedLoadingTask_Finishes_WhenStepListThrows()
+        {
+            var ran = 0;
+            System.Collections.Generic.IEnumerable<System.Action> Steps()
+            {
+                yield return () => ran++;
+                throw new System.InvalidOperationException();
+            }
+            LogAssert.Expect(LogType.Exception, new Regex("InvalidOperationException"));
+            var routine = new SteppedSceneLoadingTask("준비", Steps()).Run();
+            var frames = 0;
+            while (routine.MoveNext()) frames++;
+            Assert.AreEqual(1, ran);
+            Assert.AreEqual(1, frames);
+        }
+
+        private sealed class CountingLayoutSource : IBattleFloorLayoutSource
+        {
+            public int Taken;
+
+            public bool TryTakeLayout(int tilesPerAxis, out BattleFloorLayout layout)
+            {
+                Taken++;
+                layout = null;
+                return false;
+            }
+        }
+
+        // 준비가 배치를 꺼내면 상행용으로 만든 배치 순서가 하나 소모된다(Docs/설계/170번 §5).
+        [Test]
+        public void FloorPrewarm_MakesHiddenRows_WithoutTakingLayout()
+        {
+            MakeView(true);
+            var floor = go.AddComponent<BattleBackgroundGridView>();
+            var source = new CountingLayoutSource();
+            floor.SetLayoutSource(source);
+            floor.Prewarm();
+            Assert.AreEqual(0, source.Taken);
+            Assert.GreaterOrEqual(go.GetComponentsInChildren<MeshRenderer>(true).Length, BattleFloorGeometry.MaxTilesPerAxis * set.RowsPerTile);
+            Assert.IsFalse(go.GetComponentsInChildren<MeshRenderer>(false).Any(renderer => renderer.enabled), "전투 전에는 보이지 않는다");
+        }
+
         [Test]
         public void Wind_EmptyAngleList_DoesNotThrow()
         {

@@ -133,6 +133,54 @@ namespace Game.Core.Tests
             Assert.AreEqual(8, seen.Count, "8가지가 서로 다른 모습이어야 한다");
         }
 
+        private static BattleFloorLayout Layout(int seed) => new(null, new BattleFloorMap(4, new byte[25], new byte[25], seed), null, seed % 5, seed % 3, 4);
+
+        // 셰이더(BattleFloorCommon.hlsl CloudUv)와 같은 식에 재질 값을 넣어 읽은 그늘이 유닛 판정과 같아야 한다 - 어긋나면 바닥 그늘과 유닛 그늘이 따로 논다.
+        [Test]
+        public void MaterialValues_MatchUnitShade_InEveryOrientation()
+        {
+            var fieldMin = new Vector2(-8f, -6f);
+            var seen = new System.Collections.Generic.HashSet<Vector4>();
+            for (var seed = 0; seed < 64; seed++)
+            {
+                clouds.Configure(Settings(), Layout(seed), new Vector2(0.6f, 0.8f), fieldMin, floor, grass);
+                clouds.Advance(3f);
+                var cloud = floor.GetVector("_Cloud");
+                var axis = floor.GetVector("_CloudAxis");
+                var offset = floor.GetVector("_CloudOffset");
+                Assert.AreEqual(axis, grass.GetVector("_CloudAxis"));
+                seen.Add(axis);
+
+                var sheet = Enumerable.Range(0, BattleCloudLibrary.Count).Single(i => BattleCloudLibrary.IsReady(i) && BattleCloudLibrary.Texture(i) == floor.GetTexture("_CloudMap"));
+                var same = 0;
+                for (var i = 0; i < 200; i++)
+                {
+                    var world = new Vector2(i % 20 * 1.3f, i / 20 * 1.7f) + fieldMin;
+                    var p = (world - fieldMin) / BattleFloorGeometry.TileSize * cloud.x;
+                    var uv = new Vector2(p.x * axis.x + p.y * axis.y, p.x * axis.z + p.y * axis.w) + (Vector2)offset;
+                    var value = BattleCloudMap.Sample(BattleCloudLibrary.Ranks(sheet), uv);
+                    var expected = value < cloud.z ? cloud.y : value < cloud.w ? cloud.y * 0.5f : 0f;
+                    if (Mathf.Abs(expected - clouds.ShadeAt(world)) < 1e-4f) same++;
+                }
+                Assert.GreaterOrEqual(same, 199, "시드 " + seed); // 문턱에 걸친 점 하나는 반올림으로 갈릴 수 있다
+            }
+            Assert.AreEqual(8, seen.Count, "8가지 회전이 모두 나와야 한다");
+        }
+
+        [Test]
+        public void SameLayout_KeepsSheetAndOrientation()
+        {
+            var other = new BattleCloudShadow();
+            for (var seed = 0; seed < 8; seed++)
+            {
+                clouds.Configure(Settings(), Layout(seed), Vector2.right, Vector2.zero, floor, null);
+                other.Configure(Settings(), Layout(seed), Vector2.right, Vector2.zero, grass, null);
+                Assert.AreSame(floor.GetTexture("_CloudMap"), grass.GetTexture("_CloudMap"));
+                Assert.AreEqual(floor.GetVector("_CloudAxis"), grass.GetVector("_CloudAxis"));
+                Assert.AreEqual(floor.GetVector("_CloudOffset"), grass.GetVector("_CloudOffset"));
+            }
+        }
+
         [Test]
         public void StartOffset_SameLayoutSamePlace()
         {
