@@ -61,6 +61,10 @@ namespace Game.Core.Editor
                 }
             }
 
+            // 주점은 Hub에만 있다.
+            var probe = EditorUIBuilder.FindMarker(sceneUIRoot, TavernUIElementIds.Probe);
+            if (probe != null) ApplyBubble(probe.transform, "Body/Bubble");
+
             var choice = Find(sceneUIRoot, FieldEventUIElementIds.ChoiceRoot);
             if (choice != null) SmallPanel(choice, "DescriptionBox");
 

@@ -71,6 +71,7 @@ namespace Game.Core.Editor
             HudUIBuilder.BuildCurrencyHud(layers.PopupExemptLayer);
             HudUIBuilder.BuildDateHud(layers.PopupExemptLayer);
             InventoryShortcutUIBuilder.Build(sceneUIRoot, layers.PersistentLayer);
+            MiniTalkUIBuilder.Build(layers.PopupExemptLayer, sceneUIRoot, EditorDialogueBuilder.GetOrCreatePortraitCatalog()); // 단축 버튼 묶음 아래(설계 176 §6)
             // 기능 해금 숨김 대상(설계 137 §6.5) - 출발·정비창·방향성 버튼은 위에서 이미 만들어졌다.
             EditorUIBuilder.EnsureCanvasGroupsOnMarkers(sceneUIRoot, UnlockHideRules.ElementIds(UnlockHideRules.Hub));
             // 비모달 인벤토리 팝업(Docs/설계/40번 §7, 42번 §4.4, 44번 §3). 형제 순서 = 렌더 순서라 계단식 배치에서
@@ -92,6 +93,7 @@ namespace Game.Core.Editor
             // 숙소·휴식 진행·상인조합(설계 103번 §5.2) - 시설 화면.
             InnUIBuilder.Build(layers.Screens);
             MerchantGuildUIBuilder.Build(layers.Screens);
+            TavernUIBuilder.Build(layers.Screens, sceneUIRoot); // 주점·정탐(설계 177 §6)
             // 휴식 중 이벤트 화면(설계 109 §6.1) - Field와 같은 회수 적재·이벤트 대화·선택 조립을 시설 화면(휴식 진행) 위 모달 묶음에 둔다.
             // 형제 순서 = 렌더 순서라 모달 묶음 맨 뒤에 회수 적재 → 대화 → 선택 순으로 둔다(재실행해도 같은 순서).
             var cargoRecovery = CargoRecoveryUIBuilder.Build(layers.ModalPopups, null);

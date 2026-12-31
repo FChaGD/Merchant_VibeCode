@@ -1,0 +1,109 @@
+title: Probe_NoReaction
+---
+// 정탐 공용 반응(설계 177 §2.2) - 표에 맞는 반응 행이 없을 때. 임시 문구다. 화자는 고른 상대($talk_target, PlayerTalk.yarn에서 선언).
+{$talk_target}: ......? #left
+===
+
+title: Probe_Generic_1
+---
+// 범용 정탐 대본(기획 175 §3.2) - 전용 대본이 없는 키워드. 임시 문구다.
+{$talk_target}: 글쎄, 들어는 본 것 같기도 하고. #left
+===
+
+title: Probe_Generic_2
+---
+{$talk_target}: 자세한 건 모르겠소. #left
+===
+
+title: Probe_Generic_Summary
+---
+별다른 이야기는 나오지 않는다.
+===
+
+title: Probe_Generic_Exit
+---
+대화를 마쳤다.
+===
+
+title: Test_Probe_A
+---
+// 이하 Test_Probe_* - 정탐 동작 확인용 시험 대본(설계 177 §10). 첫 정탐이 들어올 때 Probe.xlsx의 TEST 행과 함께 지운다.
+cart_owner: (시험) 첫 번째 대사. #left
+===
+
+title: Test_Probe_B
+---
+cart_owner: (시험) 두 번째 대사. 설득으로 의지를 낮추면 이 대사가 바뀐다. #left
+===
+
+title: Test_Probe_B2
+---
+cart_owner: (시험) 바뀐 두 번째 대사. #left
+===
+
+title: Test_Probe_C
+---
+cart_owner: (시험) 압박으로 드러난 대사. #left
+===
+
+title: Test_Probe_Summary
+---
+ifine: (시험) 정리 대사. 디냘 10 이상이면 받을지도 몰라요. #right
+===
+
+title: Test_Probe_Exit
+---
+cart_owner: (시험) 마무리 대사. #left
+===
+
+title: Test_Probe_MoneyFew
+---
+cart_owner: (시험) 이 정도로는 어림없소. #left
+===
+
+title: Test_Probe_MoneyEnough
+---
+cart_owner: (시험) 디냘을 받았다. #left
+===
+
+title: Test_Probe_Pressure
+---
+cart_owner: (시험) 압박에 흔들린다. #left
+===
+
+title: Test_Probe_Persuade
+---
+cart_owner: (시험) 설득에 흔들린다. #left
+===
+
+title: Test_Probe_Refute
+---
+cart_owner: (시험) 어떻게 반박하겠소? #left
+-> 세게 (신념 -40)
+    cart_owner: (시험) 크게 흔들린다.
+    <<probe_lower 40>>
+-> 약하게 (신념 -5)
+    cart_owner: (시험) 조금 흔들린다.
+    <<probe_lower 5>>
+===
+
+title: Test_Probe_Reveal
+---
+(시험) 상대가 새 이야기를 꺼낸다.
+===
+
+title: Test_Probe_Next
+---
+(시험) 보상 대사. 다음 단계로 넘어간다.
+<<gold 7>>
+===
+
+title: Test_Probe_D
+---
+cart_owner: (시험) 2단계 대사. 이 단계를 반복한다. #left
+===
+
+title: Test_Probe_Summary2
+---
+ifine: (시험) 2단계 정리 대사. #right
+===

@@ -79,6 +79,8 @@ namespace Game.Core.Editor
                 UnlockTableImporter.Import();
                 // 도시·도로 검사가 City 원본 엑셀을 직접 읽으므로 순서와 무관하다(설계 138 §3).
                 ScenarioMoveTableImporter.Import();
+                // 표 안만 검사하므로 순서와 무관하다(설계 177 §2.5).
+                ProbeTableImporter.Import();
             }
             catch (Exception exception)
             {

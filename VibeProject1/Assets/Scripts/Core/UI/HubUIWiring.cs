@@ -165,13 +165,15 @@ namespace Game.Core
             // 마을 카테고리 depth - 카테고리마다 패널 인스턴스가 따로지만 화면 요소는 하나를 공유한다
             // (Docs/설계/37번 §4.2). 요소가 없으면(인스톨러 미실행) 카테고리 depth만 빠지고 나머지는 정상 동작한다.
             registrar.TryResolve<ITownEventRunner>(out var townEvents); // 시설 진입 이벤트(설계 149 §3.2)
+            registrar.TryResolve<IMiniTalkTrigger>(out var miniTalk);
+            BindMiniTalk(registrar, sceneUIRoot);
             facilityBackdrop?.Dispose();
             facilityBackdrop = sceneUIRoot.TryGetElement<OpeningEffectsView>(OpeningUIElementIds.Effects, out var backdropView) ? new FacilityBackdrop(backdropView, uiManager) : null; // 시설 안 배경(설계 149 §4.4)
             if (TownCategoryDepthElements.TryBind(sceneUIRoot, out var townCategoryDepth))
             {
                 foreach (var categoryId in TownFacilityCatalog.CategoryIds)
                 {
-                    panelRegistrar.RegisterDepthPanel(new TownCategoryPanel(categoryId, townCategoryDepth, uiManager, uiManager, townFacilityFilter, townEvents, facilityBackdrop));
+                    panelRegistrar.RegisterDepthPanel(new TownCategoryPanel(categoryId, townCategoryDepth, uiManager, uiManager, townFacilityFilter, townEvents, facilityBackdrop, miniTalk));
                 }
             }
 
@@ -184,6 +186,7 @@ namespace Game.Core
                 new StableScreenBinding(),
                 new InnScreenBinding(restPacing),
                 new MerchantGuildScreenBinding(),
+                new TavernScreenBinding(),
                 new GoldConversionBinding(),
             };
             var screenContext = new HubScreenContext(registrar, sceneUIRoot, uiManager, panelRegistrar, GetTooltipController(), inventoryPopupSources, input, goldItemInfo, currentLocationRepository, this);
@@ -365,6 +368,17 @@ namespace Game.Core
                 }
             }
             return layers;
+        }
+
+        // 미니 대사창(설계 176 §4) - 화면이 없으면 대사가 뜨지 않고 기록도 하지 않는다.
+        private static void BindMiniTalk(IDependencyResolver registrar, SceneUIRoot sceneUIRoot)
+        {
+            if (!registrar.TryResolve<IMiniTalkViewBinder>(out var binder)) return;
+            if (!sceneUIRoot.TryGetElement<MiniTalkView>(MiniTalkUIElementIds.Window, out var view))
+            {
+                Debug.LogWarning($"Hub UI에서 '{MiniTalkUIElementIds.Window}' 요소를 찾을 수 없어 미니 대사창이 뜨지 않는다(Tools > Game > Build Hub Scene).");
+            }
+            binder.BindView(view);
         }
     }
 }

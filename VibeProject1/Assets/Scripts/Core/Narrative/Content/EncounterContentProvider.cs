@@ -28,7 +28,7 @@ namespace Game.Core
     /// Encounter 테이블 자산의 Bootstrap 상주 조회자. Id 조회는 등록 시 한 번 사전으로 만든다(매 판정마다 목록을 훑지 않음).
     /// 자산이 없으면(인스톨러 미실행) 빈 목록 - 이벤트·대화가 발생하지 않을 뿐 상행은 정상 진행한다.
     /// </summary>
-    public class EncounterContentProvider : MonoBehaviour, IEncounterContentReader, IKeywordCatalogReader, IManagedComponent
+    public class EncounterContentProvider : MonoBehaviour, IEncounterContentReader, IKeywordCatalogReader, IMiniTalkContentReader, IManagedComponent
     {
         [SerializeField] private EncounterTableAsset table;
 
@@ -42,6 +42,7 @@ namespace Game.Core
         public IReadOnlyList<DialogueEntry> Dialogues => table != null ? table.Dialogues : Array.Empty<DialogueEntry>();
         public IReadOnlyList<PersonEntry> People => table != null ? table.People : Array.Empty<PersonEntry>();
         public IReadOnlyList<KeywordEntry> Keywords => table != null ? table.Keywords : Array.Empty<KeywordEntry>();
+        public IReadOnlyList<MiniTalkEntry> MiniTalks => table != null ? table.MiniTalks : Array.Empty<MiniTalkEntry>();
 
         public IReadOnlyList<EventEntry> EventsAt(EventPlace place) => eventLists.At(place);
 
@@ -49,6 +50,7 @@ namespace Game.Core
         {
             registrar.Register<IEncounterContentReader>(this);
             registrar.Register<IKeywordCatalogReader>(this);
+            registrar.Register<IMiniTalkContentReader>(this);
         }
 
         public void ResolveDependencies(IDependencyResolver registrar)

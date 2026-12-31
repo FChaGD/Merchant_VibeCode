@@ -110,7 +110,7 @@ namespace Game.Core.Tests
             var join = text.IndexOf("<<join ifine 10 quiet>>", StringComparison.Ordinal);
             Assert.Greater(hello, 0);
             Assert.Greater(join, hello);
-            Assert.Less(join, text.IndexOf("이피네가 일행에 합류했다.", StringComparison.Ordinal));
+            Assert.Less(join, text.IndexOf("이피네가 여정에 동행하기로 했다.", StringComparison.Ordinal));
         }
 
         [Test]

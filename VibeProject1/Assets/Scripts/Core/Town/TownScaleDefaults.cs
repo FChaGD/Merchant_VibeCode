@@ -28,7 +28,7 @@ namespace Game.Core
             [TownFacilityIds.Pawnshop] = City,
             [TownFacilityIds.Inn] = Village,
             [TownFacilityIds.MercenaryContact] = City,
-            [TownFacilityIds.Tavern] = City,
+            [TownFacilityIds.Tavern] = Village,
             [TownFacilityIds.GeneralStore] = Village,
             [TownFacilityIds.Stable] = City,
             [TownFacilityIds.Blacksmith] = City,

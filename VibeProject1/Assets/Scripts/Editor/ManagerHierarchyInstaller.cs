@@ -397,6 +397,13 @@ namespace Game.Core.Editor
             var openingCoordinator = EditorUIBuilder.GetOrCreateManager<OpeningCoordinator>(uiManager.transform, nameof(OpeningCoordinator));
             // 마을 이벤트(설계 149 §3.2) - Hub 진입·시설 진입.
             var townEventCoordinator = EditorUIBuilder.GetOrCreateManager<TownEventCoordinator>(uiManager.transform, nameof(TownEventCoordinator));
+            // 미니 대사창(설계 176) - 마을 화면을 보는 동안 뜨는 인물 대사.
+            var miniTalkCoordinator = EditorUIBuilder.GetOrCreateManager<MiniTalkCoordinator>(uiManager.transform, nameof(MiniTalkCoordinator));
+            // 주점 정탐(설계 177 §3) - 표·가격 조회, 진행 상태, 실행.
+            var probeContentProvider = EditorUIBuilder.GetOrCreateManager<ProbeContentProvider>(uiManager.transform, nameof(ProbeContentProvider));
+            WireProbeContent(probeContentProvider);
+            var probeProgressManager = EditorUIBuilder.GetOrCreateManager<ProbeProgressManager>(uiManager.transform, nameof(ProbeProgressManager));
+            var probeCoordinator = EditorUIBuilder.GetOrCreateManager<ProbeCoordinator>(uiManager.transform, nameof(ProbeCoordinator));
 
             return new MonoBehaviour[]
             {
@@ -446,6 +453,10 @@ namespace Game.Core.Editor
                 newGameManager,
                 openingCoordinator,
                 townEventCoordinator,
+                miniTalkCoordinator,
+                probeContentProvider,
+                probeProgressManager,
+                probeCoordinator,
             };
         }
 
@@ -480,6 +491,17 @@ namespace Game.Core.Editor
         {
             var so = new SerializedObject(provider);
             so.FindProperty("table").objectReferenceValue = AssetDatabase.LoadAssetAtPath<JournalTableAsset>(TableAssetPaths.JournalTable);
+            so.ApplyModifiedProperties();
+        }
+
+        private static void WireProbeContent(ProbeContentProvider provider)
+        {
+            var so = new SerializedObject(provider);
+            so.FindProperty("table").objectReferenceValue = LoadImportedTable<ProbeTableAsset>(TableAssetPaths.ProbeTable);
+            var items = so.FindProperty("itemTables");
+            var paths = new[] { TableAssetPaths.TradeGoodsItemTable, TableAssetPaths.EquipmentItemTable, TableAssetPaths.ConsumableItemTable, TableAssetPaths.PersonalItemItemTable };
+            items.arraySize = paths.Length;
+            for (var i = 0; i < paths.Length; i++) items.GetArrayElementAtIndex(i).objectReferenceValue = LoadImportedTable<ItemDefinitionTableAsset>(paths[i]);
             so.ApplyModifiedProperties();
         }
 

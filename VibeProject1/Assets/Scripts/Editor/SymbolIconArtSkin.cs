@@ -43,6 +43,7 @@ namespace Game.Core.Editor
 
             ContinueMarker(markers, FieldUIElementIds.MovementViewRoot, "DialogueView/Body/Bubble/ContinueMarker");
             ContinueMarker(markers, FieldEventUIElementIds.DialogueRoot, "Body/Bubble/ContinueMarker");
+            ContinueMarker(markers, TavernUIElementIds.Probe, "Body/Bubble/ContinueMarker");
         }
 
         // 구역 이동 버튼 - 인벤토리 편집 본문(InventoryPopupUIBuilder.BuildArrangementBody)을 쓰는 화면이 늘어도 여기를 고치지 않도록, 접두 목록을

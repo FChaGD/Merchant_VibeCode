@@ -120,8 +120,8 @@ namespace Game.Core
             return text == ReplaceMode || text == SortMode;
         }
 
-        /// <summary>합류 안내 문구(기획 144 §12.2).</summary>
-        public static string JoinNotice(string name) => $"'{name}' 합류";
+        /// <summary>동행 안내 문구(기획 144 §12.2).</summary>
+        public static string JoinNotice(string name) => $"'{name}' 동행";
 
         public void Register(IDialogueCommandRegistry registry)
         {

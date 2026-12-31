@@ -95,10 +95,10 @@ namespace Game.Core
         private void OnEnable() => Application.logMessageReceived += HandleLog;
         private void OnDisable() => Application.logMessageReceived -= HandleLog;
 
-        // Yarn은 대본 오류를 부른 쪽에 돌려주지 않고 로그로만 남긴다 - 끊긴 원인을 오류 화면에 적으려면 여기서 받아야 한다. 무관한 오류는 원인을 흐리므로 예외와 Yarn 오류만 받는다.
+        // Yarn은 대본 오류를 부른 쪽에 돌려주지 않고 로그로만 남긴다 - 끊긴 원인을 오류 화면에 적으려면 여기서 받아야 한다.
         private void HandleLog(string message, string stackTrace, LogType type)
         {
-            if (type == LogType.Exception || (type == LogType.Error && stackTrace != null && stackTrace.Contains("Yarn."))) runner?.NoteScriptError(message);
+            if (DialogueErrorWatch.IsScriptError(stackTrace, type)) runner?.NoteScriptError(message);
         }
 
         private void OnDestroy()

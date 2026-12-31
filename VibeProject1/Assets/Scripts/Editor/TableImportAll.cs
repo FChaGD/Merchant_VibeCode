@@ -31,6 +31,8 @@ namespace Game.Core.Editor
             ScenarioMoveTableImporter.Import();
             // 조건 형식만 검사하므로 순서와 무관하다(설계 159 §4.5).
             JournalTableImporter.Import();
+            // 표 안만 검사하므로 순서와 무관하다(설계 177 §2.5).
+            ProbeTableImporter.Import();
         }
     }
 }

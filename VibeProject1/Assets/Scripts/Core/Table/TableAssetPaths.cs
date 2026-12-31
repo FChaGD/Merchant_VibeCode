@@ -66,6 +66,7 @@ namespace Game.Core
         public const string UnlockTable = Folder + "/UnlockTable.asset"; // 기능 해금(설계 137 §5)
         public const string ScenarioMoveTable = Folder + "/ScenarioMoveTable.asset"; // 시나리오 이동(설계 138 §3)
         public const string JournalTable = Folder + "/JournalTable.asset"; // 메뉴 정보·지식 탭(설계 159 §4)
+        public const string ProbeTable = Folder + "/ProbeTable.asset"; // 주점 정탐(설계 177 §2)
     }
 }
 #endif

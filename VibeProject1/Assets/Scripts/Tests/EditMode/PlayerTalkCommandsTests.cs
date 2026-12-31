@@ -39,7 +39,7 @@ namespace Game.Core.Tests
         {
             commands.CompanionJoin("ifine");
             Assert.IsTrue(state.IsCompanion("ifine"));
-            CollectionAssert.AreEqual(new[] { "'이피네' 합류" }, sink.Texts);
+            CollectionAssert.AreEqual(new[] { "'이피네' 동행" }, sink.Texts);
             commands.CompanionLeave("ifine");
             Assert.IsFalse(state.IsCompanion("ifine"));
             Assert.AreEqual(1, sink.Texts.Count);

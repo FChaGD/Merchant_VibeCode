@@ -472,3 +472,4 @@ MonoBehaviour:
   - Id: first_village
     Scope: 1
     Name: "\uB9C8\uC744"
+  miniTalks: []

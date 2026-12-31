@@ -30,6 +30,8 @@ namespace Game.Core.Editor
             AddSheet(workbook, "PersonStrings", "Id", "Name");
             AddSheet(workbook, "Keyword", "Id", "Scope");
             AddSheet(workbook, "KeywordStrings", "Id", "Name");
+            AddSheet(workbook, "MiniTalk", "Id", "Moment", "Conditions");
+            AddSheet(workbook, "MiniTalkLine", "TalkId", "Order", "Speaker", "Text");
             workbook.SaveAs(path);
             AssetDatabase.Refresh();
             Debug.Log($"{nameof(EncounterTableTemplateWriter)}: 템플릿 생성 - '{path}'.");

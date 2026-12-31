@@ -19,10 +19,12 @@ namespace Game.Core
         private readonly CurrentTownFacilityFilter facilityFilter;
         private readonly ITownEventRunner townEvents;   // 선택적 - 없으면 바로 시설 화면
         private readonly FacilityBackdrop backdrop;     // 선택적 - 없으면 배경을 바꾸지 않는다
+        private readonly IMiniTalkTrigger miniTalk;     // 선택적 - 없으면 미니 대사창이 뜨지 않는다
         private readonly List<GameObject> visibleBuffer = new();
 
-        public TownCategoryPanel(string categoryId, TownCategoryDepthElements elements, IPanelNavigator uiManager, IInventoryPopupToggle inventoryPopups, CurrentTownFacilityFilter facilityFilter, ITownEventRunner townEvents = null, FacilityBackdrop backdrop = null)
+        public TownCategoryPanel(string categoryId, TownCategoryDepthElements elements, IPanelNavigator uiManager, IInventoryPopupToggle inventoryPopups, CurrentTownFacilityFilter facilityFilter, ITownEventRunner townEvents = null, FacilityBackdrop backdrop = null, IMiniTalkTrigger miniTalk = null)
         {
+            this.miniTalk = miniTalk;
             this.backdrop = backdrop;
             this.townEvents = townEvents;
             this.categoryId = categoryId;
@@ -71,6 +73,7 @@ namespace Game.Core
 
             elements.Column.Arrange(visibleBuffer, elements.BackButton.gameObject);
             elements.Root.SetActive(true);
+            miniTalk?.Raise(MiniTalkMoments.Category(categoryId));
         }
 
         // 이 메서드는 표시/숨김만 한다. 뒤로 가기 등 네비게이션은 패널이 직접 Close()를 부르지 않고

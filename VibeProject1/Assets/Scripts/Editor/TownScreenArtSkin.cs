@@ -80,6 +80,12 @@ namespace Game.Core.Editor
             };
             yield return new ScreenSpec
             {
+                RootId = TavernUIElementIds.Root,
+                LargePanels = new[] { "Menu/ContactPanel", "Menu/KeywordPanel", "Offer/Panel" },
+                SmallPanels = new[] { "Menu/ContactPanel/Header", "Menu/ContactPanel/List", "Menu/KeywordPanel/Header", "Menu/KeywordPanel/List", "Offer/Panel/Header", "Offer/Panel/Items" },
+            };
+            yield return new ScreenSpec
+            {
                 RootId = TripUIElementIds.PanelRoot,
                 LargePanels = new[] { "DepartureConfirmDialog/Panel" },
                 SmallPanels = new[] { "Map", "OriginInfo", "DestinationInfo", "Summary" },

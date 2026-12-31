@@ -43,15 +43,12 @@ namespace Game.Core
         // 늦게 온 장막 완료 알림이 버려진 요청을 되살리지 않게 요청마다 바꾼다.
         private int request;
         private EventEntry current;      // 대본 실행 중인 이벤트
-        private string firstError;       // 실행 중 처음 난 오류 - 뒤따르는 오류는 대개 여파다
-        private float stalledSeconds;
+        private readonly DialogueErrorWatch errors = new();
 
         public const string NodeMissingCode = "TOWN-01";
         public const string StartRejectedCode = "TOWN-02";
         public const string StoppedCode = "TOWN-03";
         public const string StalledCode = "TOWN-04";
-        // 오류가 난 뒤 이만큼 대사도 선택지도 없으면 멈춘 것으로 본다 - 연출 명령(최대 4초)보다 길게.
-        private const float StallSeconds = 6f;
 
         public TownEventRunner(EventEncounterSources sources, IOpeningStageRouter stageRouter, float curtainSeconds, IFatalErrorReporter fatal = null)
         {
@@ -77,20 +74,13 @@ namespace Game.Core
         public void Tick(float deltaSeconds)
         {
             director.Tick(deltaSeconds);
-            // Yarn은 명령을 찾지 못하거나 명령이 예외를 내면 끝 알림 없이 그 자리에 선다 - 오류가 있었고 플레이어를 기다리는 것도 아니면 끊긴 것이다.
-            if (current == null || firstError == null || director.IsAwaitingPlayer)
-            {
-                stalledSeconds = 0f;
-                return;
-            }
-            stalledSeconds += deltaSeconds;
-            if (stalledSeconds >= StallSeconds) Fail(current, StalledCode, "대본이 오류 뒤에 더 진행하지 않는다.");
+            if (errors.Tick(deltaSeconds, current == null || director.IsAwaitingPlayer)) Fail(current, StalledCode, "대본이 오류 뒤에 더 진행하지 않는다.");
         }
 
         /// <summary>이벤트 실행 중 대본 쪽에서 난 오류 - 끊겼을 때 원인으로 보인다.</summary>
         public void NoteScriptError(string message)
         {
-            if (IsRunning) firstError ??= message;
+            if (IsRunning) errors.Note(message);
         }
 
         public bool TryRunEnter()
@@ -147,8 +137,7 @@ namespace Game.Core
 
         private void Start()
         {
-            firstError = null;
-            stalledSeconds = 0f;
+            errors.Reset();
             running.Set(true);
         }
 
@@ -163,7 +152,7 @@ namespace Game.Core
         private void Fail(EventEntry entry, string code, string reason)
         {
             current = null;
-            var cause = firstError == null ? reason : $"{reason}\n처음 난 오류: {firstError}";
+            var cause = errors.Explain(reason);
             if (fatal == null)
             {
                 sources.Warn($"[{code}] 마을 이벤트 '{entry.Id}': {cause} - 오류 화면이 없어 원래 동작으로 넘어간다(Tools > Game > Build Bootstrap Scene).");

@@ -33,5 +33,22 @@ namespace Game.Core.Editor
         // 크기 배율 √0.7 = 차지 면적 30% 감소(상단 물류품 버튼에만 적용).
         public const float InventoryShortcutTopInsetPx = HudTopMarginPx + HudBarHeightPx + 16f;
         public static readonly float InventoryShortcutScale = Mathf.Sqrt(0.7f);
+
+        // 오른쪽 열 - 단축 버튼 묶음 자리(시설 화면에서는 비어 주점 획득 안내가 쓴다)와 그 아래 미니 대사창. 픽셀 폭이라 옆에 놓는 요소도 이 값으로 비켜야 해상도가 바뀌어도 겹치지 않는다.
+        public const float RightColumnWidthPx = 420f;
+        public const float RightColumnMarginPx = 56f;
+        public const float RightColumnGapPx = 12f;
+
+        /// <summary>단축 버튼 묶음이 차지하는 세로 비율 = 레이어 위끝(1)에서 가장 아래 버튼까지. InventoryShortcutUIBuilder가 먼저 돌아야 한다.</summary>
+        public static float InventoryShortcutsHeightRatio(SceneUIRoot sceneUIRoot)
+        {
+            var lowest = 1f;
+            foreach (var spec in InventoryPopupSpecs.All)
+            {
+                var button = EditorUIBuilder.FindMarker(sceneUIRoot, HubUIElementIds.InventoryShortcutButton(spec.PopupId));
+                if (button != null) lowest = Mathf.Min(lowest, ((RectTransform)button.transform).anchorMin.y);
+            }
+            return 1f - lowest;
+        }
     }
 }

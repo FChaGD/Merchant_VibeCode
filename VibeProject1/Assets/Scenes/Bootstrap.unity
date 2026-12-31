@@ -2247,6 +2247,50 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 218292104}
   m_CullTransparentMesh: 1
+--- !u!1 &230007826
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 230007827}
+  - component: {fileID: 230007828}
+  m_Layer: 0
+  m_Name: ProbeProgressManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &230007827
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 230007826}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 900004001}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &230007828
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 230007826}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8cebba5ccfd4e7d4c8ff279eee090219, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Core::Game.Core.ProbeProgressManager
 --- !u!1 &230752039
 GameObject:
   m_ObjectHideFlags: 0
@@ -4579,6 +4623,50 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a77dc2f963597c844b13f081ba97cddc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.Core::Game.Core.CharacterMortalityManager
+--- !u!1 &524871033
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 524871034}
+  - component: {fileID: 524871035}
+  m_Layer: 0
+  m_Name: MiniTalkCoordinator
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &524871034
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 524871033}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 900004001}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &524871035
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 524871033}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3ac5dced11ad0c9469074f794a65ad73, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Core::Game.Core.MiniTalkCoordinator
 --- !u!1 &542064854
 GameObject:
   m_ObjectHideFlags: 0
@@ -6098,6 +6186,56 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 842255650}
   m_CullTransparentMesh: 1
+--- !u!1 &862046681
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 862046682}
+  - component: {fileID: 862046683}
+  m_Layer: 0
+  m_Name: ProbeContentProvider
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &862046682
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 862046681}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 900004001}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &862046683
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 862046681}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 37b57632abe0d7d4298aaa99e41eb035, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Core::Game.Core.ProbeContentProvider
+  table: {fileID: 11400000, guid: 2370017525280c94792e6e3f617e6d0c, type: 2}
+  itemTables:
+  - {fileID: 11400000, guid: 67d1af2ccb325c34a83f9e49a7c70b88, type: 2}
+  - {fileID: 11400000, guid: 77db161ca7ec0b440aef6c8e63a2d244, type: 2}
+  - {fileID: 11400000, guid: 322250c53f654b94aac4ba8d0dd75f3a, type: 2}
+  - {fileID: 11400000, guid: a69029e63f827284ab18135e91c57119, type: 2}
 --- !u!1 &864792252
 GameObject:
   m_ObjectHideFlags: 0
@@ -6161,7 +6299,7 @@ MonoBehaviour:
   - facilityId: MercenaryContact
     minScaleId: City
   - facilityId: Tavern
-    minScaleId: City
+    minScaleId: Village
   - facilityId: Blacksmith
     minScaleId: City
   - facilityId: Stable
@@ -6474,6 +6612,10 @@ MonoBehaviour:
   - {fileID: 1310112390}
   - {fileID: 776178922}
   - {fileID: 1402363919}
+  - {fileID: 524871035}
+  - {fileID: 862046683}
+  - {fileID: 230007828}
+  - {fileID: 1017736728}
   - {fileID: 1147164462}
   - {fileID: 1119622869}
   - {fileID: 424426705}
@@ -6726,6 +6868,10 @@ Transform:
   - {fileID: 1402363918}
   - {fileID: 494025137}
   - {fileID: 1600792463}
+  - {fileID: 524871034}
+  - {fileID: 862046682}
+  - {fileID: 230007827}
+  - {fileID: 1017736726}
   m_Father: {fileID: 900000001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &900004002
@@ -7736,6 +7882,63 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 985829269}
   m_CullTransparentMesh: 1
+--- !u!1 &1017736725
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1017736726}
+  - component: {fileID: 1017736728}
+  - component: {fileID: 1017736727}
+  m_Layer: 0
+  m_Name: ProbeCoordinator
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1017736726
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1017736725}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 900004001}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1017736727
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1017736725}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b32980baef61b041bd33fec2ec53d3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Core::Game.Core.DebugTools.ProbeDebugView
+--- !u!114 &1017736728
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1017736725}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6ce8babfb125801439af0a8c7c9aec84, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Core::Game.Core.ProbeCoordinator
 --- !u!1 &1033486633
 GameObject:
   m_ObjectHideFlags: 0

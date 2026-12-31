@@ -19,8 +19,9 @@ namespace Game.Core.Editor
         public const string InnRoot = "Inn";
         public const string InnRestProgressRoot = "InnRestProgress";
         public const string MerchantGuildRoot = "MerchantGuild";
+        public const string TavernRoot = "Tavern";
 
-        public static readonly string[] AllRoots = { TradeGoodsMarketRoot, MercenaryContactRoot, StableRoot, InnRoot, InnRestProgressRoot, MerchantGuildRoot };
+        public static readonly string[] AllRoots = { TradeGoodsMarketRoot, MercenaryContactRoot, StableRoot, InnRoot, InnRestProgressRoot, MerchantGuildRoot, TavernRoot };
 
         /// <summary>화면 전체를 덮는 루트(get-or-create). 저장 상태 비활성은 호출부가 조립을 마친 뒤 정한다.</summary>
         public static RectTransform EnsureRoot(Transform screens, string name, string rootId)

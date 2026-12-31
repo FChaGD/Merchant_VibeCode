@@ -1,0 +1,157 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c34ed8c78fc448f4c94a362f260f03d0, type: 3}
+  m_Name: ProbeTable
+  m_EditorClassIdentifier: Game.Core::Game.Core.ProbeTableAsset
+  table:
+    Contacts:
+    - PersonId: cart_owner
+      CityId: 1
+      Conditions: []
+    Probes:
+    - Id: GENERIC
+      PersonId: 
+      Topic: 3
+      Keyword: 
+      ExitNode: Probe_Generic_Exit
+      Stats: 3200000032000000320000003200000032000000
+    - Id: TEST
+      PersonId: cart_owner
+      Topic: 0
+      Keyword: 
+      ExitNode: Test_Probe_Exit
+      Stats: 3200000032000000320000003200000032000000
+    Stages:
+    - Id: GENERIC_1
+      ProbeId: GENERIC
+      Order: 1
+      SummaryNode: Probe_Generic_Summary
+      BlockedActions: 
+    - Id: TEST_1
+      ProbeId: TEST
+      Order: 1
+      SummaryNode: Test_Probe_Summary
+      BlockedActions: 
+    - Id: TEST_2
+      ProbeId: TEST
+      Order: 2
+      SummaryNode: Test_Probe_Summary2
+      BlockedActions: 04000000
+    Statements:
+    - Id: GENERIC_A
+      StageId: GENERIC_1
+      Order: 1
+      Node: Probe_Generic_1
+      Hidden: 0
+    - Id: GENERIC_B
+      StageId: GENERIC_1
+      Order: 2
+      Node: Probe_Generic_2
+      Hidden: 0
+    - Id: TEST_A
+      StageId: TEST_1
+      Order: 1
+      Node: Test_Probe_A
+      Hidden: 0
+    - Id: TEST_C
+      StageId: TEST_1
+      Order: 2
+      Node: Test_Probe_C
+      Hidden: 1
+    - Id: TEST_B
+      StageId: TEST_1
+      Order: 3
+      Node: Test_Probe_B
+      Hidden: 0
+    - Id: TEST_D
+      StageId: TEST_2
+      Order: 1
+      Node: Test_Probe_D
+      Hidden: 0
+    Reactions:
+    - ProbeId: TEST
+      StageId: 
+      StatementId: 
+      Action: 0
+      Offer: 
+      MinAmount: 0
+      Node: Test_Probe_MoneyFew
+      Lower: 0
+      HasLower: 1
+      Accept: 0
+    - ProbeId: TEST
+      StageId: 
+      StatementId: 
+      Action: 0
+      Offer: Dr
+      MinAmount: 10
+      Node: Test_Probe_MoneyEnough
+      Lower: 30
+      HasLower: 1
+      Accept: 1
+    - ProbeId: TEST
+      StageId: 
+      StatementId: 
+      Action: 1
+      Offer: 
+      MinAmount: 0
+      Node: Test_Probe_Pressure
+      Lower: 20
+      HasLower: 1
+      Accept: 0
+    - ProbeId: TEST
+      StageId: 
+      StatementId: 
+      Action: 2
+      Offer: 
+      MinAmount: 0
+      Node: Test_Probe_Persuade
+      Lower: 20
+      HasLower: 1
+      Accept: 0
+    - ProbeId: TEST
+      StageId: 
+      StatementId: 
+      Action: 3
+      Offer: 
+      MinAmount: 0
+      Node: Test_Probe_Refute
+      Lower: 0
+      HasLower: 0
+      Accept: 0
+    Rules:
+    - Id: TEST_SWAP
+      StageId: TEST_1
+      When:
+      - Stat: 2
+        AtMost: 30
+      Effect: 0
+      Target: TEST_B
+      Node: Test_Probe_B2
+    - Id: TEST_REVEAL
+      StageId: TEST_1
+      When:
+      - Stat: 1
+        AtMost: 30
+      Effect: 1
+      Target: TEST_C
+      Node: Test_Probe_Reveal
+    - Id: TEST_NEXT
+      StageId: TEST_1
+      When:
+      - Stat: 3
+        AtMost: 10
+      - Stat: 0
+        AtMost: 20
+      Effect: 2
+      Target: TEST_2
+      Node: Test_Probe_Next

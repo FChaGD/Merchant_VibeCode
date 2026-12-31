@@ -37,12 +37,13 @@ namespace Game.Core.Editor
                 var events = ReadEvents(workbookPath, registry);
                 var dialogues = ReadDialogues(workbookPath, registry);
                 var keywords = ReadKeywords(workbookPath);
-                Validate(events, dialogues, people, keywords);
+                var miniTalks = ReadMiniTalks(workbookPath, registry);
+                Validate(events, dialogues, people, keywords, miniTalks);
 
                 var asset = EditorTableReader.GetOrCreateAsset<EncounterTableAsset>(TableAssetPaths.EncounterTable);
-                Write(asset, events, dialogues, people, keywords);
+                Write(asset, events, dialogues, people, keywords, miniTalks);
                 AssetDatabase.SaveAssets();
-                Debug.Log($"{nameof(EncounterTableImporter)}: 임포트 완료 - 이벤트 {events.Count}, 대화 {dialogues.Count}, 외부 인물 {people.Count}, 키워드 {keywords.Count}.");
+                Debug.Log($"{nameof(EncounterTableImporter)}: 임포트 완료 - 이벤트 {events.Count}, 대화 {dialogues.Count}, 외부 인물 {people.Count}, 키워드 {keywords.Count}, 미니 대사 {miniTalks.Count}.");
             }
             catch (FormatException e)
             {
@@ -177,6 +178,45 @@ namespace Game.Core.Editor
             return list;
         }
 
+        // 미니 대사창 시트(설계 176 §2)가 없는 이전 엑셀도 그대로 임포트되게 한다(EventStrings와 같은 처리).
+        private static List<MiniTalkEntry> ReadMiniTalks(string path, EncounterConditionRegistry registry)
+        {
+            var list = new List<MiniTalkEntry>();
+            IReadOnlyList<IReadOnlyDictionary<string, string>> rows, lineRows;
+            try
+            {
+                rows = EditorTableReader.ReadSheet(path, "MiniTalk");
+                lineRows = EditorTableReader.ReadSheet(path, "MiniTalkLine");
+            }
+            catch (InvalidOperationException)
+            {
+                return list;
+            }
+
+            var linesByTalk = new Dictionary<string, SortedList<int, MiniTalkLine>>();
+            foreach (var row in lineRows)
+            {
+                var talkId = EditorTableReader.ParseRequiredString(row, "TalkId").Trim();
+                var orderText = EditorTableReader.ParseRequiredString(row, "Order").Trim();
+                if (!int.TryParse(orderText, out var order)) throw new FormatException($"MiniTalkLine '{talkId}': Order '{orderText}'는 정수여야 한다.");
+                if (!linesByTalk.TryGetValue(talkId, out var lines)) linesByTalk[talkId] = lines = new SortedList<int, MiniTalkLine>();
+                if (lines.ContainsKey(order)) throw new FormatException($"MiniTalkLine '{talkId}': Order {order} 중복.");
+                lines.Add(order, new MiniTalkLine { Speaker = EditorTableReader.ParseRequiredString(row, "Speaker").Trim(), Text = EditorTableReader.ParseRequiredString(row, "Text").Trim() });
+            }
+
+            foreach (var row in rows)
+            {
+                var id = EditorTableReader.ParseRequiredString(row, "Id").Trim();
+                var entry = new MiniTalkEntry { Id = id, Moment = EditorTableReader.ParseRequiredString(row, "Moment").Trim(), Conditions = ParseConditions(row, id, registry) };
+                if (linesByTalk.Remove(id, out var lines)) entry.Lines.AddRange(lines.Values);
+                var error = MiniTalkMoments.CheckRow(entry);
+                if (error != null) throw new FormatException($"MiniTalk '{id}': {error}");
+                list.Add(entry);
+            }
+            foreach (var talkId in linesByTalk.Keys) throw new FormatException($"MiniTalkLine의 TalkId '{talkId}'가 MiniTalk 시트에 없다.");
+            return list;
+        }
+
         private static List<PersonEntry> ReadPeople(string path)
         {
             var names = new Dictionary<string, string>();
@@ -208,7 +248,7 @@ namespace Game.Core.Editor
             return list;
         }
 
-        private static void Validate(List<EventEntry> events, List<DialogueEntry> dialogues, List<PersonEntry> people, List<KeywordEntry> keywords)
+        private static void Validate(List<EventEntry> events, List<DialogueEntry> dialogues, List<PersonEntry> people, List<KeywordEntry> keywords, List<MiniTalkEntry> miniTalks)
         {
             var keywordIds = new HashSet<string>();
             foreach (var k in keywords) if (!keywordIds.Add(k.Id)) throw new FormatException($"Keyword Id '{k.Id}' 중복.");
@@ -225,10 +265,17 @@ namespace Game.Core.Editor
             foreach (var e in events) if (!ids.Add(e.Id)) throw new FormatException($"Id '{e.Id}' 중복(이벤트·대화 Id는 이력을 함께 쓰므로 서로도 겹치면 안 된다).");
             foreach (var d in dialogues) if (!ids.Add(d.Id)) throw new FormatException($"Id '{d.Id}' 중복(이벤트·대화 Id는 이력을 함께 쓰므로 서로도 겹치면 안 된다).");
 
+            foreach (var t in miniTalks) if (!ids.Add(t.Id)) throw new FormatException($"Id '{t.Id}' 중복(미니 대사도 이벤트·대화와 이력을 함께 쓴다).");
+
             var personIds = new HashSet<string>();
             foreach (var p in people) if (!personIds.Add(p.Id)) throw new FormatException($"Person Id '{p.Id}' 중복.");
 
             var characterIds = ReadCharacterIds();
+            foreach (var t in miniTalks)
+            foreach (var line in t.Lines)
+            {
+                if (!characterIds.Contains(line.Speaker) && !personIds.Contains(line.Speaker)) throw new FormatException($"MiniTalkLine '{t.Id}': 화자 '{line.Speaker}'가 CharacterStats·Person 어디에도 없다.");
+            }
             foreach (var d in dialogues)
             {
                 foreach (var speaker in d.Speakers)
@@ -300,13 +347,14 @@ namespace Game.Core.Editor
             => row.TryGetValue(column, out var value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 
         // 자산 필드가 private이라 SerializedObject로 쓴다.
-        private static void Write(EncounterTableAsset asset, List<EventEntry> events, List<DialogueEntry> dialogues, List<PersonEntry> people, List<KeywordEntry> keywords)
+        private static void Write(EncounterTableAsset asset, List<EventEntry> events, List<DialogueEntry> dialogues, List<PersonEntry> people, List<KeywordEntry> keywords, List<MiniTalkEntry> miniTalks)
         {
             var so = new SerializedObject(asset);
             WriteKeywords(so.FindProperty("keywords"), keywords);
             WriteEvents(so.FindProperty("events"), events);
             WriteDialogues(so.FindProperty("dialogues"), dialogues);
             WritePeople(so.FindProperty("people"), people);
+            WriteMiniTalks(so.FindProperty("miniTalks"), miniTalks);
             so.ApplyModifiedProperties();
             EditorUtility.SetDirty(asset);
         }
@@ -359,6 +407,25 @@ namespace Game.Core.Editor
                 k.FindPropertyRelative("Id").stringValue = keywords[i].Id;
                 EditorTableReader.SetEnumValue(k.FindPropertyRelative("Scope"), keywords[i].Scope);
                 k.FindPropertyRelative("Name").stringValue = keywords[i].Name;
+            }
+        }
+
+        private static void WriteMiniTalks(SerializedProperty list, List<MiniTalkEntry> talks)
+        {
+            list.arraySize = talks.Count;
+            for (var i = 0; i < talks.Count; i++)
+            {
+                var t = list.GetArrayElementAtIndex(i);
+                t.FindPropertyRelative("Id").stringValue = talks[i].Id;
+                t.FindPropertyRelative("Moment").stringValue = talks[i].Moment;
+                WriteConditions(t.FindPropertyRelative("Conditions"), talks[i].Conditions);
+                var lines = t.FindPropertyRelative("Lines");
+                lines.arraySize = talks[i].Lines.Count;
+                for (var l = 0; l < talks[i].Lines.Count; l++)
+                {
+                    lines.GetArrayElementAtIndex(l).FindPropertyRelative("Speaker").stringValue = talks[i].Lines[l].Speaker;
+                    lines.GetArrayElementAtIndex(l).FindPropertyRelative("Text").stringValue = talks[i].Lines[l].Text;
+                }
             }
         }
 

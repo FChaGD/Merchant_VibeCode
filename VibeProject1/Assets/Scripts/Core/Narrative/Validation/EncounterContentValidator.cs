@@ -115,6 +115,12 @@ namespace Game.Core
             return errors;
         }
 
+        /// <summary>표의 이벤트가 아닌 대본(정탐 규칙 노드)도 같은 명령 규칙으로 검사한다.</summary>
+        internal static void ValidateCommands(YarnScriptNode node, EventPlace place, EventScriptRules rules, List<string> errors)
+        {
+            foreach (var line in node.Lines) if (line.IsCommand) ValidateCommand(line, $"{node.Title}:{line.LineNumber}", place, rules, errors);
+        }
+
         private static void ValidateCommand(YarnScriptLine line, string at, EventPlace place, EventScriptRules rules, List<string> errors)
         {
             var name = line.CommandName;

@@ -35,11 +35,11 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void FacilityCount_Village3_City8_Metropolis11()
+        public void FacilityCount_Village4_City8_Metropolis11()
         {
             var rule = CreateRule();
 
-            Assert.AreEqual(3, CountAvailable(rule, 1));
+            Assert.AreEqual(4, CountAvailable(rule, 1)); // 주점은 촌락부터(기획 57번 개정, 2026-12-31)
             Assert.AreEqual(8, CountAvailable(rule, 2));
             Assert.AreEqual(11, CountAvailable(rule, 4));
         }
