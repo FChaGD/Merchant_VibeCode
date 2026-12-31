@@ -259,6 +259,33 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void EventLog_ShowsResultWithoutTitle_AndSkipsEventsWithoutResult()
+        {
+            var records = new List<RestEventRecord> { new(1, "첫날", "+10 Dr"), new(2, "둘째 날", ""), new(3, "셋째 날", "밀 ×2 획득") };
+
+            Assert.AreEqual("1일차 +10 Dr\n3일차 밀 ×2 획득", InnRestProgressPanel.BuildLog(records, ended: true));
+        }
+
+        [Test]
+        public void EventLog_NoResults_NoticeOnlyWhenEnded()
+        {
+            var records = new List<RestEventRecord> { new(1, "첫날", "") };
+            Assert.AreEqual(string.Empty, InnRestProgressPanel.BuildLog(records, ended: false));
+            Assert.AreEqual("특별한 일 없음", InnRestProgressPanel.BuildLog(records, ended: true));
+            Assert.AreEqual("특별한 일 없음", InnRestProgressPanel.BuildLog(new List<RestEventRecord>(), ended: true));
+        }
+
+        [Test]
+        public void EventLog_KeepsRecentFiveResults_IgnoringEmptyOnes()
+        {
+            var records = new List<RestEventRecord>();
+            for (var day = 1; day <= 6; day++) records.Add(new RestEventRecord(day, "제목", $"결과{day}"));
+            records.Add(new RestEventRecord(7, "제목", ""));
+
+            Assert.AreEqual("2일차 결과2\n3일차 결과3\n4일차 결과4\n5일차 결과5\n6일차 결과6", InnRestProgressPanel.BuildLog(records, ended: true));
+        }
+
+        [Test]
         public void EndRest_CalledOnceWithSettledDays()
         {
             var flow = Start(2, withRunner: false);

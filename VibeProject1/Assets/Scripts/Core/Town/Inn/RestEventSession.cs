@@ -32,12 +32,13 @@ namespace Game.Core
     /// 강제 종료 요청은 이벤트 끝 알림에서 읽고 바로 지운다 - 다음 이벤트로 새지 않게. 휴식 이벤트는 `quest` 조건을 쓸 수 없어 시작 신호를 중계하지 않는다(§5.3).
     /// 디버그 강제 지정은 휴식 시작에 지우지 않는다 - 휴식 전에 골라 두고 시작하는 사용 순서를 허용한다(한 번 쓰면 지워짐).
     /// </summary>
-    public sealed class RestEventSession : IRestEventRunner, IRestEndRequest, IRestEventViewBinder, IRestEventDebug
+    public sealed class RestEventSession : IRestEventRunner, IRestEndRequest, IRestLogWriter, IRestEventViewBinder, IRestEventDebug
     {
         private readonly RestEventSessionSources sources;
         private readonly EventEncounterDirector director;
         private Action<RestEventOutcome> pending;
         private bool endRequested;
+        private readonly List<string> logLines = new();
         private IOpeningStageTarget stage;
 
         public RestEventSession(RestEventSessionSources sources)
@@ -45,6 +46,7 @@ namespace Game.Core
             this.sources = sources;
             var services = sources.Services ?? new EventEffectServices();
             services.RestEnd = this;
+            services.RestLog = this;
             director = new EventEncounterDirector(new EventEncounterSources
             {
                 Content = sources.Content,
@@ -104,6 +106,9 @@ namespace Game.Core
         // IRestEndRequest - `<<rest_end>>`.
         public void RequestEnd() => endRequested = true;
 
+        // IRestLogWriter - `<<rest_log>>`.
+        public void AddLog(string text) => logLines.Add(text);
+
         public bool ForceNext(string eventId)
         {
             if (eventId == null)
@@ -140,6 +145,7 @@ namespace Game.Core
         {
             if (entry == null || pending != null) return false;
             endRequested = false;
+            logLines.Clear();
             pending = onDone;
             if (stage != null) sources.EffectsRouter?.Enter(stage);
             if (director.TryBegin(entry)) return true;
@@ -164,7 +170,9 @@ namespace Game.Core
             endRequested = false;
             sources.Content.TryGetEvent(finish.EventId, out var entry);
             // 진행자는 대본이 끝까지 간 경우만 기록한다 - 그 여부를 정상 완료로 넘긴다.
-            done?.Invoke(new RestEventOutcome(finish.EventId, entry?.Title, string.Join(", ", finish.ResultLines), forced, finish.Recorded));
+            var results = new List<string>(finish.ResultLines);
+            results.AddRange(logLines);
+            done?.Invoke(new RestEventOutcome(finish.EventId, entry?.Title, string.Join(", ", results), forced, finish.Recorded));
         }
     }
 }

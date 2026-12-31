@@ -51,6 +51,14 @@ namespace Game.Core.Tests
         public void NightResolve_HasLogTitle() => Assert.AreEqual("결심", table.Events.First(e => e.Id == "S3_NightResolve").Title);
 
         [Test]
+        public void NightResolve_LeavesRestLogText()
+        {
+            var node = YarnSourceScanner.Scan(File.ReadAllText(Path.Combine(Application.dataPath, "Content/Dialogue/Village.yarn"))).First(n => n.Title == "S3_NightResolve");
+            var log = node.Lines.Single(l => l.CommandName == EventCommandSpecs.RestLog);
+            CollectionAssert.AreEqual(new[] { "당신은 이피네를 지켜보며 결심을 세웠다." }, log.CommandArgs);
+        }
+
+        [Test]
         public void Unlocks_FollowVillageEvents()
         {
             var unlocks = AssetDatabase.LoadAssetAtPath<UnlockTableAsset>(TableAssetPaths.UnlockTable);

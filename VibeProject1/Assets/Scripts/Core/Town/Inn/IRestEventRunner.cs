@@ -7,7 +7,7 @@ namespace Game.Core
     public enum RestEndReason { Completed, Stopped, ForcedByEvent, InsufficientGold }
 
     /// <summary>
-    /// 휴식 이벤트 하나의 끝(설계 109 §5.3). 결과 요약 = 효과 결과 줄을 ", "로 이은 것(없으면 빈 문자열).
+    /// 휴식 이벤트 하나의 끝(설계 109 §5.3). 결과 요약 = 효과 결과 줄과 `<<rest_log>>` 문구를 ", "로 이은 것(없으면 빈 문자열).
     /// Completed = 대본이 끝까지 진행됐다. 거짓(대본 도중 실행기 중단)이면 흐름은 다음 단계로 가지 않고 휴식을 중단으로 끝낸다(사용자 결정 2026-10-29).
     /// </summary>
     public readonly struct RestEventOutcome

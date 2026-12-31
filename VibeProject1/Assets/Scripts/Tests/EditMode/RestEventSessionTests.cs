@@ -86,6 +86,22 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void RestLog_JoinsSummary_AndDoesNotLeakToNextEvent()
+        {
+            RestEventOutcome? outcome = null;
+            session.TryStartFixed(o => outcome = o);
+            router.PresentResult("+10 Dr", () => { });
+            session.AddLog("결심을 세웠다.");
+            runner.Complete(true);
+            Assert.AreEqual("+10 Dr, 결심을 세웠다.", outcome.Value.ResultSummary);
+
+            history.ResetTrip();
+            session.TryStartFixed(o => outcome = o);
+            runner.Complete(true);
+            Assert.AreEqual(string.Empty, outcome.Value.ResultSummary);
+        }
+
+        [Test]
         public void Outcome_StoppedScript_NotCompleted()
         {
             RestEventOutcome? outcome = null;

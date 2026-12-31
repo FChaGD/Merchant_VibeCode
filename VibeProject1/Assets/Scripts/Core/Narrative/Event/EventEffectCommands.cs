@@ -31,6 +31,8 @@ namespace Game.Core
         public EventRoadDifficultyEffects Road;
         /// <summary>휴식 강제 종료(설계 109 §5.4) - 휴식 맥락에서만 채운다.</summary>
         public IRestEndRequest RestEnd;
+        /// <summary>휴식 이벤트 기록 문구(설계 109 §5.4) - 휴식 맥락에서만 채운다.</summary>
+        public IRestLogWriter RestLog;
         public Action<string> Warn = _ => { };
     }
 
@@ -38,6 +40,12 @@ namespace Game.Core
     public interface IRestEndRequest
     {
         void RequestEnd();
+    }
+
+    /// <summary>휴식 이벤트가 이벤트 기록에 남길 결과 문구를 넘긴다(설계 109 §5.4). 이벤트 화면에는 띄우지 않는다.</summary>
+    public interface IRestLogWriter
+    {
+        void AddLog(string text);
     }
 
     /// <summary>
@@ -80,6 +88,7 @@ namespace Game.Core
             registry.AddCommand(EventCommandSpecs.CanDie, (Func<string, string, IEnumerator>)CanDie);
             registry.AddCommand(EventCommandSpecs.Leave, (Func<string, IEnumerator>)Leave);
             registry.AddCommand(EventCommandSpecs.RestEnd, (Func<IEnumerator>)RestEnd);
+            registry.AddCommand(EventCommandSpecs.RestLog, (Func<string, IEnumerator>)RestLog);
             registry.AddCommand(EventCommandSpecs.PersonalAdd, (Func<string, int, IEnumerator>)PersonalAdd);
             registry.AddCommand(EventCommandSpecs.WagonAdd, (Func<string, IEnumerator>)WagonAdd);
             registry.AddFunction(EventCommandSpecs.GoldFunction, (Func<int>)OwnedGold);
@@ -286,6 +295,17 @@ namespace Game.Core
             }
             Services.RestEnd.RequestEnd();
             yield return Show(EventEffectFormat.RestEnded);
+        }
+
+        public IEnumerator RestLog(string text)
+        {
+            if (!host.IsRunning) yield break;   // 도주·패배로 끝난 이벤트의 흘려보내는 대본 - 효과 없음
+            if (Services.RestLog == null)
+            {
+                Services.Warn("<<rest_log>>: 휴식 맥락이 아니다 - 건너뜀");
+                yield break;
+            }
+            Services.RestLog.AddLog(text);
         }
 
         public int OwnedGold() => Services.Gold?.OwnedGold ?? 0;

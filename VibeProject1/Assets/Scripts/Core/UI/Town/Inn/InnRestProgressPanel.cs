@@ -1,6 +1,6 @@
 using System;
 using System.Collections;
-using System.Text;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Game.Core
@@ -23,6 +23,7 @@ namespace Game.Core
         private const int MaxLogLines = 5;
         /// <summary>HP 회복 영역 줄 수 - 이벤트 기록과 같은 크기의 영역이라 같은 값.</summary>
         public const int MaxRecoveryLines = 5;
+        public const string NoEventResult = "특별한 일 없음";
 
         private readonly InnRestProgressElements elements;
         private readonly IInnRestService rest;
@@ -35,7 +36,6 @@ namespace Game.Core
         private readonly IPanelNavigator uiManager;
         private readonly MonoBehaviour runner;
         private readonly RestPacingSettings pacing;
-        private readonly StringBuilder log = new();
 
         private RestProgressRun run;
         private InnRestDayFlow flow;
@@ -185,10 +185,10 @@ namespace Game.Core
             elements.DateLabel.text = "날짜 " + (date != null ? date.Today.ToDisplayString() : MissingText);
             elements.CostLabel.text = $"누적 비용 {flow.PaidTotal:N0}";
             RenderForecast(settled);
-            elements.EventLogLabel.text = BuildLog();
+            var ended = flow.Phase == RestDayPhase.Ended;
+            elements.EventLogLabel.text = BuildLog(flow.Records, ended);
             elements.RecoveryLabel.text = recovery.Build();
 
-            var ended = flow.Phase == RestDayPhase.Ended;
             elements.ResultLabel.text = ended ? ResultText() : string.Empty;
             elements.StopButton.gameObject.SetActive(!ended && flow.CanStop);
             elements.ConfirmButton.gameObject.SetActive(ended);
@@ -209,19 +209,18 @@ namespace Game.Core
             elements.BoxGoldLabel.text = $"예상 남은 적재 디냘 {loaded:N0}";
         }
 
-        // 한 줄 = "n일차 제목 — 결과 요약"(요약 없으면 제목만), 최근 MaxLogLines줄.
-        private string BuildLog()
+        /// <summary>한 줄 = "n일차 결과", 최근 MaxLogLines줄. 제목은 표시하지 않는다(사용자 결정 2026-12-31). 결과가 없는 이벤트는 보일 내용이 없어 줄 수에도 넣지 않는다.
+        /// 결과가 하나도 없으면 휴식이 끝났을 때만 안내 문구를 보인다 - 진행 중에는 아직 일이 생길 수 있다.</summary>
+        public static string BuildLog(IReadOnlyList<RestEventRecord> records, bool ended)
         {
-            log.Clear();
-            var records = flow.Records;
-            for (var i = Math.Max(0, records.Count - MaxLogLines); i < records.Count; i++)
+            var lines = new List<string>();
+            foreach (var r in records)
             {
-                var r = records[i];
-                if (log.Length > 0) log.Append('\n');
-                log.Append(r.Day).Append("일차 ").Append(string.IsNullOrEmpty(r.Title) ? MissingText : r.Title);
-                if (!string.IsNullOrEmpty(r.ResultSummary)) log.Append(" — ").Append(r.ResultSummary);
+                if (!string.IsNullOrEmpty(r.ResultSummary)) lines.Add($"{r.Day}일차 {r.ResultSummary}");
             }
-            return log.ToString();
+            if (lines.Count == 0) return ended ? NoEventResult : string.Empty;
+            var skipped = Math.Max(0, lines.Count - MaxLogLines);
+            return string.Join("\n", lines.GetRange(skipped, lines.Count - skipped));
         }
 
         // 결과는 별도 창이 아니라 같은 화면에서 보인다(기획 94 4-13) - 게이지 정지, "휴식 중단" 자리에 "확인".

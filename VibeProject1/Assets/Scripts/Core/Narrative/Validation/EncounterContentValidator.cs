@@ -230,6 +230,7 @@ namespace Game.Core
             EventArgKind.WagonKindId => rules.WagonKindExists(value),
             EventArgKind.Quiet => value == EventEffectCommands.QuietOption,
             EventArgKind.Bool => EventEffectCommands.TryParseBool(value, out _),
+            EventArgKind.Text => !string.IsNullOrWhiteSpace(value),
             EventArgKind.DifficultyMode => EventRoadDifficultyEffects.IsMode(value),
             _ => false,
         };

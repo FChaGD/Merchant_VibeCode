@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace Game.Core
 {
@@ -14,7 +15,7 @@ namespace Game.Core
         public bool IsOption;
         public bool IsCommand;
         public string CommandName = string.Empty;
-        /// <summary>명령 인자(공백 구분) - 이벤트 효과 명령 검사(설계 89 §5.1)용.</summary>
+        /// <summary>명령 인자(공백 구분, 큰따옴표로 묶은 문구는 하나) - 이벤트 효과 명령 검사(설계 89 §5.1)용.</summary>
         public List<string> CommandArgs = new();
     }
 
@@ -27,10 +28,12 @@ namespace Game.Core
     /// <summary>
     /// .yarn 텍스트를 노드·줄 구조로 읽는 가벼운 스캐너(설계 87 §9). Yarn 컴파일러에 의존하지 않아 EditMode 콘텐츠 검증(화자·태그·명령 규칙)을
     /// Game.Core 테스트에서 돌릴 수 있다. 문법 전체가 아니라 검증에 필요한 것만 본다: 노드 제목, 들여쓰기, 화자 접두(`id:`), `#태그`, 선택지(`->`),
-    /// 명령(`<<x 인자...>>`, 인자는 공백 구분). 선택지 줄의 `<<if ...>>`는 조건이라 명령으로 세지 않는다.
+    /// 명령(`<<x 인자...>>`, 인자는 공백 구분, 큰따옴표로 묶은 문구는 인자 하나 - Yarn 실행기와 같게). 선택지 줄의 `<<if ...>>`는 조건이라 명령으로 세지 않는다.
     /// </summary>
     public static class YarnSourceScanner
     {
+        private static readonly Regex CommandPart = new("\"([^\"]*)\"|\\S+");
+
         public static List<YarnScriptNode> Scan(string source)
         {
             var nodes = new List<YarnScriptNode>();
@@ -99,9 +102,9 @@ namespace Game.Core
                 result.IsCommand = true;
                 var end = line.IndexOf(">>", StringComparison.Ordinal);
                 var body = (end > 2 ? line.Substring(2, end - 2) : line.Substring(2)).Trim();
-                var parts = body.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-                result.CommandName = parts.Length > 0 ? parts[0] : string.Empty;
-                for (var p = 1; p < parts.Length; p++) result.CommandArgs.Add(parts[p]);
+                var parts = CommandPart.Matches(body);
+                result.CommandName = parts.Count > 0 ? parts[0].Value : string.Empty;
+                for (var p = 1; p < parts.Count; p++) result.CommandArgs.Add(parts[p].Groups[1].Success ? parts[p].Groups[1].Value : parts[p].Value);
                 return result;
             }
 

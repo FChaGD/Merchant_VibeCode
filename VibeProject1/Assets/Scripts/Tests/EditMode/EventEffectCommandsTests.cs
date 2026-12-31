@@ -123,6 +123,29 @@ namespace Game.Core.Tests
             Assert.AreEqual(1, warnings.Count);
         }
 
+        private sealed class RestLog : IRestLogWriter
+        {
+            public readonly List<string> Lines = new();
+            public void AddLog(string text) => Lines.Add(text);
+        }
+
+        [Test]
+        public void RestLog_WritesWithoutResultLineOnScreen()
+        {
+            var host = new Host();
+            var log = new RestLog();
+            Assert.IsTrue(Step(Start(new EventEffectCommands(new EventEffectServices { RestLog = log, Warn = warnings.Add }, host).RestLog("결심"))), "클릭을 기다리지 않는다");
+            CollectionAssert.AreEqual(new[] { "결심" }, log.Lines);
+            CollectionAssert.IsEmpty(host.Lines);
+        }
+
+        [Test]
+        public void RestLog_NoService_Skips()
+        {
+            Assert.IsTrue(Step(Start(Commands(new Host()).RestLog("결심"))));
+            Assert.AreEqual(1, warnings.Count);
+        }
+
         [Test]
         public void Gold_Gain_ShowsPlus()
         {

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Game.Core
 {
     /// <summary>효과 명령 인자 종류(설계 89 §5.6). 품목·캐릭터 존재는 검증기가 테이블 조회 함수로 확인한다.</summary>
-    public enum EventArgKind { Int, PositiveInt, Seconds, ItemId, ItemIdOrRandom, CharacterId, DifficultyMode, WagonKindId, Quiet, Bool }
+    public enum EventArgKind { Int, PositiveInt, Seconds, ItemId, ItemIdOrRandom, CharacterId, DifficultyMode, WagonKindId, Quiet, Bool, Text }
 
     /// <summary>명령을 쓸 수 있는 이벤트 장소(설계 109 §3.4) - 상행 시계·도로·전투가 없는 휴식에서 상행 명령을 막는다.</summary>
     public enum EventCommandPlaces { Trip, Rest, Both }
@@ -61,6 +61,7 @@ namespace Game.Core
         public const string Leave = "leave";
         public const string CanDie = "can_die";
         public const string RestEnd = "rest_end";
+        public const string RestLog = "rest_log";
         public const string PersonalAdd = "personal_add";
         public const string WagonAdd = "wagon_add";
 
@@ -86,6 +87,8 @@ namespace Game.Core
             new EventCommandSpec(CanDie, "<<can_die 캐릭터Id true|false>>", 2, EventArgKind.CharacterId, EventArgKind.Bool),
             // 휴식 강제 종료(설계 109 §5.4) - 그날을 미성립으로 끝낸다. 대본은 끝까지 진행한다.
             new EventCommandSpec(RestEnd, "<<rest_end>>", EventCommandPlaces.Rest, 0),
+            // 휴식 화면 이벤트 기록에만 남는 결과 문구(설계 109 §5.4) - 효과가 없는 이벤트도 기록에 결과를 보이게. 공백이 있으면 큰따옴표로 묶는다.
+            new EventCommandSpec(RestLog, "<<rest_log \"문구\">>", EventCommandPlaces.Rest, 1, EventArgKind.Text),
             // 개인 물품 지급(설계 140 §4) - 개수 생략 시 1.
             new EventCommandSpec(PersonalAdd, "<<personal_add 아이템Id [양수]>>", 1, EventArgKind.ItemId, EventArgKind.PositiveInt),
             // 마차 지급(설계 141 §6) - 마차 로스터에 1대.
