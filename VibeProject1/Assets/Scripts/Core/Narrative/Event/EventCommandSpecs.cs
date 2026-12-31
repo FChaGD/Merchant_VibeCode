@@ -64,6 +64,7 @@ namespace Game.Core
         public const string RestLog = "rest_log";
         public const string PersonalAdd = "personal_add";
         public const string WagonAdd = "wagon_add";
+        public const string Notice = "notice";
 
         public const string GoldFunction = "gold";
         public const string GoodsFunction = "goods";
@@ -93,6 +94,8 @@ namespace Game.Core
             new EventCommandSpec(PersonalAdd, "<<personal_add 아이템Id [양수]>>", 1, EventArgKind.ItemId, EventArgKind.PositiveInt),
             // 마차 지급(설계 141 §6) - 마차 로스터에 1대.
             new EventCommandSpec(WagonAdd, "<<wagon_add 마차종류Id>>", 1, EventArgKind.WagonKindId),
+            // 알림만 띄운다(설계 178 §4) - 키워드·지역 정보·합류처럼 효과 결과 줄이 없는 획득용. 상태는 바꾸지 않는다.
+            new EventCommandSpec(Notice, "<<notice \"문구\">>", 1, EventArgKind.Text),
         };
 
         public static readonly IReadOnlyList<EventFunctionSpec> Functions = new[]

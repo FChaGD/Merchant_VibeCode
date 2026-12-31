@@ -58,7 +58,7 @@ namespace Game.Core.Editor
 
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             using var workbook = new XLWorkbook();
-            var unlock = AddSheet(workbook, "Unlock", "Id", "Key", "Panel", "Condition", "Note");
+            var unlock = AddSheet(workbook, "Unlock", "Id", "Key", "Panel", "Condition", "Note", "Highlight");
             var strings = AddSheet(workbook, "String", "Id", "Name", "Description");
             var id = 1;
             foreach (var key in UnlockKeys.All)

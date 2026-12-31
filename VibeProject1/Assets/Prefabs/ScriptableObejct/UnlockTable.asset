@@ -18,6 +18,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: '#5'
+    Highlight: 0
     Name: "\uC815\uC2DD \uC0C1\uD589 \uC900\uBE44"
     Description: 
   - Id: 2
@@ -25,6 +26,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: '#5'
+    Highlight: 0
     Name: "\uC815\uBE44\uCC3D \uBC84\uD2BC"
     Description: 
   - Id: 3
@@ -32,6 +34,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: "\uC544\uB8FB\uBC14\uC0AC \uC774\uD6C4"
+    Highlight: 0
     Name: "\uBC29\uD5A5\uC131 \uC9C0\uC2DC \uBC84\uD2BC"
     Description: 
   - Id: 4
@@ -39,6 +42,7 @@ MonoBehaviour:
     Panel: 
     Condition: flag:talk_unlocked
     Note: '#2'
+    Highlight: 0
     Name: "Field \uB300\uD654 \uBC84\uD2BC"
     Description: 
   - Id: 5
@@ -46,6 +50,7 @@ MonoBehaviour:
     Panel: CurrencyPanel
     Condition: flag:dinyal_shown
     Note: "#3(148 17\uD589)"
+    Highlight: 0
     Name: "\uC7AC\uD654 HUD \uB514\uB0D8 \uCE78"
     Description: 
   - Id: 6
@@ -53,6 +58,7 @@ MonoBehaviour:
     Panel: CurrencyPanel
     Condition: 
     Note: "\uBBF8\uC815"
+    Highlight: 0
     Name: "\uC7AC\uD654 HUD \uB9C8\uCC28 \uC218 \uCE78"
     Description: 
   - Id: 7
@@ -60,6 +66,7 @@ MonoBehaviour:
     Panel: CurrencyPanel
     Condition: 
     Note: "\uBBF8\uC815"
+    Highlight: 0
     Name: "\uC7AC\uD654 HUD \uC720\uB2DB \uC218 \uCE78"
     Description: 
   - Id: 8
@@ -67,6 +74,7 @@ MonoBehaviour:
     Panel: CurrencyPanel
     Condition: 
     Note: "\uBBF8\uC815"
+    Highlight: 0
     Name: "\uC7AC\uD654 HUD \uD3C9\uD310 \uCE78"
     Description: 
   - Id: 9
@@ -74,6 +82,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: "\uBBF8\uC815"
+    Highlight: 0
     Name: "\uB0A0\uC9DC HUD"
     Description: 
   - Id: 10
@@ -81,6 +90,7 @@ MonoBehaviour:
     Panel: InventoryShortcuts
     Condition: 
     Note: '#5'
+    Highlight: 0
     Name: "\uC0C1\uB2E8 \uBB3C\uB958\uD488 \uBC14\uB85C\uAC00\uAE30"
     Description: 
   - Id: 11
@@ -88,6 +98,7 @@ MonoBehaviour:
     Panel: InventoryShortcuts
     Condition: 
     Note: "\uC544\uB8FB\uBC14\uC0AC \uC774\uD6C4"
+    Highlight: 0
     Name: "\uC7A5\uBE44 \uBC14\uB85C\uAC00\uAE30"
     Description: 
   - Id: 12
@@ -95,6 +106,7 @@ MonoBehaviour:
     Panel: InventoryShortcuts
     Condition: 
     Note: "\uC544\uB8FB\uBC14\uC0AC \uC774\uD6C4"
+    Highlight: 0
     Name: "\uC18C\uBAA8\uD488 \uBC14\uB85C\uAC00\uAE30"
     Description: 
   - Id: 13
@@ -102,6 +114,7 @@ MonoBehaviour:
     Panel: InventoryShortcuts
     Condition: 
     Note: "\uC544\uB8FB\uBC14\uC0AC \uC774\uD6C4"
+    Highlight: 0
     Name: "\uAC1C\uC778 \uBB3C\uD488 \uBC14\uB85C\uAC00\uAE30"
     Description: 
   - Id: 14
@@ -109,6 +122,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: '#5'
+    Highlight: 0
     Name: "\uBB34\uC5ED\uD488 \uAD6C\uB9E4 \uC2DC\uC124"
     Description: 
   - Id: 15
@@ -116,6 +130,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: "\uBBF8\uC815"
+    Highlight: 0
     Name: "\uD2B9\uC0B0\uBB3C \uAD6C\uB9E4 \uC2DC\uC124"
     Description: 
   - Id: 16
@@ -123,6 +138,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: "\uC544\uB8FB\uBC14\uC0AC \uC774\uD6C4"
+    Highlight: 0
     Name: "\uC804\uB2F9\uD3EC \uC2DC\uC124"
     Description: 
   - Id: 17
@@ -130,6 +146,7 @@ MonoBehaviour:
     Panel: 
     Condition: seen:S3_VillageEnter
     Note: "#3(148 13\uD589)"
+    Highlight: 0
     Name: "\uC219\uC18C \uC2DC\uC124"
     Description: 
   - Id: 18
@@ -137,13 +154,15 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: '#5'
+    Highlight: 0
     Name: "\uC6A9\uBCD1\uB2E8 \uC811\uCD09 \uC2DC\uC124"
     Description: 
   - Id: 19
     Key: Facility.Tavern
     Panel: 
-    Condition: 
-    Note: '#4'
+    Condition: seen:S3_Morning
+    Note: "#3(148 70\uD589)"
+    Highlight: 1
     Name: "\uC8FC\uC810 \uC2DC\uC124"
     Description: 
   - Id: 20
@@ -151,6 +170,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: "\uC544\uB8FB\uBC14\uC0AC \uC774\uD6C4"
+    Highlight: 0
     Name: "\uB300\uC7A5\uAC04 \uC2DC\uC124"
     Description: 
   - Id: 21
@@ -158,6 +178,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: '#5'
+    Highlight: 0
     Name: "\uB9C8\uAD6C\uAC04 \uC2DC\uC124"
     Description: 
   - Id: 22
@@ -165,6 +186,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: '#6'
+    Highlight: 0
     Name: "\uC7A1\uD654 \uC0C1\uC810 \uC2DC\uC124"
     Description: 
   - Id: 23
@@ -172,6 +194,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: "\uBBF8\uC815"
+    Highlight: 0
     Name: "\uC2DC\uCCAD \uC2DC\uC124"
     Description: 
   - Id: 24
@@ -179,6 +202,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: "\uC544\uB8FB\uBC14\uC0AC \uC774\uD6C4"
+    Highlight: 0
     Name: "\uC0C1\uC778\uC870\uD569 \uC2DC\uC124"
     Description: 
   - Id: 25
@@ -186,6 +210,7 @@ MonoBehaviour:
     Panel: 
     Condition: flag:met_ifine
     Note: "#2(135 44\uD589)"
+    Highlight: 0
     Name: "\uBA54\uB274 \uC815\uBCF4 \uD0ED"
     Description: 
   - Id: 26
@@ -193,6 +218,7 @@ MonoBehaviour:
     Panel: 
     Condition: seen:Opening
     Note: "#2 \uCCAB \uC774\uB3D9\uBD80\uD130 \uBCF4\uC784"
+    Highlight: 0
     Name: "Field \uC774\uB3D9 \uAC8C\uC774\uC9C0 \uBC14"
     Description: 
   - Id: 27
@@ -200,6 +226,7 @@ MonoBehaviour:
     Panel: 
     Condition: seen:S3_NightResolve
     Note: "#3 \uCCAB\uB0A0 \uBC24 \uB4A4"
+    Highlight: 0
     Name: "\uC219\uC18C \uB098\uAC00\uAE30\xB7\uD734\uC2DD \uC911\uB2E8"
     Description: 
   - Id: 28
@@ -207,6 +234,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: "\uC544\uB8FB\uBC14\uC0AC \uC774\uD6C4"
+    Highlight: 0
     Name: "\uD734\uC2DD \uC77C\uC218 \uC870\uC808"
     Description: 
   - Id: 29
@@ -214,6 +242,7 @@ MonoBehaviour:
     Panel: 
     Condition: 
     Note: '#5'
+    Highlight: 0
     Name: "\uB514\uB0D8 \uBCC0\uD658 \uCC3D"
     Description: 
   - Id: 30
@@ -221,5 +250,6 @@ MonoBehaviour:
     Panel: 
     Condition: seen:S1_Move05
     Note: "#2(\uC774\uB3D9 3%)"
+    Highlight: 0
     Name: "\uBA54\uB274 \uC9C0\uC2DD \uD0ED"
     Description: 

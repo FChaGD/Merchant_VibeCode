@@ -36,6 +36,8 @@ namespace Game.Core
         private readonly IPanelNavigator uiManager;
         private readonly MonoBehaviour runner;
         private readonly RestPacingSettings pacing;
+        private readonly ITownEventRunner townEvents;   // 선택적 - 없으면 항상 숙소로 돌아간다
+        private readonly IRootNavigator rootNavigator;  // 선택적 - 위와 같다
 
         private RestProgressRun run;
         private InnRestDayFlow flow;
@@ -50,8 +52,11 @@ namespace Game.Core
         public IUIHideCondition RestingCondition => resting;
 
         public InnRestProgressPanel(InnRestProgressElements elements, IInnRestService rest, IDateReader date, IGoldHoldingsReader gold, IGoldSpender spender,
-            IGoldItemInfo goldItems, IRestEventRunner events, RestRecoverySummary recovery, IPanelNavigator uiManager, MonoBehaviour runner, RestPacingSettings pacing)
+            IGoldItemInfo goldItems, IRestEventRunner events, RestRecoverySummary recovery, IPanelNavigator uiManager, MonoBehaviour runner, RestPacingSettings pacing,
+            ITownEventRunner townEvents = null, IRootNavigator rootNavigator = null)
         {
+            this.townEvents = townEvents;
+            this.rootNavigator = rootNavigator;
             this.elements = elements;
             this.rest = rest;
             this.date = date;
@@ -68,7 +73,7 @@ namespace Game.Core
             elements.StopButton.onClick.AddListener(StopRest);
             // 확인은 패널이 자기 Close()를 부르지 않고 UIManager에 위임한다 - 채널이 숙소로 되돌린다.
             elements.ConfirmButton.onClick.RemoveAllListeners();
-            elements.ConfirmButton.onClick.AddListener(() => uiManager.Close(PanelId));
+            elements.ConfirmButton.onClick.AddListener(Confirm);
             if (gold != null) gold.Changed += HandleGoldChanged;
             elements.Root.SetActive(false);
         }
@@ -134,6 +139,11 @@ namespace Game.Core
         }
 
         private void StopRest() => flow?.Stop();
+
+        private void Confirm()
+        {
+            if (!RestConfirmation.TryRunEvent(flow?.SettledDays ?? 0, townEvents, rootNavigator)) uiManager.Close(PanelId);
+        }
 
         private void HandleFlowChanged()
         {

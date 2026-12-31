@@ -58,6 +58,13 @@ namespace Game.Core
             NotifyIfChanged(wasActive);
         }
 
+        /// <summary>지금 열린 패널만 닫고 복귀 기록을 지운다 - 돌아갈 패널을 열지 않는다. 닫기 직전 확인은 거치지 않는다(IRootNavigator).</summary>
+        public void CloseAll()
+        {
+            if (HasActive && panelsById.TryGetValue(navigation.ActivePanelId, out var panel)) panel.Close();
+            Reset();
+        }
+
         /// <summary>
         /// 콘텐츠 씬 (재)로드 시 호출한다 - PanelNavigationStack.Reset 요약 주석과 같은 이유. 이전 씬에서
         /// 패널이 열린 채 전환됐다면 비활성으로 바뀌었다는 신호도 함께 보낸다.

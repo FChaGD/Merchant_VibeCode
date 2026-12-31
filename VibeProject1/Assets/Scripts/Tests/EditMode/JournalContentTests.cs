@@ -60,7 +60,9 @@ namespace Game.Core.Tests
         public void KeywordLines_MatchKeywords_AndTheirDialogues()
         {
             var lines = table.Lines.Where(l => l.Entry.StartsWith(JournalResolver.KeywordEntryPrefix)).ToList();
-            CollectionAssert.AreEquivalent(encounters.Keywords.Select(k => k.Id), lines.Select(l => l.Entry.Substring(JournalResolver.KeywordEntryPrefix.Length)));
+            // 물었을 때의 대화가 아직 없는 키워드('사명')는 들은 내용도 없다.
+            var talkable = encounters.Keywords.Select(k => k.Id).Where(id => encounters.Dialogues.Any(d => d.Keyword == id));
+            CollectionAssert.AreEquivalent(talkable, lines.Select(l => l.Entry.Substring(JournalResolver.KeywordEntryPrefix.Length)));
             foreach (var line in lines)
             {
                 var dialogueId = EncounterConditionParser.Parse(line.Condition).Single().Argument;
@@ -105,6 +107,11 @@ namespace Game.Core.Tests
             Assert.That(Read(JournalTab.Knowledge), Does.Contain("상식/Dr"));
             history.RecordCompleted("S3_NightResolve");
             Assert.AreEqual(3, Ifine().Body.Count);
+
+            history.SetFlag("region_known", true);
+            Assert.AreEqual("아블린다", Entry(JournalTab.Info, "region_first").Title);
+            Assert.AreEqual(2, Entry(JournalTab.Info, "region_first").Body.Count, "이름만 바뀌고 문단은 남는다");
+            Assert.AreEqual(1, Entry(JournalTab.Info, "region_naidika").Body.Count);
         }
 
         [Test]

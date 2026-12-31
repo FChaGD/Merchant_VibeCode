@@ -123,6 +123,14 @@ namespace Game.Core.Tests
             Assert.AreEqual(1, warnings.Count);
         }
 
+        [Test]
+        public void Notice_ShowsText_AnyPlace()
+        {
+            var host = new Host();
+            Step(Start(Commands(host).Notice("키워드 '사명' 획득")));
+            CollectionAssert.AreEqual(new[] { "키워드 '사명' 획득" }, host.Lines);
+        }
+
         private sealed class RestLog : IRestLogWriter
         {
             public readonly List<string> Lines = new();

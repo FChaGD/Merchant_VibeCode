@@ -9,7 +9,7 @@ namespace Game.Core
     /// 같은 로직을 따로 구현하고 있었다 - 이 객체를 두 호스트가 함께 소유한다. 채널마다 스택이 따로라 다른 종류의 패널을 열어도
     /// 서로 닫히지 않는다(설계 38번 §4.2).
     /// </summary>
-    internal sealed class PanelRouter : IPanelNavigator, IUIVisibilitySignal, IPanelRegistrar, IMenuOpenSignal
+    internal sealed class PanelRouter : IPanelNavigator, IUIVisibilitySignal, IPanelRegistrar, IMenuOpenSignal, IRootNavigator
     {
         private readonly PanelChannel depthChannel = new();
         private readonly PanelChannel screenChannel = new();
@@ -49,6 +49,14 @@ namespace Game.Core
         public void Close(string panelId)
         {
             if (TryGetChannel(panelId, out var channel)) channel.Close(panelId);
+        }
+
+        // 메뉴는 마을 화면과 별개로 위에 뜨므로 건드리지 않는다.
+        public void CloseToRoot()
+        {
+            popupChannel.CloseAll();
+            screenChannel.CloseAll();
+            depthChannel.CloseAll();
         }
 
         /// <summary>콘텐츠 씬 (재)로드 시 - 이전 씬 패널의 열림·복귀 기록을 지운다(PanelNavigationStack.Reset 요약 주석). 메뉴 화면은 씬과 함께 사라지지 않아 제외한다.</summary>

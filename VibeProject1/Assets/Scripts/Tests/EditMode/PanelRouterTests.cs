@@ -76,6 +76,42 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void CloseToRoot_ClosesActiveOnly_WithoutReopeningPrevious()
+        {
+            var router = new PanelRouter();
+            var depth = new FakePanel("A");
+            var first = new FakePanel("S1");
+            var second = new FakePanel("S2");
+            var menu = new FakePanel("Menu");
+            router.RegisterDepthPanel(depth);
+            router.RegisterScreenPanel(first);
+            router.RegisterScreenPanel(second);
+            router.RegisterMenuPanel(menu);
+            router.Open("A");
+            router.Open("S1");
+            router.Open("S2");
+            router.Open("Menu");
+            var screenClosed = 0;
+            var rootReached = 0;
+            router.ScreenOpenChanged += open => { if (!open) screenClosed++; };
+            router.RootDepthChanged += atRoot => { if (atRoot) rootReached++; };
+
+            router.CloseToRoot();
+
+            Assert.AreEqual(1, second.CloseCount);
+            Assert.AreEqual(1, first.OpenCount, "이전 화면(숙소)을 다시 열지 않는다");
+            Assert.AreEqual(1, depth.CloseCount);
+            Assert.AreEqual((1, 1), (screenClosed, rootReached));
+            Assert.IsTrue(router.IsAtRootDepth);
+            Assert.IsTrue(router.IsMenuOpen);
+
+            router.Open("S2");
+            router.Close("S2");
+            Assert.AreEqual(1, first.OpenCount, "복귀 기록도 남지 않는다");
+            Assert.IsFalse(router.IsScreenOpen);
+        }
+
+        [Test]
         public void Reset_ClearsAllChannels()
         {
             var router = new PanelRouter();

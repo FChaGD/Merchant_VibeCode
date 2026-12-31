@@ -8,7 +8,7 @@ namespace Game.Core
     /// 기능 해금의 Bootstrap 상주 껍데기(설계 137 §6.2). 판정은 UnlockRecalculator, 상태는 UnlockState가 맡고 여기서는 알림 구독과 계약 노출만 한다.
     /// 읽기·조작 계약을 각 타입으로 등록한다 - 상위 타입 등록으로는 조회되지 않는다. 의존성은 전부 선택적이다(없으면 그 계기로 재판정하지 않을 뿐).
     /// </summary>
-    public class UnlockManager : MonoBehaviour, IUnlockReader, IUnlockControl, IManagedComponent
+    public class UnlockManager : MonoBehaviour, IUnlockReader, IUnlockControl, IUnlockHighlightReader, IManagedComponent
     {
         [SerializeField] private UnlockTableAsset table;
 
@@ -41,6 +41,7 @@ namespace Game.Core
         {
             registrar.Register<IUnlockReader>(this);
             registrar.Register<IUnlockControl>(this);
+            registrar.Register<IUnlockHighlightReader>(this);
         }
 
         public void ResolveDependencies(IDependencyResolver registrar)
@@ -52,6 +53,12 @@ namespace Game.Core
         }
 
         public bool IsUnlocked(string key) => state.IsUnlocked(key);
+
+        public bool IsHighlighted(string key)
+        {
+            foreach (var row in Rows) if (row.Key == key) return row.Highlight;
+            return false;
+        }
 
         public void SetMode(UnlockMode mode)
         {

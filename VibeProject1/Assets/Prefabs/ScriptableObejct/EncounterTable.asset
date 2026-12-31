@@ -199,6 +199,19 @@ MonoBehaviour:
     - Key: seen
       Negated: 0
       Argument: S3_InnBargain
+  - Id: S3_Morning
+    YarnNode: S3_Morning
+    Occurrence: 1
+    Place: 4
+    Moment: AfterRest
+    Title: 
+    Importance: 0
+    Repeat: 0
+    Weight: 100
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: S3_NightResolve
   dialogues:
   - Id: D1
     YarnNode: D1_Departure
@@ -472,4 +485,17 @@ MonoBehaviour:
   - Id: first_village
     Scope: 1
     Name: "\uB9C8\uC744"
-  miniTalks: []
+  - Id: mission
+    Scope: 1
+    Name: "\uC0AC\uBA85"
+  miniTalks:
+  - Id: S3_TavernGuide
+    Moment: Category:TavernDistrict
+    Conditions:
+    - Key: seen
+      Negated: 0
+      Argument: S3_Morning
+    Lines:
+    - Speaker: ifine
+      Text: "\uC544, \uC800\uAE30 \uC788\uB124\uC694. \uD55C \uBC88 <b>\uC8FC\uC810</b>\uC73C\uB85C
+        \uB4E4\uC5B4\uAC00\uBCF4\uC8E0."

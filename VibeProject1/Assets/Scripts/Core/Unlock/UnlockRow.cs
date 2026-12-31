@@ -11,6 +11,8 @@ namespace Game.Core
         public string Panel;
         public string Condition;
         public string Note;
+        /// <summary>시설 버튼을 처음 볼 때 한 번 강조한다(설계 178 §5).</summary>
+        public bool Highlight;
         public string Name;
         public string Description;
     }

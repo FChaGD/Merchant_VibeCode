@@ -68,6 +68,9 @@ MonoBehaviour:
     - Id: region_first
       Category: region
       Order: 1
+    - Id: region_naidika
+      Category: region
+      Order: 2
     Lines:
     - Id: move.title
       Entry: move
@@ -286,3 +289,22 @@ MonoBehaviour:
         \uD3C9\uBC94\uD55C \uCD0C\uB77D. \uC5B5\uC138\uACE0 \uBC30\uD0C0\uC801\uC774\uC9C0\uB9CC
         \uC2EC\uC131\uC774 \uB098\uC05C \uC0AC\uB78C\uB4E4\uC740 \uC544\uB2C8\uB77C\uACE0
         \uD55C\uB2E4."
+    - Id: region_first.title.name
+      Entry: region_first
+      Kind: 0
+      Order: 2
+      Condition: flag:region_known
+      Text: "\uC544\uBE14\uB9B0\uB2E4"
+    - Id: region_naidika.title
+      Entry: region_naidika
+      Kind: 0
+      Order: 1
+      Condition: flag:region_known
+      Text: "\uB098\uC774\uB514\uCE74"
+    - Id: region_naidika.body
+      Entry: region_naidika
+      Kind: 2
+      Order: 1
+      Condition: 
+      Text: "\uC774\uD53C\uB124\uC758 \uACE0\uD5A5 \uB9C8\uC744\uC774 \uC788\uB294
+        \uC9C0\uBC29. \uC774\uACF3\uC5D0\uC11C\uB294 \uC880 \uBA40\uB2E4\uACE0 \uD55C\uB2E4."

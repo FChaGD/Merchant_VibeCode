@@ -20,10 +20,13 @@ namespace Game.Core
         private readonly ITownEventRunner townEvents;   // 선택적 - 없으면 바로 시설 화면
         private readonly FacilityBackdrop backdrop;     // 선택적 - 없으면 배경을 바꾸지 않는다
         private readonly IMiniTalkTrigger miniTalk;     // 선택적 - 없으면 미니 대사창이 뜨지 않는다
+        private readonly FacilityHighlight highlight;   // 선택적 - 없으면 새 시설 버튼을 강조하지 않는다
         private readonly List<GameObject> visibleBuffer = new();
+        private readonly List<string> visibleIds = new();
 
-        public TownCategoryPanel(string categoryId, TownCategoryDepthElements elements, IPanelNavigator uiManager, IInventoryPopupToggle inventoryPopups, CurrentTownFacilityFilter facilityFilter, ITownEventRunner townEvents = null, FacilityBackdrop backdrop = null, IMiniTalkTrigger miniTalk = null)
+        public TownCategoryPanel(string categoryId, TownCategoryDepthElements elements, IPanelNavigator uiManager, IInventoryPopupToggle inventoryPopups, CurrentTownFacilityFilter facilityFilter, ITownEventRunner townEvents = null, FacilityBackdrop backdrop = null, IMiniTalkTrigger miniTalk = null, FacilityHighlight highlight = null)
         {
+            this.highlight = highlight;
             this.miniTalk = miniTalk;
             this.backdrop = backdrop;
             this.townEvents = townEvents;
@@ -39,6 +42,7 @@ namespace Game.Core
         public void Open()
         {
             visibleBuffer.Clear();
+            visibleIds.Clear();
             foreach (var facilityId in TownFacilityCatalog.GetFacilityIds(categoryId))
             {
                 if (!facilityFilter.IsFacilityAvailable(facilityId) || !elements.TryGetFacilityButton(facilityId, out var button))
@@ -66,6 +70,7 @@ namespace Game.Core
                 }
 
                 visibleBuffer.Add(button.gameObject);
+                visibleIds.Add(facilityId);
             }
 
             elements.BackButton.onClick.RemoveAllListeners();
@@ -73,6 +78,10 @@ namespace Game.Core
 
             elements.Column.Arrange(visibleBuffer, elements.BackButton.gameObject);
             elements.Root.SetActive(true);
+            if (highlight != null)
+            {
+                foreach (var facilityId in visibleIds) if (highlight.TryTake(facilityId)) elements.PulseFacility(facilityId);
+            }
             miniTalk?.Raise(MiniTalkMoments.Category(categoryId));
         }
 

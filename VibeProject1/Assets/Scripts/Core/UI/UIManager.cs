@@ -9,7 +9,7 @@ namespace Game.Core
     /// 인벤토리 팝업은 조율자에 위임한다(Docs/Refactor/2026-10-26_공통.md B-2). 소비자가 쓰는 계약을 각각 DI에 등록한다 -
     /// 등록하지 않은 계약 타입은 TryResolve가 조용히 null을 돌려준다.
     /// </summary>
-    public class UIManager : MonoBehaviour, IUIManager, IPanelRegistrar, IInventoryPopupRegistrar, IMenuOpenSignal, IInventoryPopupSignal, IManagedComponent
+    public class UIManager : MonoBehaviour, IUIManager, IPanelRegistrar, IInventoryPopupRegistrar, IMenuOpenSignal, IInventoryPopupSignal, IRootNavigator, IManagedComponent
     {
         private IDependencyResolver registrar;
         private ISceneLoader sceneLoader;
@@ -28,6 +28,7 @@ namespace Game.Core
             registrar.Register<IUIVisibilitySignal>(this);
             registrar.Register<IMenuOpenSignal>(this);
             registrar.Register<IInventoryPopupSignal>(this);
+            registrar.Register<IRootNavigator>(this);
         }
 
         public void ResolveDependencies(IDependencyResolver registrar)
@@ -105,6 +106,8 @@ namespace Game.Core
         public void Open(string panelId) => router.Open(panelId);
 
         public void Close(string panelId) => router.Close(panelId);
+
+        public void CloseToRoot() => router.CloseToRoot();
 
         public event Action InventoryPopupToggled;
 

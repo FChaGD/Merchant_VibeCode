@@ -91,6 +91,7 @@ namespace Game.Core
             registry.AddCommand(EventCommandSpecs.RestLog, (Func<string, IEnumerator>)RestLog);
             registry.AddCommand(EventCommandSpecs.PersonalAdd, (Func<string, int, IEnumerator>)PersonalAdd);
             registry.AddCommand(EventCommandSpecs.WagonAdd, (Func<string, IEnumerator>)WagonAdd);
+            registry.AddCommand(EventCommandSpecs.Notice, (Func<string, IEnumerator>)Notice);
             registry.AddFunction(EventCommandSpecs.GoldFunction, (Func<int>)OwnedGold);
             registry.AddFunction(EventCommandSpecs.GoodsFunction, (Func<string, int>)GoodsCount);
             registry.AddFunction(EventCommandSpecs.HiredFunction, (Func<string, bool>)IsHired);
@@ -307,6 +308,8 @@ namespace Game.Core
             }
             Services.RestLog.AddLog(text);
         }
+
+        public IEnumerator Notice(string text) => Show(text);
 
         public int OwnedGold() => Services.Gold?.OwnedGold ?? 0;
         public int GoodsCount(string itemId) => Services.Goods?.CountOf(itemId) ?? 0;

@@ -102,6 +102,31 @@ namespace Game.Core.Tests
             Assert.DoesNotThrow(() => UnlockTableValidator.Validate(rows));
         }
 
+        [TestCase("Y", true)]
+        [TestCase(" Y ", true)]
+        [TestCase("", false)]
+        [TestCase(null, false)]
+        public void ParseHighlight_YOrBlank(string text, bool expected) => Assert.AreEqual(expected, UnlockTableValidator.ParseHighlight(text, 1));
+
+        [TestCase("y")]
+        [TestCase("N")]
+        [TestCase("1")]
+        public void ParseHighlight_Other_Throws(string text)
+        {
+            var e = Assert.Throws<FormatException>(() => UnlockTableValidator.ParseHighlight(text, 19));
+            StringAssert.Contains("19", e.Message);
+        }
+
+        [Test]
+        public void Highlight_OnlyOnFacilityRows()
+        {
+            var rows = FullTable();
+            rows.First(r => r.Key == UnlockKeys.Facility(TownFacilityIds.Tavern)).Highlight = true;
+            Assert.DoesNotThrow(() => UnlockTableValidator.Validate(rows));
+            rows.First(r => r.Key == UnlockKeys.Departure).Highlight = true;
+            Assert.Throws<FormatException>(() => UnlockTableValidator.Validate(rows));
+        }
+
         [Test]
         public void FacilityKeys_AreIncludedInAll()
         {

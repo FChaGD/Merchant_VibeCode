@@ -9,18 +9,23 @@ namespace Game.Core
     public static class TownEventMoments
     {
         public const string Enter = "Enter";
+        /// <summary>휴식 결과를 확인했을 때(설계 178 §3).</summary>
+        public const string AfterRest = "AfterRest";
         private const string FacilityPrefix = "Facility:";
 
         public static string Facility(string facilityId) => FacilityPrefix + facilityId;
 
         public static bool IsFacility(string moment) => moment != null && moment.StartsWith(FacilityPrefix, StringComparison.Ordinal);
 
+        /// <summary>장막이 덮인 채 대본을 시작하는 시점 - 대본이 첫 대사 전에 걷어야 한다.</summary>
+        public static bool StartsCovered(string moment) => moment == AfterRest || IsFacility(moment);
+
         /// <summary>오류 문구, 맞으면 null.</summary>
         public static string CheckRow(EventPlace place, string moment, EventOccurrence occurrence, EventRepeat repeat)
         {
             if (place != EventPlace.Town) return string.IsNullOrEmpty(moment) ? null : "Moment 열은 Place가 Town일 때만 쓴다.";
-            if (string.IsNullOrEmpty(moment)) return $"마을 이벤트는 Moment({Enter} 또는 {FacilityPrefix}시설Id)가 있어야 한다.";
-            if (moment != Enter && !IsKnownFacility(moment)) return $"Moment '{moment}'를 알 수 없다({Enter} 또는 {FacilityPrefix}시설Id).";
+            if (string.IsNullOrEmpty(moment)) return $"마을 이벤트는 Moment({Enter}, {AfterRest} 또는 {FacilityPrefix}시설Id)가 있어야 한다.";
+            if (moment != Enter && moment != AfterRest && !IsKnownFacility(moment)) return $"Moment '{moment}'를 알 수 없다({Enter}, {AfterRest} 또는 {FacilityPrefix}시설Id).";
             if (occurrence != EventOccurrence.Fixed || repeat != EventRepeat.Once) return "마을 이벤트는 Occurrence가 Fixed, Repeat가 Once여야 한다.";
             return null;
         }

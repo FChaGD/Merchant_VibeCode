@@ -12,6 +12,12 @@ namespace Game.Core
         event Action<string> Unlocked;
     }
 
+    /// <summary>해금 표의 Highlight 열(설계 178 §5) - 시설 버튼을 처음 볼 때 강조할지.</summary>
+    public interface IUnlockHighlightReader
+    {
+        bool IsHighlighted(string key);
+    }
+
     /// <summary>해금 조작(설계 137 §6.1) - 새 게임 시작과 디버그 도구만 쓴다.</summary>
     public interface IUnlockControl
     {

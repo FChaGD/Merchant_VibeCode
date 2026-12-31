@@ -76,6 +76,8 @@ namespace Game.Core
 
         public bool TryRunFacility(string facilityId, Action onDone) => runner != null && runner.TryRunFacility(facilityId, onDone);
 
+        public bool TryRunAfterRest(Action onCovered) => runner != null && runner.TryRunAfterRest(onCovered);
+
         private void HandleSceneRevealed(ContentSceneId sceneId)
         {
             if (sceneId == ContentSceneId.Hub) revealed = true;

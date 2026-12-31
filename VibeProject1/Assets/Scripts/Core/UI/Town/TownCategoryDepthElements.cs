@@ -16,8 +16,15 @@ namespace Game.Core
         public Button BackButton { get; private set; }
 
         private readonly Dictionary<string, Button> facilityButtonsById = new();
+        private readonly Dictionary<string, ProgressGaugePulseView> facilityPulsesById = new();
 
         public bool TryGetFacilityButton(string facilityId, out Button button) => facilityButtonsById.TryGetValue(facilityId, out button);
+
+        /// <summary>시설 버튼 강조(설계 178 §5). 부품이 없으면(Hub 미재빌드) 강조하지 않는다.</summary>
+        public void PulseFacility(string facilityId)
+        {
+            if (facilityPulsesById.TryGetValue(facilityId, out var pulse)) pulse.Pulse();
+        }
 
         public static bool TryBind(SceneUIRoot sceneUIRoot, out TownCategoryDepthElements elements)
         {
@@ -48,6 +55,7 @@ namespace Game.Core
                 if (sceneUIRoot.TryGetElement<Button>(id, out var facilityButton))
                 {
                     elements.facilityButtonsById[facilityId] = facilityButton;
+                    if (facilityButton.TryGetComponent<ProgressGaugePulseView>(out var pulse)) elements.facilityPulsesById[facilityId] = pulse;
                 }
                 else
                 {

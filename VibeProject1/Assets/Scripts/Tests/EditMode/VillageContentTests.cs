@@ -42,9 +42,13 @@ namespace Game.Core.Tests
             Assert.AreEqual("S3_InnBargain", Pick(EventPlace.Town, inn));
             Assert.AreNotEqual("S3_NightResolve", Pick(EventPlace.Rest));
             history.RecordCompleted("S3_InnBargain");
+            Assert.IsNull(Pick(EventPlace.Town, TownEventMoments.AfterRest));
             Assert.AreEqual("S3_NightResolve", Pick(EventPlace.Rest), "첫 휴식의 첫날에 나온다");
             history.RecordCompleted("S3_NightResolve");
+            Assert.AreEqual("S3_Morning", Pick(EventPlace.Town, TownEventMoments.AfterRest), "첫날 밤 뒤 휴식 결과를 확인하면 나온다");
             Assert.AreNotEqual("S3_NightResolve", Pick(EventPlace.Rest));
+            history.RecordCompleted("S3_Morning");
+            Assert.IsNull(Pick(EventPlace.Town, TownEventMoments.AfterRest), "다음 휴식부터는 숙소로 돌아간다");
         }
 
         [Test]
@@ -66,7 +70,18 @@ namespace Game.Core.Tests
             Assert.AreEqual("seen:S3_VillageEnter", ConditionOf(UnlockKeys.Facility(TownFacilityIds.Inn)));
             Assert.AreEqual("flag:dinyal_shown", ConditionOf(UnlockKeys.CurrencyGold));
             Assert.AreEqual("seen:S3_NightResolve", ConditionOf(UnlockKeys.InnLeave));
+            var tavern = unlocks.Rows.Single(r => r.Highlight);
+            Assert.AreEqual((UnlockKeys.Facility(TownFacilityIds.Tavern), "seen:S3_Morning"), (tavern.Key, tavern.Condition));
             foreach (var key in new[] { UnlockKeys.InnRestDays, UnlockKeys.GoldConversion }) Assert.IsTrue(string.IsNullOrEmpty(ConditionOf(key)), key);
+        }
+
+        [Test]
+        public void TavernGuide_AfterMorning_InTavernDistrict()
+        {
+            var talk = table.MiniTalks.Single(t => t.Id == "S3_TavernGuide");
+            Assert.AreEqual(MiniTalkMoments.Category(TownFacilityCategoryIds.TavernDistrict), talk.Moment);
+            Assert.AreEqual("S3_Morning", talk.Conditions.Single().Argument);
+            Assert.AreEqual("ifine", talk.Lines.Single().Speaker);
         }
 
         [Test]

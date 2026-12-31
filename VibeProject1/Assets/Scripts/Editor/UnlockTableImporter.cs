@@ -47,6 +47,7 @@ namespace Game.Core.Editor
                     Panel = Cell(row, "Panel"),
                     Condition = Cell(row, "Condition"),
                     Note = Cell(row, "Note"),
+                    Highlight = UnlockTableValidator.ParseHighlight(Cell(row, "Highlight"), EditorTableReader.ParseInt(row, "Id")),
                 };
                 rows.Add(r);
                 byId.TryAdd(r.Id, r); // Id 중복은 검사기가 오류로 낸다.

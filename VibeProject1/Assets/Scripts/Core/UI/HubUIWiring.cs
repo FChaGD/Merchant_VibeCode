@@ -171,9 +171,13 @@ namespace Game.Core
             facilityBackdrop = sceneUIRoot.TryGetElement<OpeningEffectsView>(OpeningUIElementIds.Effects, out var backdropView) ? new FacilityBackdrop(backdropView, uiManager) : null; // 시설 안 배경(설계 149 §4.4)
             if (TownCategoryDepthElements.TryBind(sceneUIRoot, out var townCategoryDepth))
             {
+                var facilityHighlight = registrar.TryResolve<IUnlockHighlightReader>(out var highlights) && registrar.TryResolve<IEncounterHistoryReader>(out var history)
+                                        && registrar.TryResolve<IEncounterHistoryWriter>(out var historyWriter)
+                    ? new FacilityHighlight(highlights, history, historyWriter)
+                    : null;
                 foreach (var categoryId in TownFacilityCatalog.CategoryIds)
                 {
-                    panelRegistrar.RegisterDepthPanel(new TownCategoryPanel(categoryId, townCategoryDepth, uiManager, uiManager, townFacilityFilter, townEvents, facilityBackdrop, miniTalk));
+                    panelRegistrar.RegisterDepthPanel(new TownCategoryPanel(categoryId, townCategoryDepth, uiManager, uiManager, townFacilityFilter, townEvents, facilityBackdrop, miniTalk, facilityHighlight));
                 }
             }
 

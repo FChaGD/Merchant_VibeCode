@@ -246,6 +246,7 @@ namespace Game.Core.Editor
             {
                 BuildColumnButton(depthRoot, $"Facility_{facilityId}", TownFacilityCatalog.GetFacilityLabel(facilityId),
                     TownUIElementIds.FacilityButton(facilityId), TownFacilityButtonColor);
+                PulseUIBuilder.Build(depthRoot.Find($"Facility_{facilityId}").gameObject); // 새로 열린 시설 1회 강조(설계 178 §5)
             }
 
             BuildColumnButton(depthRoot, "BackButton", "뒤로 가기", TownUIElementIds.BackButton, TownBackButtonColor);

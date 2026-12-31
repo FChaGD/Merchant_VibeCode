@@ -158,6 +158,26 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void AfterRest_CoversAtOnce_ClosesScreens_ThenStarts()
+        {
+            Assert.IsFalse(town.TryRunAfterRest(() => done++), "이벤트가 없으면 부른 쪽이 숙소로 돌아간다");
+            Assert.AreEqual(0, done);
+            content.List.Add(Town("R", TownEventMoments.AfterRest));
+            Assert.IsTrue(town.TryRunAfterRest(() =>
+            {
+                done++;
+                Assert.IsTrue(fx.Covered, "덮인 뒤에 닫아야 마을 화면이 비치지 않는다");
+                Assert.IsNull(runner.Node, "대본이 배경을 깔기 전에 닫는다");
+            }));
+            Assert.AreEqual("R_Node", runner.Node);
+            Assert.IsTrue(town.TryRunAfterRest(() => done += 10), "연달아 눌러도 한 번만");
+            runner.Complete(true);
+            Assert.AreEqual(1, done);
+            Assert.IsFalse(town.IsRunning);
+            Assert.IsFalse(town.TryRunAfterRest(() => done++), "게임 전체 1회");
+        }
+
+        [Test]
         public void Facility_WhileFading_IgnoresSecondPress()
         {
             town.TryRunFacility(TownFacilityIds.Inn, () => done++);

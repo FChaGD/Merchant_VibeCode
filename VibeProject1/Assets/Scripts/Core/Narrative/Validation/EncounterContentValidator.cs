@@ -190,17 +190,17 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// 시설 진입 마을 이벤트 대본은 첫 대사 전에 `<<fade in 초>>`가 있어야 한다(설계 149 §3.3) - 실행 담당이 장막을 내린 채 대본을 시작하므로 없으면 이벤트 내내 검은 화면이다.
+        /// 시설 진입·휴식 뒤 마을 이벤트 대본은 첫 대사 전에 `<<fade in 초>>`가 있어야 한다(설계 149 §3.3) - 실행 담당이 장막을 내린 채 대본을 시작하므로 없으면 이벤트 내내 검은 화면이다.
         /// </summary>
         public static List<string> ValidateTownEvents(IReadOnlyList<EventEntry> events, IReadOnlyList<YarnScriptNode> nodes)
         {
             var errors = new List<string>();
             foreach (var e in events)
             {
-                if (e.Place != EventPlace.Town || !TownEventMoments.IsFacility(e.Moment)) continue;
+                if (e.Place != EventPlace.Town || !TownEventMoments.StartsCovered(e.Moment)) continue;
                 foreach (var node in nodes)
                 {
-                    if (node.Title == e.YarnNode && !StartsWithFadeIn(node)) errors.Add($"{node.Title}: 시설 진입 이벤트 대본은 첫 대사 전에 <<{OpeningStageCommands.Fade} in 초>>가 있어야 한다.");
+                    if (node.Title == e.YarnNode && !StartsWithFadeIn(node)) errors.Add($"{node.Title}: 장막이 덮인 채 시작하는 이벤트({e.Moment}) 대본은 첫 대사 전에 <<{OpeningStageCommands.Fade} in 초>>가 있어야 한다.");
                 }
             }
             return errors;

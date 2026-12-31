@@ -8,6 +8,7 @@ namespace Game.Core.Tests
     {
         [TestCase(EventPlace.Town, "Enter", EventOccurrence.Fixed, EventRepeat.Once, true)]
         [TestCase(EventPlace.Town, "Facility:Inn", EventOccurrence.Fixed, EventRepeat.Once, true)]
+        [TestCase(EventPlace.Town, "AfterRest", EventOccurrence.Fixed, EventRepeat.Once, true)]
         [TestCase(EventPlace.Town, "", EventOccurrence.Fixed, EventRepeat.Once, false)]
         [TestCase(EventPlace.Town, "Facility:Nowhere", EventOccurrence.Fixed, EventRepeat.Once, false)]
         [TestCase(EventPlace.Town, "Leave", EventOccurrence.Fixed, EventRepeat.Once, false)]
@@ -63,6 +64,8 @@ namespace Game.Core.Tests
         {
             var nodes = YarnSourceScanner.Scan("title: E\n---\n" + body + "\n===");
             var events = new List<EventEntry> { new() { Id = "E", YarnNode = "E", Place = EventPlace.Town, Moment = "Facility:Inn" } };
+            Assert.AreEqual(ok, EncounterContentValidator.ValidateTownEvents(events, nodes).Count == 0);
+            events[0].Moment = TownEventMoments.AfterRest;
             Assert.AreEqual(ok, EncounterContentValidator.ValidateTownEvents(events, nodes).Count == 0);
             events[0].Moment = TownEventMoments.Enter;
             Assert.IsEmpty(EncounterContentValidator.ValidateTownEvents(events, nodes), "진입 이벤트는 장막 없이 시작한다");

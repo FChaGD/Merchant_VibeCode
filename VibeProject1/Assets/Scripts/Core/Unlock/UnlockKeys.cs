@@ -38,6 +38,7 @@ namespace Game.Core
         private const string FacilityPrefix = "Facility.";
 
         public static string Facility(string facilityId) => FacilityPrefix + facilityId;
+        public static bool IsFacility(string key) => key != null && key.StartsWith(FacilityPrefix, System.StringComparison.Ordinal);
 
         private static readonly string[] CurrencyKeys = { CurrencyGold, CurrencyWagonCount, CurrencyUnitCount, CurrencyReputation };
         private static readonly string[] InventoryKeys = { InventoryTradeGoods, InventoryEquipment, InventoryConsumable, InventoryPersonalItem };

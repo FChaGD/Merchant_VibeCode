@@ -14,6 +14,12 @@ namespace Game.Core
         /// 고를 이벤트나 화면이 없으면 false - 부른 쪽이 바로 시설 화면을 연다.
         /// </summary>
         bool TryRunFacility(string facilityId, Action onDone);
+
+        /// <summary>
+        /// 휴식 결과를 확인했을 때(설계 178 §3). 맡았으면 true - 장막을 바로 덮고 onCovered(화면 닫기)를 부른 뒤 대본을 시작한다. 없으면 false이고 onCovered도 부르지 않는다.
+        /// 대본이 시작된 뒤 화면을 닫으면 숙소를 나가며 되돌리는 배경이 대본의 배경을 덮는다.
+        /// </summary>
+        bool TryRunAfterRest(Action onCovered);
     }
 
     /// <summary>Hub 배선이 이번 씬의 화면을 넣고 진입 이벤트를 요청한다(설계 149 §3.2).</summary>
@@ -90,16 +96,22 @@ namespace Game.Core
             return Begin(entry);
         }
 
-        public bool TryRunFacility(string facilityId, Action onDone)
+        public bool TryRunFacility(string facilityId, Action onDone) => TryRunCovered(TownEventMoments.Facility(facilityId), curtainSeconds, null, onDone);
+
+        public bool TryRunAfterRest(Action onCovered) => TryRunCovered(TownEventMoments.AfterRest, 0f, onCovered, null);
+
+        private bool TryRunCovered(string moment, float seconds, Action onCovered, Action onDone)
         {
             if (IsRunning) return true;
-            if (!TryPick(TownEventMoments.Facility(facilityId), out var entry)) return false;
+            if (!TryPick(moment, out var entry)) return false;
             Start();
             pending = onDone;
             var mine = ++request;
-            screens.SetCurtain(true, curtainSeconds, () =>
+            screens.SetCurtain(true, seconds, () =>
             {
-                if (mine == request) Begin(entry);
+                if (mine != request) return;
+                onCovered?.Invoke();
+                Begin(entry);
             });
             return true;
         }
